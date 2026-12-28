@@ -8,8 +8,8 @@ const rows = (count: number, row: string): string[] => Array<string>(count).fill
 const EMPTY = '.'.repeat(COLS);
 
 /**
- * Every map leaves its route unfinished on purpose: somewhere the gap is wider
- * than 7 tiles or the step higher than 3, and the generator has to bridge it.
+ * Every map leaves its route unfinished on purpose: somewhere the gap is at
+ * least 7 tiles wide or the step at least 4 high, and the generator has to bridge it.
  * maps.test.ts plays each one without pieces to make sure.
  * Gentle ones first.
  */

@@ -146,14 +146,14 @@ export const brokenGrid = paint((x, y) => {
   const horizon = 132, below = y - horizon;
   if (below < 0) {
     const wire = px % 32 === 0 || (y + 4) % 32 === 0;
-    return 0.03 + 0.2 * ease(-110, 0, below) + (wire ? (torn ? 0.5 : 0.26) : 0);
+    return 0.03 + 0.2 * ease(-110, 0, below) + (wire ? (torn ? 0.45 : 0.24) : 0);
   }
   const depth = 1400 / below;                       // rows get closer towards the horizon
   const across = Math.abs((((px - 256) * depth) / 520) % 1);
   const thick = depth / 520;
   const line = across < thick || across > 1 - thick || Math.floor(depth / 3) !== Math.floor(1400 / (below + 1) / 3);
   // too close to the horizon the lines would melt into a block, so they fade in
-  return 0.05 + 0.2 * ease(26, 0, below) + (line ? 0.62 * ease(4, 30, below) : 0);
+  return 0.05 + 0.2 * ease(26, 0, below) + (line ? 0.46 * ease(6, 44, below) : 0);
 });
 
 /** Everything here is slowly going down the drain. */

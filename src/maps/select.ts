@@ -1,7 +1,7 @@
 import './select.css';
 import { COLS, HEIGHT, ROWS, WIDTH } from '../core/constants';
 import type { MapDef } from '../core/types';
-import { ditherField } from '../design/dither';
+import { ditherField, ditherRect } from '../design/dither';
 import { COLOR, rgb } from '../design/palette';
 import { drawText } from '../design/text';
 import { baseAt, MAPS } from '.';
@@ -50,8 +50,9 @@ function preview(map: MapDef): HTMLCanvasElement {
       continue;
     }
     if (tile === '#') {
-      g.fillStyle = open ? COLOR.orange : COLOR.crimson;
-      g.fillRect(x, y, CELL, CELL);
+      const box = { x, y, w: CELL, h: CELL }, under = row > 1 && baseAt(map, col, row - 2) !== '#';
+      ditherRect(g, box, open ? COLOR.orange : under ? COLOR.red : COLOR.crimson, 1);
+      if (!open) ditherRect(g, box, under ? COLOR.crimson : COLOR.plum, under ? 0.4 : 0.55);
     }
     g.fillStyle = COLOR.gold;
     if (open) g.fillRect(x, y, CELL, 1);
@@ -61,13 +62,16 @@ function preview(map: MapDef): HTMLCanvasElement {
   return done;
 }
 
-/** A strip of several maps, with a question mark on top. */
+/** Slices of four maps, with a question mark in front. */
 function drawSurprise(g: CanvasRenderingContext2D): void {
-  const strips = 8, wide = W / strips;
-  for (let i = 0; i < strips; i++) g.drawImage(preview(MAPS[(i * 3 + 1) % MAPS.length]!), i * wide, 0, wide, H, i * wide, 0, wide, H);
+  const slices = 4, wide = W / slices;
   g.fillStyle = COLOR.night;
-  g.fillRect(W / 2 - 14, H / 2 - 18, 28, 36);
-  drawText(g, '?', W / 2 + 1, H / 2 - 12, COLOR.gold, 5, 'center');
+  for (let i = 0; i < slices; i++) {
+    g.drawImage(preview(MAPS[(i * 3 + 1) % MAPS.length]!), i * wide, 0, wide, H, i * wide, 0, wide, H);
+    if (i) g.fillRect(i * wide - 1, 0, 2, H);
+  }
+  g.fillRect(W / 2 - 16, H / 2 - 20, 32, 40);
+  drawText(g, '?', W / 2, H / 2 - 12, COLOR.gold, 5, 'center');
 }
 
 /**
@@ -106,8 +110,9 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): { 
     const to = e.key === 'ArrowLeft' ? at - 1 : e.key === 'ArrowRight' ? at + 1
       : e.key === 'ArrowUp' ? at - perRow : e.key === 'ArrowDown' ? at + perRow
       : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
-    if (to === null && e.key !== 'Enter' && e.key !== ' ') return;
-    // the game listens on the window: the same keys would move and jump, and Space would not press the button
+    if (to === null && !['Enter', ' ', 'Tab'].includes(e.key)) return;
+    // the game listens on the window: the same keys would move, jump and open debug mode,
+    // and it would keep Space and Tab from doing their job here
     e.stopPropagation();
     if (to === null) return;
     e.preventDefault();
