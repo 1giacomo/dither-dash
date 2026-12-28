@@ -23,13 +23,15 @@ export const beatable = (level: Level, walls = climbs(level.difficulty)): boolea
   solve(level, { maxStates: FINAL_STATES }).solved && (walls || !canClimb || solve(level, { walls, maxStates: FINAL_STATES }).solved);
 /** How much danger a level may hold. */
 const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
+/** What a finished level should at least have of it. The gentlest may be harmless. */
+const atLeast = (difficulty: number): number => (difficulty < 0.2 ? 0 : 0.35 * allowance(difficulty));
 const DRAFTS = 2;
 /** A first draft this interesting needs no second one to compare with. */
 const goodEnough = (difficulty: number): number => 8 + 3 * difficulty;
 /** States a check may cost. Enough for anything a person would enjoy. */
 export const STATES = 2500;
 /** The same for finding a way around one new piece, starting from the run before. */
-export const DETOUR_STATES = 800;
+export const DETOUR_STATES = 400;
 
 export interface Run {
   inputs: InputFrame[]; path: Vec[];
@@ -40,7 +42,7 @@ interface Draft { level: Level; board: Board; theme: Theme; run: Run; score: num
 export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Level {
   const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(mix(seed, map.id));
   // a few ways through, and the most interesting one wins
-  const drafts: Draft[] = [];
+  const drafts: Draft[] = [], tame: Level[] = [];
   for (let attempt = 0; attempt < 24; attempt++) {
     const { start, goal } = ends(map, rng);
     const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt);
@@ -48,9 +50,12 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
     if (drafts.length < DRAFTS && !(draft && draft.score >= goodEnough(difficulty))) continue;
     drafts.sort((a, b) => b.score - a.score);
     const level = finish(drafts.shift()!, rng);
-    if (level) return level;
+    if (level && dangerOf(level) >= atLeast(difficulty)) return level;
+    // too little of the trouble stayed: only good enough when nothing better comes along
+    if (level && tame.push(level) >= 3) break;
   }
-  return (drafts[0] && finish(drafts[0], rng)) ?? simplest({ map, seed, difficulty }, rng);
+  if (!tame.length && drafts[0]) tame.push(...[finish(drafts[0], rng)].filter(l => l !== null));
+  return tame.sort((a, b) => dangerOf(b) - dangerOf(a))[0] ?? simplest({ map, seed, difficulty }, rng);
 }
 
 /** The same seed must not mean the same pieces on every map. */
@@ -103,7 +108,7 @@ export const dangerOf = (level: Level): number =>
 /** Spends the danger budget near the route, one proven step at a time. */
 export function addTrouble(board: Board, theme: Theme, rng: Rng, run: Run, budget: number): Run {
   const { level } = board, { difficulty } = level, margin = safety(difficulty);
-  const gadgets = rng.int(0, difficulty < 0.3 ? 1 : 2);
+  const gadgets = rng.int(difficulty < 0.3 ? 0 : 1, 2);
   let placedGadgets = board.pieces.filter(p => pieceDef(p.type).role === 'gadget').length;
   for (let i = 0, failed = 0; i < 24 && budget > 0.08 && failed < 4; i++) {
     const few = (type: string) => board.pieces.filter(p => p.type === type).length < 3 + Math.round(difficulty);

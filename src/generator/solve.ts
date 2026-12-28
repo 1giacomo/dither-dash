@@ -250,6 +250,8 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     return key * 4096 + hash;
   };
 
+  /** Could the player drop through what they stand on? Not when it is known to be solid. */
+  const canDrop = (p: Readonly<PlayerState>) => !look || p.groundPiece !== 0 || fixed[p.groundPart]?.kind !== 'solid';
   /** Which piece holds the player up, seen through the shortcuts. */
   const standsOn = (w: World, events: readonly SimEvent[]): number => {
     const { grounded, groundPiece, groundPart } = w.player;
@@ -291,7 +293,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     let options = canJump ? can.ground : p.jumping ? can.rising : can.falling;
     if (wall && walls) options = [...options, ...(wall < 0 ? can.offLeft : can.offRight)];
     else if (!canJump && watching.some(r => overlaps(r, { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }))) options = [...options, ...can.again];
-    for (let i = p.grounded ? -1 : 0; i < options.length; i++) {
+    for (let i = p.grounded && canDrop(p) ? -1 : 0; i < options.length; i++) {
       const { input, press } = i < 0 ? DROP : options[i]!;
       const w = cloneWorld(from), q = w.player;
       const release = press && q.jumpHeld;

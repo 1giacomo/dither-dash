@@ -4,7 +4,7 @@ import type { Rng } from '../core/rng';
 import type { InputFrame, Piece, PieceDef, Tile } from '../core/types';
 import { baseAt } from '../maps';
 import { pieceDef } from '../pieces';
-import { variant, type Board } from './board';
+import { squeeze, variant, type Board } from './board';
 import { guide } from './guide';
 import { canHop, climb, comfortable } from './hop';
 import { probe, type Span } from './probe';
@@ -101,7 +101,7 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
     // new pieces
     if (placed < o.maxPieces) for (let i = 0, valid = 0; i < 70 && valid < 4; i++) {
       const piece = propose(from, theme, rng, difficulty);
-      if (!piece || !board.fits(piece)) continue;
+      if (!piece || !squeeze(board, piece)) continue;
       const known = probe(piece), spans = spread(known.spans).filter(s => s.y >= ceiling);
       const gain = (here - valueOf(field, spans)) / PER_TILE;
       if (!spans.length || (gain < 0.8 && !known.bounce)) continue;
