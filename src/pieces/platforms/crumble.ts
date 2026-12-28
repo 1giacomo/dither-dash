@@ -1,10 +1,10 @@
 import type { Piece, PieceDef } from '../../core/types';
-import { ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, ownTiles, param } from '../kit';
+import { absent, cracks, dissolves, strain } from './breaking';
 import { PLANK, plankRect } from './common';
-import { at, debris, px, shake, trace } from './look';
+import { at, plank, plankPart, px, shake } from './look';
 
 const WHOLE = 0, CRACKING = 1, GONE = 2;
 /** `t` = seconds in this phase. */
@@ -13,13 +13,13 @@ type State = { phase: number; t: number };
 const holdsFor = (p: Piece) => param(p, 'delay', 0.6);
 const awayFor = (p: Piece) => param(p, 'back', 3);
 
-/** Loose stones, 5 to 9 px wide. Every piece breaks in its own places. */
-function stones(p: Piece, width: number): { x: number; w: number; low: number }[] {
+/** Loose parts, 5 to 9 px wide. Every piece breaks in its own places. */
+function parts(p: Piece, width: number): { x: number; w: number }[] {
   const out = [];
   for (let x = 0, i = 0; x < width; i++) {
     let w = 5 + Math.floor(noise(p.id, i) * 5);
     if (width - x - w < 5) w = width - x;
-    out.push({ x, w, low: noise(i, p.id) < 0.4 ? 1 : 0 });
+    out.push({ x, w });
     x += w;
   }
   return out;
@@ -46,26 +46,21 @@ export const crumble: PieceDef<State> = {
     if (s.phase === WHOLE && contact.side === 'bottom') { s.phase = CRACKING; s.t = 0; }
   },
   draw: (g, { piece, state: s }, view) => {
-    const r = plankRect(piece);
+    const r = plankRect(piece), seed = piece.id;
     if (s.phase === GONE) {
-      trace(g, r, 1 - (awayFor(piece) - s.t) / 0.6);
-      if (s.t < 0.7) debris(g, r, s.t, piece.id, view);
+      absent(g, r, s.t, awayFor(piece) - s.t, seed, view, dress => at(g, r.x, r.y, () => plank(g, r.w, { seed, ...dress })));
       return;
     }
     const broken = s.phase === CRACKING ? Math.min(1, s.t / holdsFor(piece)) : 0;
-    stones(piece, r.w).forEach((stone, i) => {
-      const jolt = broken ? shake(view, piece.id * 31 + i) : 0;
-      at(g, r.x + stone.x, r.y + jolt, () => {
-        const w = stone.w - 1, h = PLANK - stone.low; // the gap to the next stone is a crack
-        px(g, COLOR.orange, 0, 0, w, h);
-        ditherRect(g, { x: 0, y: 3, w, h: h - 3 }, COLOR.crimson, 0.6);
-        px(g, COLOR.crimson, w - 1, 2, 1, h - 2);
-        px(g, COLOR.gold, 0, 0, w, 2);
-        px(g, COLOR.night, 1 + Math.floor(noise(piece.id + 9, i) * (w - 2)), 3, 1, 2);
-        if (broken > 0.15) px(g, COLOR.night, Math.floor(w / 2), 0, 1, 1 + Math.round(broken * 5));
-        if (broken > 0.5) px(g, COLOR.night, Math.floor(w / 2) + 1, 2, 1, 2);
-        ditherRect(g, { x: 0, y: 0, w, h }, COLOR.night, broken * 0.45);
-      });
+    // a cloud gets thinner, everything else cracks
+    const wear = dissolves() ? 0.12 + broken * 0.55 : broken * 0.2;
+    strain(g, r, broken, seed, view);
+    px(g, T.outline, r.x, r.y, r.w, PLANK - 1); // the dark between the parts
+    parts(piece, r.w).forEach((part, i) => {
+      const jolt = broken ? shake(view, seed * 31 + i) : 0, last = part.x + part.w === r.w;
+      const wide = part.w - (last ? 0 : 1);
+      plankPart(g, r.w, { seed, wear }, part.x, wide, r.x + part.x, r.y + jolt);
+      at(g, r.x + part.x, r.y + jolt, () => cracks(g, wide, PLANK, broken, seed + i, 9));
     });
   },
 };

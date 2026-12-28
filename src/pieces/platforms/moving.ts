@@ -1,9 +1,9 @@
 import type { Piece, PieceDef, Rect } from '../../core/types';
 import { STEP } from '../../core/constants';
-import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { param } from '../kit';
 import { PHASE, around, moved, plankRect, shifted, tiles } from './common';
-import { arrow, at, plank, px, track } from './look';
+import { at, plank, px, sign, track } from './look';
 
 type State = { t: number };
 
@@ -35,15 +35,13 @@ export const moving: PieceDef<State> = {
   draw: (g, { piece, state: s }) => {
     const home = plankRect(piece), end = farEnd(piece), r = where(piece, s.t), mid = r.w / 2;
     track(g, { x: home.x + mid, y: home.y + 3 }, { x: end.x + mid, y: end.y + 3 });
-    for (const e of [home, end]) {
-      if (upright(piece)) px(g, COLOR.dim, e.x + mid - 3, e.y + 3, 7, 1);
-      else px(g, COLOR.dim, e.x + mid, e.y, 1, 7);
+    for (const e of [home, end]) for (const [color, off] of [[T.outline, 1], [T.line, 0]] as const) {
+      if (upright(piece)) px(g, color, e.x + mid - 3 + off, e.y + 3 + off, 7, 1);
+      else px(g, color, e.x + mid + off, e.y + off, 1, 7);
     }
     at(g, r.x, r.y, () => {
-      plank(g, r.w);
-      px(g, COLOR.night, mid - 6, 2, 12, 4);
-      arrow(g, upright(piece) ? 'up' : 'left', mid - 3, 4, COLOR.gold);
-      arrow(g, upright(piece) ? 'down' : 'right', mid + 3, 4, COLOR.gold);
+      plank(g, r.w, { seed: piece.id });
+      sign(g, mid, upright(piece) ? ['up', 'down'] : ['left', 'right']);
     });
   },
 };

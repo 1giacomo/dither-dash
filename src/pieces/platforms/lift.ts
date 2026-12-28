@@ -1,6 +1,7 @@
 import type { Piece, PieceDef, Vec } from '../../core/types';
 import { STEP, TILE } from '../../core/constants';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, param } from '../kit';
 import { around, plankRect, shifted, tiles } from './common';
 import { arrow, at, plank, px, wire, type Direction } from './look';
@@ -49,22 +50,24 @@ export const lift: PieceDef<State> = {
   draw: (g, { piece, state: s }) => {
     const home = plankRect(piece), end = there(piece, distance(piece)), r = there(piece, s.gone);
     const mid = r.w / 2, side = way(piece).x !== 0, busy = s.on || s.idle < PATIENCE;
-    // a solid double rail, unlike the dotted track of the ones that never stop
+    // a ladder, unlike the dotted track of the ones that never stop
     for (const o of [-2, 2]) {
       const a = { x: home.x + mid + (side ? 0 : o), y: home.y + 3 + (side ? o : 0) };
-      wire(g, a, { x: a.x + end.x - home.x, y: a.y + end.y - home.y }, COLOR.line);
+      wire(g, a, { x: a.x + end.x - home.x, y: a.y + end.y - home.y });
     }
     const steps = distance(piece) / 8;
     for (let i = 0; i <= steps; i++) {
       const x = home.x + mid + way(piece).x * i * 8, y = home.y + 3 + way(piece).y * i * 8;
-      px(g, COLOR.dim, side ? x : x - 1, side ? y - 1 : y, side ? 1 : 3, side ? 3 : 1);
+      px(g, T.line, side ? x : x - 1, side ? y - 1 : y, side ? 1 : 3, side ? 3 : 1);
     }
-    arrow(g, way(piece).name, end.x + mid + way(piece).x * 6, end.y + 3 + way(piece).y * 6, busy ? COLOR.gold : COLOR.dim);
+    const tip = { x: end.x + mid + way(piece).x * 8, y: end.y + 3 + way(piece).y * 8 };
+    arrow(g, way(piece).name, tip.x + 1, tip.y + 1, T.outline);
+    arrow(g, way(piece).name, tip.x, tip.y, busy ? COLOR.gold : T.line);
     at(g, r.x, r.y, () => {
-      plank(g, r.w);
-      px(g, COLOR.night, mid - 6, 2, 12, 4);
+      plank(g, r.w, { seed: piece.id });
+      px(g, COLOR.panel, mid - 7, 2, 14, 4);
       arrow(g, way(piece).name, mid, 4, busy ? COLOR.ink : COLOR.gold);
-      for (const x of [mid - 6, mid + 5]) px(g, busy ? COLOR.gold : COLOR.crimson, x, 3, 1, 2); // lamps: it knows you are there
+      for (const x of [mid - 6, mid + 4]) px(g, busy ? COLOR.gold : COLOR.dim, x, 3, 2, 2); // lamps: it knows you are there
     });
   },
 };
