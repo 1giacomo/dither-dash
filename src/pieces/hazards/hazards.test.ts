@@ -86,6 +86,53 @@ describe('timed hazards leave time to walk through', () => {
     .flatMap(s => [{ [s.key]: s.min }, { [s.key]: s.max }]);
 });
 
+describe('a player can get past, with the right timing', () => {
+  // how far the ground is below the piece's own tiles, and how it is turned
+  const lanes: Record<string, { drop: number; rot?: Rot; params?: Record<string, number> }> = {
+    'hazard.turret': { drop: 0, rot: 3 },
+    'hazard.laser': { drop: 3 * TILE, rot: 2, params: { range: 3 } },
+    'hazard.crusher': { drop: 3 * TILE },
+    'hazard.pendulum': { drop: 60 },
+    'hazard.sawarm': { drop: 44 },
+  };
+  /** Wait, then go right, and jump once at some distance. */
+  const passes = (type: string): boolean => {
+    const { drop, ...setup } = lanes[type] ?? { drop: 0 };
+    const start = stage(type, setup), r = area(start), floor = r.y + r.h + drop;
+    floorAt(start, floor);
+    const from = r.x - 100, to = r.x + r.w + 60;
+    stand(start, from, floor);
+    for (let delay = 0; delay < 4; delay += 0.2) {
+      play(start, 0.2);
+      if (start.player.dead) return false; // must be safe to wait at a distance
+      for (const run of [false, true]) for (const jumpAt of [null, 4, 14, 24, 34, 44]) {
+        const w = cloneWorld(start), p = w.player;
+        for (let i = 0; i < 240 && !p.dead && p.x < to; i++) {
+          stepWorld(w, { ...IDLE, right: true, run, jump: jumpAt !== null && p.x + PLAYER_W > r.x - jumpAt });
+        }
+        if (!p.dead && p.x >= to) return true;
+      }
+    }
+    return false;
+  };
+  for (const def of HAZARDS) {
+    // its darts come to the one who waits: that lane needs a second jump
+    if (def.type !== 'hazard.turret') it(def.type, () => expect(passes(def.type)).toBe(true));
+  }
+  it('hazard.turret: a dart can be jumped over', () => {
+    const w = stage('hazard.turret', { rot: 3 }), r = area(w), floor = r.y + r.h, results = new Set<boolean>();
+    floorAt(w, floor);
+    for (let early = 0; early < 1.6; early += 0.1) {
+      const run = cloneWorld(w);
+      wait(run, 2 + early);
+      stand(run, r.x - 60, floor);
+      play(run, 1.2, { jump: true });
+      results.add(run.player.dead);
+    }
+    expect(results).toEqual(new Set([true, false]));
+  });
+});
+
 describe('spikes', () => {
   for (const rot of ROTS) it(`rotation ${rot} kills at the points, not beside them`, () => {
     const w = stage('hazard.spikes', { rot }), r = area(w), [dx, dy] = DIRECTION[rot]!;

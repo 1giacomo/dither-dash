@@ -130,7 +130,7 @@ export const leaper: PieceDef<Clock> = {
       g.save();
       // the tail never leaves the nest
       g.beginPath();
-      g.rect(r.x, r.y - 999, r.w, 999 + r.h - 3);
+      g.rect(r.x, r.y - 999, r.w, 999 + r.h - 5);
       g.clip();
       g.translate(Math.round(at.x), Math.round(at.y - up));
       if (falling) g.scale(1, -1);
@@ -139,19 +139,21 @@ export const leaper: PieceDef<Clock> = {
     }
     // a bowl of embers that boils over before it leaps
     const y = r.y + r.h, awake = step > 0;
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = i ? COLOR.night : COLOR.crimson;
-      g.fillRect(r.x + 1 + i, y - 5 + i, r.w - 2 - i * 2, 1);
+    for (let i = 0; i < 7; i++) {
+      const slim = Math.max(0, i - 3);
+      g.fillStyle = COLOR.crimson;
+      g.fillRect(r.x + 1 + slim, y - 7 + i, r.w - 2 - slim * 2, 1);
+      if (i === 6) continue;
+      g.fillStyle = COLOR.night;
+      g.fillRect(r.x + 2 + slim, y - 7 + i, r.w - 4 - slim * 2, 1);
     }
-    g.fillStyle = COLOR.crimson;
-    g.fillRect(r.x + 4, y - 1, r.w - 8, 1);
     g.fillStyle = awake && blink(view) ? COLOR.ink : COLOR.red;
-    g.fillRect(r.x + 4, y - 5, r.w - 8, 2);
+    g.fillRect(r.x + 3, y - 7, r.w - 6, 2);
     if (step === WARNING) {
-      if (view.calm) stamp(g, bump(), { x: at.x, y: y - 7 });
+      if (view.calm) stamp(g, bump(), { x: at.x, y: y - 9 });
       else for (let i = 0; i < 5; i++) {
         const life = (u * 3 + noise(i, p.id)) % 1;
-        dot(g, r.x + 4 + noise(i, 8) * 8, y - 6 - life * 9, life < 0.5 ? 2 : 1, i % 2 ? COLOR.ink : COLOR.red);
+        dot(g, r.x + 4 + noise(i, 8) * 8, y - 8 - life * 8, life < 0.5 ? 2 : 1, i % 2 ? COLOR.ink : COLOR.red);
       }
     }
   },

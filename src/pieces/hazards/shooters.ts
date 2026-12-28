@@ -59,8 +59,11 @@ export const turret: PieceDef<Clock> = {
     drawCasing(g, r, !pointsUp(p.rot));
     upright(g, r, p.rot);
     // the barrel, glowing from the bottom up before each shot
-    g.fillStyle = COLOR.crimson;
+    ditherRect(g, { x: -6, y: -7, w: 12, h: 5 }, COLOR.crimson, 0.6);
+    g.fillStyle = COLOR.red;
     g.fillRect(-4, -TILE, 8, 11);
+    g.fillStyle = COLOR.ink;
+    g.fillRect(-5, -TILE, 10, 2);
     g.fillStyle = COLOR.night;
     g.fillRect(-2, -TILE, 4, 9);
     const glow = Math.ceil(charge * 9);
