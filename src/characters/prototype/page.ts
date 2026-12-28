@@ -1,4 +1,4 @@
-import '../../../design/ui.css';
+import '../../design/ui.css';
 import './page.css';
 import * as cast from '../cast';
 import { PLAYER_H, PLAYER_W, STEP } from '../../core/constants';
