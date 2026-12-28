@@ -14,7 +14,7 @@ const CHEER = 1.6;
 
 const STANDING: PlayerState = {
   x: 0, y: TOP, vx: 0, vy: 0, facing: 1, grounded: true, groundPiece: 0, groundPart: 0,
-  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, dead: false, finished: false,
+  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, wall: 0, sliding: false, dead: false, finished: false,
 };
 
 /** A small sunset for everyone to stand in front of. */

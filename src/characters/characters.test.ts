@@ -22,7 +22,7 @@ function paper() {
 }
 const player = (over: Partial<PlayerState> = {}): PlayerState => ({
   x: 100, y: 50, vx: 0, vy: 0, facing: 1, grounded: true, groundPiece: 0, groundPart: 0,
-  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, dead: false, finished: false, ...over,
+  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, wall: 0, sliding: false, dead: false, finished: false, ...over,
 });
 const view = { time: 1, calm: false }, calm = { time: 1, calm: true };
 const MOVES: Record<string, Partial<PlayerState>> = {
@@ -86,7 +86,8 @@ for (const c of CHARACTERS) describe(c.name, () => {
       const p = draw({ ...state, x: 100 + i, vx: (state.vx ?? 0) * facing, facing: flip as 1 | -1 }, { time: i * 0.11, calm: false });
       const bottom = Math.max(...p.ys());
       if (GROUNDED.includes(move) && move !== 'run') expect(bottom, move).toBe(50 + PLAYER_H - 1);
-      expect(bottom, move).toBeLessThan(50 + PLAYER_H);
+      // in the air the dark rim goes around the feet as well
+      expect(bottom, move).toBeLessThan(50 + PLAYER_H + (GROUNDED.includes(move) ? 0 : 1));
       expect(Math.min(...p.ys()), move).toBeGreaterThanOrEqual(50 - 9);
       expect(Math.min(...p.xs()), move).toBeGreaterThanOrEqual(100 + i - 8);
       expect(Math.max(...p.xs()), move).toBeLessThan(100 + i + PLAYER_W + 8);

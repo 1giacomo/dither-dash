@@ -1,6 +1,16 @@
 import type { PlayerState, View } from '../core/types';
 
-export type Move = 'idle' | 'walk' | 'run' | 'skid' | 'jump' | 'fall' | 'win' | 'hurt';
+export type Move = 'idle' | 'walk' | 'run' | 'skid' | 'jump' | 'fall' | 'slide' | 'win' | 'hurt';
+
+/** What PlayerState cannot tell. Everything has a sensible default. */
+export interface Extra {
+  /** 0 = whole, 1 = falling to pieces. */
+  glitch: number;
+  /** Seconds since the last landing. */
+  landed: number;
+  /** Seconds since dying or winning. */
+  age: number;
+}
 
 /** A foot in the frame: its left pixel, and how far it is off the ground. */
 export interface Foot { x: number; lift: number }
@@ -23,6 +33,16 @@ export interface Pose {
   blink: boolean;
   /** Skidding: a number that changes on the way, to scatter the dust with. 0 = no dust. */
   dust: number;
+  /** Whole pixels travelled forward: everything that belongs to the steps follows this. */
+  distance: number;
+  /** Forward speed: 1 = running. */
+  speed: number;
+  /** Vertical speed: -1 = shooting up … 1 = falling fast. */
+  rise: number;
+  /** 1 at the moment of landing, 0 a quarter of a second later. */
+  thud: number;
+  glitch: number;
+  age: number;
   /** Seconds for decoration. Stands still in calm mode. */
   clock: number;
 }
@@ -51,6 +71,7 @@ export function moveOf(p: Readonly<PlayerState>): Move {
   const speed = Math.abs(p.vx);
   if (p.dead) return 'hurt';
   if (p.finished) return 'win';
+  if (p.sliding && !p.grounded) return 'slide';
   if (!p.grounded) return p.vy < 0 ? 'jump' : 'fall';
   if (speed < 12) return 'idle';
   if (p.vx * p.facing < 0) return 'skid';
@@ -66,7 +87,7 @@ export function footAt(distance: number, gait: Gait, front: number): Foot {
 }
 
 /** `offset` keeps characters next to each other from blinking and breathing together. */
-export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset = 0): Pose {
+export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset = 0, extra: Partial<Extra> = {}): Pose {
   const move = moveOf(p), time = view.time + offset, clock = view.calm ? 0 : time;
   const speed = p.vx * p.facing;
   const blinkAt = mod(time, 4.1);
@@ -75,6 +96,9 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
     feet: [{ x: legs.stand[0], lift: 0 }, { x: legs.stand[1], lift: 0 }],
     bob: 0, stretch: 0, lean: 0,
     drag: clamp(Math.round(speed / 45), -3, 3), lift: 0, dust: 0,
+    distance: p.facing * Math.round(p.x), speed: clamp(speed / 152, -1, 1), rise: p.grounded ? 0 : clamp(p.vy / 260, -1, 1),
+    thud: view.calm || !p.grounded ? 0 : clamp(1 - (extra.landed ?? 9) / 0.25, 0, 1),
+    glitch: view.calm ? 0 : extra.glitch ?? 0.35, age: extra.age ?? 0,
     blink: blinkAt < 0.12 || (blinkAt > 0.26 && blinkAt < 0.36),
   };
   switch (move) {
@@ -112,6 +136,7 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
       pose.lift = p.vy > 120 ? 2 : 1;
       break;
     }
+    case 'slide':
     case 'win':
     case 'hurt':
       pose.drag = 0;

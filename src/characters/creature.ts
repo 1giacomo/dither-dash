@@ -1,4 +1,4 @@
-import type { CharacterDef } from '../core/types';
+import type { CharacterDef, PlayerState } from '../core/types';
 import { noise } from '../design/glitch';
 import { DUST, Frame, tilt, type Tint } from './frame';
 import { poseOf, type Foot, type Legs, type Pose } from './pose';
@@ -12,7 +12,14 @@ export interface Creature extends Tint {
   offset: number;
   /** Draw the pose into an empty frame. The rim is added afterwards. */
   build(f: Frame, pose: Pose): void;
+  /** How it celebrates, by seconds since winning. Default: one jump with a spin, then a hop. */
+  cheer?(age: number): Cheer;
+  /** How one pixel leaves when it dies. a and b are random numbers from 0 to 1. Default: a burst. */
+  scatter?(x: number, y: number, a: number, b: number): Shard;
 }
+export interface Cheer { up: number; facing: 1 | -1; stretch: number }
+/** Waits, then flies off at (vx, vy) and falls. `stay` > 0 lets it vanish later than the rest. */
+export interface Shard { wait: number; vx: number; vy: number; fall: number; stay?: number }
 
 /** A leg from the hip to the foot, and the foot itself. (x, y) of the hip is a pixel. */
 export function leg(f: Frame, hipX: number, hipY: number, foot: Foot, sole: readonly string[], ankle: number, value: number): void {
@@ -34,7 +41,9 @@ export function bend(b: Frame, pose: Pose, belly: number, pivot: number, face: r
 export function frameOf(c: Creature, pose: Pose): Frame {
   const f = new Frame();
   c.build(f, pose);
-  f.outline();
+  const inAir = pose.move === 'jump' || pose.move === 'fall' || pose.move === 'slide';
+  if (!inAir) f.ground();
+  f.outline(inAir ? 99 : undefined);
   // the feet kick up dust on the side they slide to
   if (pose.dust) for (let i = 0; i < 5; i++) {
     f.set(pose.feet[0].x - 1 - Math.floor(noise(pose.dust, i) * 4), 13 - Math.floor(noise(i, pose.dust) * 4), DUST);
@@ -42,10 +51,13 @@ export function frameOf(c: Creature, pose: Pose): Frame {
   return f;
 }
 
+/** Sliding is drawn with the wall ahead, whichever way the player looks. */
+export const facingOf = (p: Readonly<PlayerState>): 1 | -1 => (p.sliding && !p.grounded && p.wall ? p.wall : p.facing);
+
 /** Turn a creature into what the game draws. */
 export const character = (c: Creature): CharacterDef => ({
   id: c.id, name: c.name, color: c.color, shade: c.shade,
   draw(g, player, view) {
-    frameOf(c, poseOf(player, view, c.legs, c.offset)).paint(g, Math.round(player.x), Math.round(player.y), player.facing, c);
+    frameOf(c, poseOf(player, view, c.legs, c.offset)).paint(g, Math.round(player.x), Math.round(player.y), facingOf(player), c);
   },
 });

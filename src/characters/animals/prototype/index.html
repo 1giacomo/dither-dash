@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dither Dash: pick three animals</title>
+<link rel="icon" href="data:,">
+<!-- styles -->
+</head>
+<body>
+<header>
+  <h1>Pick three animals for Dither Dash</h1>
+  <p class="hint">Nine candidates. Click one to put it on the ground below<span class="keys">, then move it around</span>.</p>
+</header>
+<div class="bar panel">
+  <div class="group" role="group" aria-label="What they are doing" id="moves"></div>
+  <div class="group" role="group" aria-label="Color" id="colors"></div>
+  <label class="field"><span>Glitch</span><input class="slider" id="glitch" type="range" min="0" max="100" value="35"><output id="glitch-value">35%</output></label>
+  <p class="hint" id="calm" hidden>Your system asks for less motion, so the glitches are off.</p>
+</div>
+<main id="cast"></main>
+<section id="ground" aria-label="Your animals at game size">
+  <div class="row">
+    <div class="group" id="trio"></div>
+    <button class="button" id="swap" hidden>Swap colors</button>
+    <p class="hint" id="say" role="status"></p>
+  </div>
+  <canvas id="stage" tabindex="0" aria-label="Your animals at game size. Move with A and D or the arrow keys, jump with Space, run with Shift." hidden></canvas>
+</section>
+<!-- script -->
+</body>
+</html>

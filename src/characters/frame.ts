@@ -15,7 +15,16 @@ export interface Tint { color: string; shade: string }
 const SHADES = 'abcde';
 const LETTERS: Record<string, number> = { w: INK, n: NIGHT };
 
-const LEFT = -9, TOP = -12, W = 28, H = PLAYER_H - TOP;
+/** The colour of one pixel for a letter. l = half ink, for pale fur. x = cut a hole. */
+export function toneAt(letter: string, x: number, y: number): number {
+  if (letter === 'l') return bayer(x & 7, y & 7) < 0.5 ? INK : MAIN;
+  if (letter === 'x') return CLEAR;
+  const shade = SHADES.indexOf(letter);
+  return shade < 0 ? LETTERS[letter]! : bayer(x & 7, y & 7) < shade / 4 ? SHADE : MAIN;
+}
+
+// room for tails, ears and wings around the 10 × 14 collision box
+const LEFT = -30, TOP = -17, W = 60, H = 42;
 
 /** How far row `y` moves forward when the head (14 rows above the pivot) leans by `by`. */
 export const tilt = (y: number, pivot: number, by: number): number => Math.round((by * Math.max(0, pivot - y)) / 14);
@@ -48,8 +57,7 @@ export class Frame {
       for (let i = 0; i < row.length; i++) {
         const letter = row[i]!;
         if (letter === '.') continue;
-        const shade = SHADES.indexOf(letter);
-        this.set(x + i, y + j, shade < 0 ? LETTERS[letter]! : bayer(i, j) < shade / 4 ? SHADE : MAIN);
+        this.set(x + i, y + j, toneAt(letter, i, j));
       }
     });
   }
@@ -58,6 +66,64 @@ export class Frame {
     for (let i = 0; i <= steps; i++) {
       this.set(Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps), value);
     }
+  }
+  /** A filled circle. With `under`, its lower part takes that tone. */
+  disc(cx: number, cy: number, r: number, letter: string, under = letter): void {
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r + 0.3) this.set(x, y, toneAt(y - cy > r * 0.25 ? under : letter, x, y));
+    }
+  }
+  /** Points joined by a line of the given thickness: tails, necks, arms. */
+  path(points: readonly (readonly [number, number])[], thick: number, letter: string): void {
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1]!, [x1, y1] = points[i]!;
+      const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1));
+      for (let s = 0; s <= steps; s++) {
+        const x = Math.round(x0 + ((x1 - x0) * s) / steps), y = Math.round(y0 + ((y1 - y0) * s) / steps);
+        for (let j = 0; j < thick; j++) for (let k = 0; k < thick; k++) this.set(x + k, y + j, toneAt(letter, x + k, y + j));
+      }
+    }
+  }
+  /** Nose up (+) or down (-): columns move further the further they are from the middle. */
+  pitch(by: number): void {
+    if (!by) return;
+    const old = this.cells.slice();
+    for (let col = 0; col < W; col++) {
+      const up = Math.round((by * (LEFT + col - 4)) / 10);
+      for (let row = 0; row < H; row++) this.cells[row * W + col] = row + up < 0 || row + up >= H ? CLEAR : old[(row + up) * W + col]!;
+    }
+  }
+  /** Looking the other way, around the middle of the collision box. */
+  mirrored(): Frame {
+    const out = new Frame();
+    this.each((x, y, value) => out.set(PLAYER_W - 1 - x, y, value));
+    return out;
+  }
+  /** Slide some rows sideways, or tear them off by more. */
+  slip(from: number, to: number, by: number): void {
+    if (!by) return;
+    const old = this.cells.slice();
+    for (let row = Math.max(0, from - TOP); row <= Math.min(H - 1, to - TOP); row++) for (let col = 0; col < W; col++) {
+      this.cells[row * W + col] = col - by < 0 || col - by >= W ? CLEAR : old[row * W + col - by]!;
+    }
+  }
+  /** Quarter turn, so that what stood on the ground stands on the wall ahead (x = 10). */
+  ontoWall(): Frame {
+    const out = new Frame();
+    this.each((x, y, value) => out.set(y - PLAYER_H + PLAYER_W, 11 - x, value));
+    return out;
+  }
+  /** Upside down inside the collision box. */
+  flipped(): Frame {
+    const out = new Frame();
+    this.each((x, y, value) => out.set(x, PLAYER_H - 1 - y, value));
+    return out;
+  }
+  /** A dithered shadow of another picture, behind what is already here. */
+  ghost(other: Frame, dx: number, dy: number, amount: number): void {
+    other.each((x, y, value) => {
+      if (value !== NIGHT && !this.get(x + dx, y + dy) && bayer((x + dx) & 7, (y + dy) & 7) < amount) this.set(x + dx, y + dy, SHADE);
+    });
   }
   /** Lay another picture on top. */
   add(other: Frame, dx = 0, dy = 0): void {
@@ -83,10 +149,12 @@ export class Frame {
       }
     }
   }
-  /** A dark rim keeps the character readable in front of orange and gold. Never below the feet. */
-  outline(): void {
+  /** Nothing shows below the ground. */
+  ground(): void { this.cells.fill(CLEAR, (PLAYER_H - TOP) * W); }
+  /** A dark rim keeps the character readable in front of orange and gold. Never below `floor`, the feet. */
+  outline(floor = PLAYER_H): void {
     const rim: [number, number][] = [];
-    for (let y = TOP; y < PLAYER_H; y++) for (let x = LEFT; x < LEFT + W; x++) {
+    for (let y = TOP; y < floor; y++) for (let x = LEFT; x < LEFT + W; x++) {
       if (!this.get(x, y) && (this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1))) rim.push([x, y]);
     }
     for (const [x, y] of rim) this.set(x, y, NIGHT);
