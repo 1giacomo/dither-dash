@@ -46,6 +46,8 @@ export interface PlayerState {
   kick: number;
   /** Speed of the moving ground or wall touched last, and seconds for which it outlives their stopping. */
   liftX: number; liftY: number; lift: number;
+  /** Upward speed the last jump added: letting go early takes back no more than that. */
+  boost: number;
   /** Speed lost at a wall, and seconds in which it comes back if the wall ends. */
   bump: number; bumpTime: number;
 

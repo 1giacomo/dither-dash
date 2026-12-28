@@ -492,6 +492,22 @@ describe('wall jumps', () => {
     expect(top(500)).toBeGreaterThan(top(300) + 60);
   });
 
+  it('never cost height, however short the press: a trampoline beside a wall helps', () => {
+    const top = (pressAt: number, hold: number) => {
+      const s = new Scene([wall(), floor({ bounce: 430 })], WALL - W, FLOOR - 10);
+      s.until('', () => s.all.includes('bounce'));
+      let best = Infinity;
+      for (let i = 0; i < 90; i++) { s.step(i >= pressAt && i < pressAt + hold ? 'left jump' : ''); best = Math.min(best, s.player.y); }
+      expect(s.all.includes('walljump')).toBe(hold > 0);
+      return FLOOR - best;
+    };
+    const alone = top(0, 0);
+    for (const pressAt of [1, 8, 16, 24]) for (const hold of [1, 4, 30]) {
+      expect(top(pressAt, hold), `pressed after ${pressAt} ticks for ${hold}`).toBeGreaterThan(alone - 1);
+    }
+    expect(top(28, 30), 'pressed near the top').toBeGreaterThan(alone + 1.5 * TILE);
+  });
+
   /** Presses jump `late` ticks after reaching a wall, for `hold` ticks. Returns the height won per jump. */
   const climb = (s: Scene, late: number, hold: number, held: () => string, atWall: () => boolean): number => {
     const heights: number[] = [];

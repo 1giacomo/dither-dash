@@ -293,6 +293,7 @@ class Mover {
 
   private launch(vy: number): void {
     const { p } = this;
+    p.boost = Math.max(0, p.vy - vy);
     p.vy = vy;
     p.buffer = p.coyote = p.wallCoyote = p.bumpTime = p.liftY = 0;
     p.jumping = true;
@@ -408,7 +409,7 @@ class Mover {
 
   private fall(dir: number): void {
     const { p, input, near, dt } = this;
-    if (p.jumping && !input.jump && p.vy < 0) { p.vy *= T.jumpCut; p.jumping = false; }
+    if (p.jumping && !input.jump && p.vy < 0) { p.vy = Math.min(p.vy * T.jumpCut, p.vy + p.boost); p.jumping = false; }
     const pull = input.jump && Math.abs(p.vy) < T.hang ? T.hangGravity : p.vy > 0 ? T.fallGravity : 1;
     let vy = Math.min(p.vy + (T.gravity * pull + this.force.y) * dt, T.maxFall);
     p.sliding = false;
