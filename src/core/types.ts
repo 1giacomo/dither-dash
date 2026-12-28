@@ -30,6 +30,10 @@ export interface PlayerState {
   /** True from a jump until the top of its arc, so letting go can cut it short. */
   jumping: boolean;
   running: boolean;
+  /** A solid wall within reach of a wall jump: -1 = on the left, 1 = on the right, 0 = none. Always 0 on the ground. */
+  wall: -1 | 0 | 1;
+  /** Slowed down by pressing against that wall while falling. */
+  sliding: boolean;
   dead: boolean;
   finished: boolean;
 }
@@ -73,7 +77,7 @@ export interface Collider extends Rect {
   bounce?: number;
   /** Extra ground speed in px/s, negative = left (conveyors). */
   belt?: number;
-  /** 1 = normal, 0.1 = ice, 2 = sticky. */
+  /** 1 = normal, 0.1 = ice, 2 = sticky. Counts for walls too: ice is slid down fast, sticky slowly. */
   grip?: number;
   /** Hazards only: use the ellipse inside the box instead of the box. */
   round?: boolean;
@@ -184,6 +188,8 @@ export interface World {
 
 export type SimEvent =
   | { type: 'jump' | 'land' | 'bounce' | 'finish'; x: number; y: number }
+  /** wall: the side the wall is on. The player leaves in the other direction. */
+  | { type: 'walljump'; wall: -1 | 1; x: number; y: number }
   | { type: 'die'; cause: DeathCause; x: number; y: number };
 
 /** The result of moving the player for one tick. */
