@@ -9,7 +9,7 @@ const belt = (p: Piece): number => direction(p) * param(p, 'speed', 60);
 
 export const conveyor: PieceDef = {
   type: 'gadget.conveyor', name: 'Conveyor belt', role: 'gadget', danger: 0.1,
-  size: { cols: 4, rows: 1 }, minSize: { cols: 2, rows: 1 }, maxSize: { cols: 8, rows: 1 },
+  size: { cols: 4, rows: 1 }, minSize: { cols: 3, rows: 1 }, maxSize: { cols: 8, rows: 1 },
   params: [
     DIRECTION,
     // walking is 96 px/s and running 152: a fast belt can only be beaten by running

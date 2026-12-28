@@ -237,6 +237,21 @@ describe('portal', () => {
     expect(vxs[jump]).toBeCloseTo(vxs[jump - 1]!, 0);
     expect(w.player.x).toBeGreaterThan(20 * TILE);
   });
+  it('takes a player who only brushes the hole, and always lets them out inside the far end', () => {
+    const stepAt = (dx: number, dy: number) => {
+      const w = room([put('gadget.portal', 10, 5, { dx: 10, dy: 2 })], { x: 160 + dx, y: 80 + dy });
+      w.player.vy = 1;
+      const rt = w.pieces[0]!;
+      rt.def.step!(rt, STEP, w);
+      return { w, far: portalEnds(rt.piece)[1] };
+    };
+    expect(stepAt(-8, 9).w.player.x, 'the ring alone does nothing').toBe(152);
+    for (const [dx, dy] of [[-5, 9], [11, 9], [3, -9], [3, 27]] as const) {
+      const { w, far } = stepAt(dx, dy);
+      expect(w.player.x >= far.x && w.player.x + PLAYER_W <= far.x + far.w, `sideways from ${dx},${dy}`).toBe(true);
+      expect(w.player.y >= far.y && w.player.y + PLAYER_H <= far.y + far.h, `up and down from ${dx},${dy}`).toBe(true);
+    }
+  });
   it('works from the far end as well', () => {
     const w = room([put('gadget.portal', 10, 13, { dx: 10, dy: 0 })], onFloor(23));
     play(w, 1, keys({ left: true }));

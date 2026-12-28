@@ -59,16 +59,17 @@ export const fan: PieceDef = {
     g.save();
     const { across, along } = turnTo(g, p), left = -across / 2, mouth = -along / 2;
 
-    // air: a haze that thins out, and streaks as fast as the wind
-    for (let i = 0; i < 4; i++) {
-      ditherRect(g, { x: left, y: mouth - ((i + 1) * long) / 4, w: across, h: long / 4 }, COLOR.dim, 0.15 - i * 0.035);
+    // air: a haze that thins out, and streaks as fast as the wind that cool down on the way
+    for (let i = 0; i < 6; i++) {
+      ditherRect(g, { x: left, y: mouth - Math.round(((i + 1) * long) / 6), w: across, h: Math.ceil(long / 6) }, COLOR.plum, 0.4 - i * 0.06);
     }
-    for (let x = 2; x < across; x += 3) for (let i = 0; i < 2; i++) {
+    for (let x = 1; x < across; x += 3) for (let i = 0; i < 2; i++) {
       const id = p.id * 57 + x * 3 + i;
       const way = loop((time * strength(p) * (0.55 + noise(id) * 0.35)) / long + noise(id, 1));
-      const tall = Math.round((5 + noise(id, 2) * 9) * (1 - way * 0.5)), y = Math.round(mouth - way * long);
-      const top = Math.max(y - tall, mouth - long);
-      ditherRect(g, { x: left + x, y: top, w: 1, h: y - top }, way < 0.35 ? COLOR.ink : way < 0.7 ? COLOR.gold : COLOR.dim, 1 - way * 0.75);
+      const y = Math.round(mouth - way * long), tall = Math.round((6 + noise(id, 2) * 10) * (1 - way * 0.6));
+      const bottom = Math.min(y + tall, mouth);
+      g.fillStyle = way < 0.3 ? COLOR.ink : way < 0.6 ? COLOR.gold : way < 0.85 ? COLOR.dim : COLOR.plum;
+      g.fillRect(left + x, y, 1, bottom - y);
     }
 
     // rotor behind a grille: two blades seen from the side, one after the other

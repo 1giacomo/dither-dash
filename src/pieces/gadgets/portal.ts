@@ -1,11 +1,11 @@
-import type { Piece, PieceDef, Rect, Vec, View } from '../../core/types';
+import type { Piece, PieceDef, Rect, View } from '../../core/types';
 import { COLS, PLAYER_H, PLAYER_W, ROWS, TILE } from '../../core/constants';
-import { pieceRect } from '../../core/geometry';
+import { overlapsRound, pieceRect, playerRect } from '../../core/geometry';
 import { bayer } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { param } from '../kit';
-import { centerOf, loop } from './parts';
+import { loop } from './parts';
 
 const COOLDOWN = 0.35;
 
@@ -28,8 +28,9 @@ export function portalEnds(p: Piece): [Rect, Rect] {
   return [near, { ...near, x: col * TILE, y: row * TILE }];
 }
 
-const goesThrough = (c: Vec, end: Rect): boolean =>
-  ((c.x - end.x - end.w / 2) / (end.w / 2)) ** 2 + ((c.y - end.y - end.h / 2) / (end.h / 2)) ** 2 < 1;
+/** Touching the dark inside is enough, the ring alone is not. */
+const goesThrough = (player: Rect, end: Rect): boolean =>
+  overlapsRound(player, { x: end.x + 4, y: end.y + 4, w: end.w - 8, h: end.h - 8 });
 
 /** Two ends of the same hole. You come out where you went in, just as fast, in the same direction. */
 export const portal: PieceDef<{ wait: number; inside: boolean }> = {
@@ -50,7 +51,7 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
     s.wait = Math.max(0, s.wait - dt);
     // in debug mode the pieces run while the player only waits at the start: leave them there
     if (p.dead || p.finished || (!p.grounded && !p.vx && !p.vy)) return;
-    const ends = portalEnds(rt.piece), c = centerOf(p), from = ends.findIndex(e => goesThrough(c, e));
+    const ends = portalEnds(rt.piece), box = playerRect(p), from = ends.findIndex(e => goesThrough(box, e));
     if (from < 0) { s.inside = false; return; }
     if (s.inside || s.wait > 0) return;
     const a = ends[from]!, b = ends[1 - from]!;
@@ -62,7 +63,7 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
   },
 
   draw: (g, rt, view) => {
-    const [a, b] = portalEnds(rt.piece), warp = rt.state.wait / COOLDOWN;
+    const [a, b] = portalEnds(rt.piece), warp = view.calm ? 0 : rt.state.wait / COOLDOWN;
     // a dotted line shows which ends belong together, with sparks running both ways
     const from = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, to = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     const long = Math.hypot(to.x - from.x, to.y - from.y), dots = Math.floor(long / 6);
@@ -81,7 +82,7 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
 function drawEnd(g: CanvasRenderingContext2D, r: Rect, spin: number, warp: number, view: View): void {
   const time = view.time * (view.calm ? 0.4 : 1), frame = Math.floor(view.time * 24);
   for (let y = 0; y < r.h; y++) {
-    const torn = !view.calm && warp > 0 && noise(frame, y >> 1) < warp * 0.7 ? Math.round((noise(frame, y + 50) - 0.5) * 14) : 0;
+    const torn = warp > 0 && noise(frame, y >> 1) < warp * 0.7 ? Math.round((noise(frame, y + 50) - 0.5) * 14) : 0;
     for (let x = 0; x < r.w; x++) {
       const dx = (x + 0.5) / (r.w / 2) - 1, dy = (y + 0.5) / (r.h / 2) - 1, away = Math.sqrt(dx * dx + dy * dy);
       if (away >= 1) continue;
@@ -90,7 +91,7 @@ function drawEnd(g: CanvasRenderingContext2D, r: Rect, spin: number, warp: numbe
       else {
         // rings falling into the depth, twisted a little
         const depth = loop(Math.log(away + 0.08) * 1.1 + time * 0.9 + (Math.atan2(dy, dx) * spin) / 6.283);
-        const v = depth * away * 2.6 + warp;
+        const v = depth * depth * (0.7 + away * 1.6) + warp;
         const level = Math.floor(v + bayer((r.x + x) & 7, (r.y + y) & 7));
         color = [COLOR.night, COLOR.plum, COLOR.orange, COLOR.ink][Math.min(3, level)]!;
       }

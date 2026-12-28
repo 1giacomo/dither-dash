@@ -24,8 +24,11 @@ export const feather: PieceDef = {
 
   draw: (g, rt, view) => {
     const r = pieceRect(rt.piece), fall = param(rt.piece, 'fall', 3) * TILE, time = view.calm ? view.time * 0.5 : view.time;
-    ditherRect(g, r, COLOR.plum, 0.22);
-    // feathers sway down exactly as slowly as you will
+    // thick layers of air sink through the field, and feathers with them, exactly as slowly as you will
+    for (let y = 0; y < r.h; y += 2) {
+      const layer = 0.5 + 0.5 * Math.cos(((y - time * fall) / 32) * Math.PI * 2);
+      ditherRect(g, { x: r.x, y: r.y + y, w: r.w, h: 2 }, COLOR.plum, 0.1 + layer * layer * 0.4);
+    }
     const count = Math.round((rt.piece.cols * rt.piece.rows) / 1.6);
     for (let i = 0; i < count; i++) {
       const id = rt.piece.id * 13 + i, way = loop((time * fall) / r.h + noise(id));

@@ -18,14 +18,12 @@ export const ice: PieceDef = {
   draw: (g, rt, view) => {
     const r = pieceRect(rt.piece);
     ditherRamp(g, r, [COLOR.ink, COLOR.ink, COLOR.dim, COLOR.plum, COLOR.line]);
-    // facets: every tile is cracked a little differently
-    for (let x = 0; x < r.w; x += 16) {
-      const at = r.x + x + 3 + Math.floor(noise(rt.piece.id, x) * 7);
-      g.fillStyle = COLOR.plum;
-      for (let i = 0; i < 5; i++) g.fillRect(at + i, r.y + 13 - i, 1, 1);
-      g.fillStyle = COLOR.dim;
-      g.fillRect(at + 5, r.y + 7, 1, 2);
-      g.fillRect(at + 2, r.y + 5, 3, 1);
+    // specks frozen into it, different in every tile
+    for (let x = 0; x < r.w; x += 8) {
+      const at = r.x + x + Math.floor(noise(rt.piece.id, x) * 6), y = r.y + 8 + Math.floor(noise(rt.piece.id, x + 1) * 5);
+      g.fillStyle = COLOR.ink;
+      g.fillRect(at, y, 2, 1);
+      if (x % 16) g.fillRect(at + 1, y - 1, 1, 3);
     }
     // a gleam slides across, the way you will
     const at = view.calm ? r.w * 0.3 : loop(view.time / 2.6) * (r.w + 60) - 30;

@@ -30,20 +30,21 @@ export const trampoline: PieceDef<{ t: number }> = {
       g.fillStyle = x === 0 || x === r.w - 1 ? COLOR.plum : COLOR.panel;
       g.fillRect(r.x + x, y, 1, floor - y);
     }
-    // arrows rising between the springs: more of them for a stronger bounce
+    // a coil at every tile's edge, its rings squeezed together as the mat comes down
+    const gap = (r.w - 7) / rt.piece.cols;
+    for (let i = 0; i <= rt.piece.cols; i++) {
+      const x = Math.round(i * gap), top = mat(x + 3) + 4, tall = floor - 4 - top;
+      for (let ring = 0; ring < 4; ring++) {
+        g.fillStyle = ring % 2 ? COLOR.dim : COLOR.ink;
+        g.fillRect(r.x + x + 1 + (ring % 2), top + Math.round((ring / 3) * tall), 4, 1);
+      }
+    }
+    // arrows rising between them: more for a stronger bounce
     const arrows = 1 + Math.round((param(rt.piece, 'power', 7) - 4) / 4);
     for (let i = 0; i < arrows; i++) {
-      const way = loop(view.time * (view.calm ? 0.4 : 0.9) + i / arrows), y = floor - 6 - way * 8;
-      if (y > mat(half) + 3) for (let x = 8; x < r.w; x += 16) drawChevron(g, r.x + x, y, 2, 0, way < 0.6 ? COLOR.gold : COLOR.orange);
-    }
-    // coils, squeezed together as far as the mat comes down
-    for (let x = 3; x < r.w; x += x % 16 === 3 ? 10 : 6) {
-      const top = mat(x) + 3, tall = floor - 3 - top;
-      for (let y = 0; y < tall; y++) {
-        const turn = Math.round(Math.sin((y / tall) * Math.PI * 6) * 1.6);
-        g.fillStyle = turn > 0 ? COLOR.ink : COLOR.dim;
-        g.fillRect(r.x + x + turn - 1, top + y, 2, 1);
-      }
+      const way = loop(view.time * (view.calm ? 0.4 : 0.9) + i / arrows), y = floor - 5 - way * 8;
+      if (y <= mat(half) + 4) continue;
+      for (let k = 0; k < rt.piece.cols; k++) drawChevron(g, r.x + 3 + (k + 0.5) * gap, y, 2, 0, COLOR.gold);
     }
     g.fillStyle = COLOR.plum;
     g.fillRect(r.x, floor - 3, r.w, 3);
