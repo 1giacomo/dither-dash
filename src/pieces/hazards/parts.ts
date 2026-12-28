@@ -92,43 +92,61 @@ export function union(a: Rect, b: Rect): Rect {
 
 // ── Drawing ───────────────────────────────────────────────────────────────
 
-/** Two sheets to draw on before it goes on screen. They only ever grow. */
-const sheets: G[] = [];
-function sheet(n: number, w: number, h: number): G {
-  const g = sheets[n] ??= document.createElement('canvas').getContext('2d')!, c = g.canvas;
-  if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
-  else g.clearRect(0, 0, w, h);
-  return g;
+/** Every sprite's shape, 1 px bigger on each side, in one color. Made once per color and kept. */
+const shapes = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
+function shapeOf(picture: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  let known = shapes.get(picture);
+  if (!known) shapes.set(picture, known = new Map());
+  let c = known.get(color);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = picture.width + 2; c.height = picture.height + 2;
+    const g = c.getContext('2d')!;
+    for (const [x, y] of [[1, 0], [2, 1], [1, 2], [0, 1]] as const) g.drawImage(picture, x, y);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, c.width, c.height);
+    known.set(color, c);
+  }
+  return c;
 }
 
-/** Room around `reach` for the rim, and for pieces that shake. */
-const MARGIN = 3;
+/**
+ * A pen that knows one color and paints everything 1 px bigger. It has only
+ * what hazards draw with: boxes, sprites, whole-pixel moves and clipping.
+ */
+class RimPen {
+  constructor(private g: G, private color: string) { g.fillStyle = color; }
+  set fillStyle(_: unknown) { /* always the rim's color */ }
+  fillRect(x: number, y: number, w: number, h: number): void {
+    if (w <= 0 || h <= 0) return; // nothing stays nothing
+    this.g.fillRect(x - 1, y, w + 2, h);
+    this.g.fillRect(x, y - 1, w, h + 2);
+  }
+  drawImage(picture: HTMLCanvasElement, x: number, y: number): void { this.g.drawImage(shapeOf(picture, this.color), x - 1, y - 1); }
+  createPattern(picture: HTMLCanvasElement, repeat: string) { return this.g.createPattern(picture, repeat); }
+  save(): void { this.g.save(); }
+  restore(): void { this.g.restore(); }
+  translate(x: number, y: number): void { this.g.translate(x, y); }
+  scale(x: number, y: number): void { this.g.scale(x, y); }
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void { this.g.transform(a, b, c, d, e, f); }
+  beginPath(): void { this.g.beginPath(); }
+  rect(x: number, y: number, w: number, h: number): void { this.g.rect(x, y, w, h); }
+  clip(): void { this.g.clip(); }
+}
 
-/** Draw something with a 1 px dark rim, so that it stands out from any sky. `area` is where it may paint. */
-export function withRim(g: G, area: Rect, draw: (g: G) => void): void {
-  const x = Math.floor(area.x) - MARGIN, y = Math.floor(area.y) - MARGIN;
-  const w = Math.ceil(area.x + area.w) + MARGIN - x, h = Math.ceil(area.y + area.h) + MARGIN - y;
-  const picture = sheet(0, w, h), shape = sheet(1, w, h);
-  picture.save();
-  picture.translate(-x, -y);
-  draw(picture);
-  picture.restore();
-  // the same shape in one dark color
-  shape.save();
-  shape.drawImage(picture.canvas, 0, 0, w, h, 0, 0, w, h);
-  shape.globalCompositeOperation = 'source-in';
-  shape.fillStyle = T.outline;
-  shape.fillRect(0, 0, w, h);
-  shape.restore();
-  g.imageSmoothingEnabled = false;
-  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) g.drawImage(shape.canvas, 0, 0, w, h, x + dx, y + dy, w, h);
-  g.drawImage(picture.canvas, 0, 0, w, h, x, y, w, h);
+/** Draw something with a 1 px dark rim, so that it stands out from any sky. Draws it twice: larger and dark, then as it is. */
+export function withRim(g: G, draw: (g: G) => void): void {
+  g.save();
+  draw(new RimPen(g, T.outline) as unknown as G);
+  g.restore();
+  draw(g);
 }
 
 /** The same piece with a rim around everything it draws. */
 export const rimmed = <S extends PieceState>(def: PieceDef<S>): PieceDef<S> => ({
   ...def,
-  draw: (g, rt, view) => withRim(g, def.reach(rt.piece), sheet => def.draw(sheet, rt, view)),
+  draw: (g, rt, view) => withRim(g, pen => def.draw(pen, rt, view)),
 });
 
 /** Danger flickers: near white, dropping to red now and then. Steady when calm. */

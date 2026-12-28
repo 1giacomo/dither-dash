@@ -4,9 +4,10 @@ import type { View, World } from '../../core/types';
 import { COLOR } from '../../design/palette';
 import { SUNSET, withTheme } from '../../design/theme';
 import { HAZARDS } from '.';
+import { withRim } from './parts';
 import { area, deadlyParts, hazard, park, play, put, stage, stand, ticks, wait } from './test-stage';
 
-/** What was drawn since the last look, on the screen and on the sheets the rim is made with. */
+/** What was drawn since the last look, and the colors of the sprites, which are painted once and kept. */
 let log: string[] = [], colors = new Set<string>(), numbers: number[] = [];
 const spriteColors = new Set<string>();
 
@@ -29,8 +30,8 @@ function recorder(canvas = { width: 0, height: 0 }): CanvasRenderingContext2D {
       return target[key as string];
     },
     set: (_, key, value) => {
-      const fine = key === 'fillStyle' || (key === 'imageSmoothingEnabled' && value === false) || (key === 'globalCompositeOperation' && value === 'source-in');
-      if (!fine) throw new Error(`Hazards should not set canvas.${String(key)} to ${value}`);
+      // only sprites may mix, to make their dark twin
+      if (key !== 'fillStyle' && !(sprite && key === 'globalCompositeOperation' && value === 'source-in')) throw new Error(`Hazards should not set canvas.${String(key)} to ${value}`);
       if (key === 'fillStyle') fill = value;
       return true;
     },
@@ -44,11 +45,16 @@ beforeAll(() => {
   } });
 });
 
+/** A screen, not a sprite. */
+function started(): CanvasRenderingContext2D {
+  const g = recorder();
+  g.save();
+  return g;
+}
 function drawn(w: World, view: View): { log: string; colors: Set<string>; numbers: number[] } {
   log = []; colors = new Set(); numbers = [];
-  const g = recorder(), rt = hazard(w);
-  g.save();
-  rt.def.draw(g, rt, view);
+  const rt = hazard(w);
+  rt.def.draw(started(), rt, view);
   return { log: log.join('\n'), colors, numbers };
 }
 const still: View = { time: 0, calm: true };
@@ -70,17 +76,31 @@ describe('drawing', () => {
 
 describe('in a world with other colors', () => {
   const other = { ...SUNSET, edge: 'its edge', line: 'its line', outline: 'its rim' };
+  it('the rim is 1 px on each side of boxes and sprites, and nothing around nothing', () => {
+    log = [];
+    const picture = Object.assign(document.createElement('canvas'), { width: 6, height: 4 });
+    withTheme(other, () => withRim(started(), g => {
+      g.fillStyle = 'red';
+      g.fillRect(10, 20, 5, 3);
+      g.fillRect(50, 50, 4, 0);
+      g.drawImage(picture, 30, 40);
+    }));
+    expect(log).toEqual([
+      'its rim 9,20,7,3', 'its rim 10,19,5,5', 'image 8×6 29,39',
+      'red 10,20,5,3', 'red 50,50,4,0', 'image 6×4 30,40',
+    ]);
+  });
   for (const def of HAZARDS) it(`${def.type} has a dark rim and stays red`, () => {
     const w = stage(def.type);
     wait(w, 0.3);
     const { colors, log } = withTheme(other, () => drawn(w, still));
-    expect(colors).toContain('its rim');
+    // every sprite comes twice: first its dark twin, 2 px larger, then itself
+    const images = [...log.matchAll(/^image (\d+)×(\d+)/gm)].map(m => [Number(m[1]), Number(m[2])]), half = images.length / 2;
+    expect(images.slice(0, half)).toEqual(images.slice(half).map(([w, h]) => [w! + 2, h! + 2]));
+    expect(colors.has('its rim') || half > 0).toBe(true);
     expect(colors).not.toContain(COLOR.gold);
     expect([...colors, ...spriteColors]).toEqual(expect.arrayContaining([COLOR.crimson]));
-    // its shape one pixel to each side, then the piece itself
-    const stamps = log.split('\n').slice(-5).map(l => l.split(' ')[2]!.split(',').slice(4, 6).map(Number));
-    const [x, y] = stamps[4]!;
-    expect(stamps.slice(0, 4).map(([a, b]) => [a! - x!, b! - y!])).toEqual([[0, -1], [1, 0], [0, 1], [-1, 0]]);
+    expect(log.split('\n').find(l => !/^(translate|transform|scale)/.test(l)), 'the rim comes first').toMatch(/^its rim|^image/);
     // the edge of the map marks what one can stand on, and nothing else
     expect(colors.has('its edge')).toBe(def.colliders(hazard(w)).some(c => c.kind === 'solid') && def.type !== 'hazard.turret' && def.type !== 'hazard.laser');
   });
