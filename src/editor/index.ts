@@ -3,7 +3,7 @@ import { HEIGHT, WIDTH } from '../core/constants';
 import type { GameApi } from '../game/api';
 import { Editor } from './editor';
 import { shortcut } from './keys';
-import { drawOverlay } from './overlay';
+import { drawGrid, drawOverlay } from './overlay';
 import { buildPanel } from './panel';
 import { mountPointer } from './pointer';
 
@@ -11,6 +11,7 @@ import { mountPointer } from './pointer';
 export function mountEditor(game: GameApi, root: HTMLElement): void {
   const ed = new Editor(game), pointer = mountPointer(ed), panel = buildPanel(ed);
   root.append(panel.el);
+  game.underlay(g => { if (game.mode === 'edit') drawGrid(g); });
   game.overlay((g, view) => { drawOverlay(g, ed, view); panel.frame(view); });
 
   // ── Room for the panel ──────────────────────────────────────────────────

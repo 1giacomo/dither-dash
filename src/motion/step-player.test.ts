@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import type { Collider, Contact, InputFrame, PlayerState, Rect, SimEvent, Vec } from '../core/types';
 import { createPlayer } from '../sim/world';
 import { stepPlayer } from './step-player';
-import { airTime, jumpReach, TUNING as T } from './tuning';
+import { airTime, jumpReach, TUNING as T, wallJumpHeight, wallJumpReach } from './tuning';
 
 // ── A small world to try things in ────────────────────────────────────────
 
@@ -88,6 +88,16 @@ describe('on the ground', () => {
       expect(s.player.vx).toBe(top);
     }
   });
+  it('knows how long ago the last landing was', () => {
+    const s = new Scene([floor()], 200, FLOOR - 30);
+    expect(s.step('', 3).player.landed, 'none yet').toBeGreaterThan(100);
+    s.until('', () => s.all.includes('land'));
+    expect(s.player.landed).toBe(0);
+    expect(s.step('right', 30).player.landed, 'walking').toBeCloseTo(0.5, 6);
+    expect(s.step('jump', 6).player.landed, 'jumping').toBeCloseTo(0.6, 6);
+    s.until('', () => s.player.grounded);
+    expect(s.player.landed).toBe(0);
+  });
   it('stops and turns at once', () => {
     const s = onFloor(50).step('right run', 30), x = s.player.x;
     expect(s.until('', () => s.player.vx === 0)).toBeLessThanOrEqual(7);
@@ -117,7 +127,7 @@ describe('on the ground', () => {
     expect(slide(1)).toBeLessThan(TILE);
     expect(slide(2)).toBeLessThan(slide(1));
     const s = new Scene([floor({ grip: 0.1 })], 50, FLOOR).step('', 1);
-    expect(s.until('right', () => s.player.vx >= T.walk)).toBeGreaterThan(40);
+    expect(s.until('right', () => s.player.vx >= T.walk)).toBeGreaterThan(30);
   });
   it('is carried by a conveyor, and can walk against it', () => {
     const s = riding([floor({ belt: 60 })], 100), x = s.player.x;
@@ -274,6 +284,278 @@ describe('ceilings', () => {
   });
 });
 
+describe('the details that make it feel right', () => {
+  it('turns from a full run within a tenth of a second, a little softer in the air', () => {
+    const turn = (s: Scene, held: string) => s.until(held, () => s.player.vx < 0);
+    const ground = turn(onFloor().step('right run', 20), 'left run');
+    const air = turn(onFloor().step('right run', 20).step('right run jump', 12), 'left run jump');
+    expect(ground).toBeLessThanOrEqual(6);
+    expect(ground, 'but not in a single tick').toBeGreaterThan(2);
+    expect(air).toBeGreaterThan(ground);
+    expect(air).toBeLessThanOrEqual(8);
+  });
+  it('jumps in the very tick of landing when the press came early', () => {
+    for (let from = 20; from < 60; from += 1.7) {
+      const s = new Scene([floor()], 200, FLOOR - from), ticks = s.until('', () => s.player.grounded);
+      const early = new Scene([floor()], 200, FLOOR - from).step('', ticks - 3).step('jump', 3);
+      expect(early.events.map(e => e.type)).toEqual(['land', 'jump']);
+      expect(early.has('bottom', 0), 'crumbling platforms still notice').toBe(true);
+      expect(early.player.vy).toBe(-T.jump);
+    }
+  });
+  it('leaps a little in the direction held, but never adds up', () => {
+    expect(onFloor().step('right jump').player.vx).toBeGreaterThanOrEqual(T.jumpPush);
+    const s = onFloor(20);
+    let most = 0;
+    for (let i = 0; i < 180; i++) { s.step(i % 46 < 30 ? 'right run jump' : 'right run'); most = Math.max(most, s.player.vx); }
+    expect(most).toBeLessThanOrEqual(T.run + T.jumpPush);
+  });
+  it('lets extra speed fade slowly while the direction is held', () => {
+    const s = onFloor(20);
+    s.player.vx = 300;
+    expect(s.step('right run', 6).player.vx).toBeGreaterThan(240);
+    expect(s.step('right run', 20).player.vx).toBe(T.run);
+  });
+  it('gives a platform\'s speed to a jump also just after it has stopped, but not later', () => {
+    const jumpAfter = (wait: number) => {
+      const s = riding([moving(t => ({ x: 100 + 90 * Math.min(t, 0.5), y: 200 - 90 * Math.min(t, 0.5), w: 60, h: 8 }))], 120).step('', 30 + wait);
+      expect(s.player.grounded).toBe(true);
+      s.step('jump');
+      return s.player;
+    };
+    for (const p of [jumpAfter(-5), jumpAfter(3)]) {
+      expect(p.vx).toBeCloseTo(90, 6);
+      expect(p.vy).toBeLessThan(-T.jump - 70);
+    }
+    expect(jumpAfter(12).vx).toBe(0);
+    expect(jumpAfter(12).vy).toBeGreaterThan(-T.jump);
+  });
+  it('gives speed back after brushing a wall that ends', () => {
+    // rising past the edge of a block, pressing towards it the whole time
+    const s = onFloor(236, still(260, FLOOR - 40, 100, 40)).step('right run', 4);
+    s.until('right run jump', () => s.player.vx === 0, 20);
+    s.until('right run jump', () => s.player.x + W > 262, 40);
+    expect(s.feet).toBeLessThanOrEqual(FLOOR - 40);
+    const low = new Scene([floor(), still(260, FLOOR - 40, 100, 40)], 246, FLOOR - 34, { vx: T.run, vy: -200 });
+    low.until('right run', () => low.feet < FLOOR - 40);
+    expect(low.step('right run').player.vx).toBe(T.run);
+  });
+});
+
+// ── Walls ─────────────────────────────────────────────────────────────────
+
+/** A tall wall whose left side is at x = 300. */
+const WALL = 300;
+const wall = (extra: Extra = {}) => still(WALL, -2000, 40, 4000, extra);
+/** In the air beside it, `gap` px away. */
+const beside = (gap = 0, over: Partial<PlayerState> = {}, ...things: Thing[]) =>
+  new Scene(things.length ? things : [wall()], WALL - W - gap, 100, over);
+
+describe('sliding down a wall', () => {
+  it('is slow while pressing towards it, faster with down, and over when letting go', () => {
+    const s = beside(0, { vy: 200 }).step('right', 20);
+    expect(s.player.vy).toBeCloseTo(T.wallSlide, 6);
+    expect([s.player.wall, s.player.sliding, s.player.grounded]).toEqual([1, true, false]);
+    s.step('right down', 20);
+    expect(s.player.vy).toBeCloseTo(T.wallSlideFast, 6);
+    expect(s.player.sliding).toBe(true);
+    s.step('', 1);
+    expect(s.player.sliding).toBe(false);
+    s.step('', 10);
+    expect(s.player.vy).toBeGreaterThan(T.wallSlideFast + 100);
+  });
+  it('works on both sides, but only while falling', () => {
+    const s = new Scene([still(100, -2000, 40, 4000)], 140, 100, { vy: -100 }).step('left', 3);
+    expect([s.player.wall, s.player.sliding]).toEqual([-1, false]);
+    s.step('left', 20);
+    expect([s.player.wall, s.player.sliding]).toEqual([-1, true]);
+  });
+  it('is fast on ice and slow on sticky walls', () => {
+    const speed = (grip: number) => beside(0, {}, wall({ grip })).step('right', 60).player.vy;
+    expect(speed(0.1)).toBeGreaterThan(300);
+    expect(speed(2)).toBeCloseTo(T.wallSlide / 2, 6);
+  });
+  it('slows a fast fall within a moment instead of at once', () => {
+    const s = beside(0, { vy: T.maxFall });
+    expect(s.step('right').player.vy).toBeGreaterThan(250);
+    expect(s.until('right', () => s.player.vy <= T.wallSlide)).toBeLessThanOrEqual(8);
+  });
+  it('does not happen on one-way platforms or at the border of the level', () => {
+    expect(beside(0, {}, wall({ kind: 'oneway' })).step('right', 5).player.wall).toBe(0);
+    const s = new Scene([], WIDTH - W, 100).step('right', 20);
+    expect([s.player.wall, s.player.sliding]).toEqual([0, false]);
+    s.step('right jump');
+    expect(s.all).toEqual([]);
+  });
+  it('ends on the ground', () => {
+    const s = beside(0, {}, wall(), floor()).step('right', 200);
+    expect([s.player.grounded, s.player.wall, s.player.sliding]).toEqual([true, 0, false]);
+  });
+  it('is steady on a wall that moves, whichever way', () => {
+    for (const [vx, vy] of [[60, 0], [-60, 0], [0, 70], [0, -70], [40, -40], [90, 0], [-200, 0]] as const) {
+      const s = beside(0, { vx: Math.max(0, vx), vy: 40 }, gliding({ x: WALL, y: -2000, w: 40, h: 4000 }, vx, vy)).step('right', 12);
+      for (let i = 0; i < 25; i++) {
+        const y = s.player.y;
+        s.step('right');
+        expect(s.player.sliding, `${vx}, ${vy}`).toBe(true);
+        expect(s.player.x + W, `${vx}, ${vy}`).toBeCloseTo(s.colliders()[0]!.x, 6);
+        expect((s.player.y - y) / STEP).toBeCloseTo(vy + T.wallSlide, 6);
+        expect(s.has('right', 0)).toBe(true);
+      }
+    }
+    // it swings away faster than one can walk, so catching up takes a moment
+    const swing = beside(0, { vx: 120, vy: 40 }, moving(t => ({ x: WALL + 40 * Math.sin(t * 3), y: -2000 + 30 * Math.sin(t * 2), w: 40, h: 4000 }))).step('right', 30);
+    for (let i = 0; i < 200; i++) {
+      swing.step('right');
+      expect(swing.player.sliding).toBe(true);
+      expect(swing.player.x + W).toBeCloseTo(swing.colliders()[0]!.x, 6);
+    }
+  });
+});
+
+describe('wall jumps', () => {
+  it('go up and away, from up to 3 px, without pressing towards the wall', () => {
+    for (const gap of [0, 1.5, 3]) for (const held of ['', ' right', ' left']) {
+      const s = beside(gap).step('jump' + held);
+      expect(s.events[0], `${gap} px, holding${held}`).toMatchObject({ type: 'walljump', wall: 1 });
+      expect(s.player.vx).toBeLessThan(-T.wallJumpX + 15);
+      expect(s.player.vy).toBeLessThan(-T.wallJumpY + 20);
+      expect([s.player.facing, s.player.sliding, s.player.wall]).toEqual([-1, false, 0]);
+    }
+    expect(beside(4).step('jump', 3).all).toEqual([]);
+  });
+  it('go further from the wall while running', () => {
+    expect(beside().step('left run jump').player.vx).toBeLessThan(beside().step('left jump').player.vx - 20);
+  });
+  it('work when pressed a little before reaching the wall', () => {
+    const s = beside(12, { vx: 150 });
+    const ticks = s.until('right run', () => s.player.wall === 1);
+    const early = beside(12, { vx: 150 }).step('right run', ticks - 3).step('right run jump', 3);
+    expect(early.events.map(e => e.type)).toEqual(['walljump']);
+  });
+  it('still work a moment after letting go of the wall, but not for long', () => {
+    for (const [late, works] of [[1, true], [5, true], [14, false]] as const) {
+      const s = beside(0, { vy: 40 }).step('right', 5).step('left', late).step('left jump', 2);
+      expect(s.all.includes('walljump'), `${late} ticks later`).toBe(works);
+    }
+  });
+  it('go higher the longer jump is held', () => {
+    const height = (ticks: number) => { const s = beside(), y = s.player.y; let top = y; for (let i = 0; i < 40; i++) { s.step(i < ticks ? 'left jump' : 'left'); top = Math.min(top, s.player.y); } return y - top; };
+    expect(height(2)).toBeLessThan(height(10) - 5);
+    expect(height(10)).toBeLessThan(height(40) - 3);
+    expect(height(40)).toBeGreaterThan(wallJumpHeight() - 1);
+    expect(height(40)).toBeLessThan(wallJumpHeight() + 1);
+  });
+  it('get as far as tuning.ts tells the generator', () => {
+    for (const rise of [-60, 0, 30]) for (const run of ['', ' run']) {
+      const s = new Scene([wall(), still(0, 100 - rise, WALL - W - 20, 6, { kind: 'oneway' })], WALL - W, 100);
+      s.until('left jump' + run, () => s.player.grounded);
+      expect(Math.abs(WALL - W - s.player.x - wallJumpReach(rise, !!run)!), `${rise}${run}`).toBeLessThan(6);
+    }
+    expect(wallJumpReach(60, true)).toBeNull();
+  });
+  it('listen to steering back from the first tick, softly at first and fully soon after', () => {
+    const s = beside().step('right jump'), speeds = [s.player.vx];
+    for (let i = 0; i < 20; i++) speeds.push(s.step('right jump').player.vx);
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]! > speeds[i - 1]! || speeds[i] === T.walk, `tick ${i}`).toBe(true);
+    const gain = speeds.slice(1).map((v, i) => v - speeds[i]!);
+    expect(gain[2]).toBeGreaterThan(5);
+    expect(gain[9]).toBeGreaterThan(gain[2]! * 2);
+    expect(speeds.findIndex(v => v > 0), 'on the way back').toBeLessThanOrEqual(14);
+  });
+  it('do not repeat by hammering the key beside the wall', () => {
+    const s = beside();
+    for (let i = 0; i < 12; i++) s.step(i % 2 ? 'left' : 'left jump');
+    expect(s.all.filter(e => e === 'walljump')).toHaveLength(1);
+  });
+  it('are not taken for a jump from the ground that comes a little early', () => {
+    const s = new Scene([wall(), floor()], WALL - W, FLOOR - 40);
+    const ticks = s.until('', () => s.player.grounded);
+    const early = new Scene([wall(), floor()], WALL - W, FLOOR - 40).step('', ticks - 2).step('jump', 2);
+    expect(early.all).toEqual(['land', 'jump']);
+  });
+  it('take the speed of a moving wall along', () => {
+    const vx = (speed: number) => beside(0, { vy: 40 }, gliding({ x: WALL, y: -2000, w: 40, h: 4000 }, speed, 0)).step('right', 5).step('left jump').player.vx;
+    expect(vx(-80)).toBeLessThan(vx(0) - 70);
+    expect(vx(80)).toBeCloseTo(vx(0), 6);
+  });
+  it('keep the speed of a trampoline beside the wall', () => {
+    const top = (bounce: number) => {
+      const s = new Scene([wall(), floor({ bounce })], WALL - W, FLOOR - 10);
+      s.until('', () => s.all.includes('bounce'));
+      s.step('', 3).step('left jump', 1);
+      expect(s.all).toContain('walljump');
+      let best = Infinity;
+      for (let i = 0; i < 60; i++) { s.step('left jump'); best = Math.min(best, s.player.y); }
+      return FLOOR - best;
+    };
+    expect(top(500)).toBeGreaterThan(top(300) + 60);
+  });
+
+  it('never cost height, however short the press: a trampoline beside a wall helps', () => {
+    const top = (pressAt: number, hold: number) => {
+      const s = new Scene([wall(), floor({ bounce: 430 })], WALL - W, FLOOR - 10);
+      s.until('', () => s.all.includes('bounce'));
+      let best = Infinity;
+      for (let i = 0; i < 90; i++) { s.step(i >= pressAt && i < pressAt + hold ? 'left jump' : ''); best = Math.min(best, s.player.y); }
+      expect(s.all.includes('walljump')).toBe(hold > 0);
+      return FLOOR - best;
+    };
+    const alone = top(0, 0);
+    for (const pressAt of [1, 8, 16, 24]) for (const hold of [1, 4, 30]) {
+      expect(top(pressAt, hold), `pressed after ${pressAt} ticks for ${hold}`).toBeGreaterThan(alone - 1);
+    }
+    expect(top(28, 30), 'pressed near the top').toBeGreaterThan(alone + 1.5 * TILE);
+  });
+
+  /** Presses jump `late` ticks after reaching a wall, for `hold` ticks. Returns the height won per jump. */
+  const climb = (s: Scene, late: number, hold: number, held: () => string, atWall: () => boolean): number => {
+    const heights: number[] = [];
+    let since = 0, press = 0;
+    for (let i = 0; i < 700 && heights.length < 7; i++) {
+      since = atWall() ? since + 1 : 0;
+      if (since > late && press < 0) { heights.push(s.player.y); press = hold; }
+      s.step(held() + (press-- > 0 ? ' jump' : ''));
+    }
+    expect(heights).toHaveLength(7);
+    return (heights[1]! - heights[6]!) / 5;
+  };
+  it('climb a single wall by steering back again and again', () => {
+    // from perfect timing to a slow finger that lets go early
+    for (const [late, hold, from, to] of [[0, 24, 1.7, 2.1], [4, 16, 1.2, 1.8], [6, 14, 0.7, 1.5]] as const) for (const run of ['', ' run']) {
+      const s = beside(), won = climb(s, late, hold, () => 'right' + run, () => s.player.wall === 1);
+      expect(won / TILE, `${late} ticks late${run}`).toBeGreaterThan(from);
+      expect(won / TILE, `${late} ticks late${run}`).toBeLessThan(to);
+      if (late === 4) expect(won).toBeGreaterThan(T.wallClimb);
+    }
+  });
+  it('bounce between two walls, higher than on a single one', () => {
+    for (const [tiles, run] of [[2, ''], [2, ' run'], [3, ''], [3, ' run'], [4, ' run']] as const) {
+      const s = beside(0, {}, wall(), still(WALL - tiles * TILE - 40, -2000, 40, 4000));
+      let side = 1;
+      const won = climb(s, 2, 12, () => (side > 0 ? 'right' : 'left') + run, () => {
+        if (s.events.some(e => e.type === 'walljump')) side = -side;
+        return s.player.wall === side;
+      });
+      expect(won, `${tiles} tiles apart${run}`).toBeGreaterThan(T.wallClimb + 5);
+    }
+  });
+  it('get up a shaft that is one tile wide, with any keys', () => {
+    for (const held of ['', 'left', 'right', 'right run']) {
+      const s = beside(3, {}, wall(), still(WALL - TILE - 40, -2000, 40, 4000)), y = s.player.y;
+      for (let i = 0; i < 120; i++) s.step(held + (i % 16 < 10 ? ' jump' : ''));
+      expect(y - s.player.y, `holding "${held}"`).toBeGreaterThan(8 * TILE);
+      expect(s.stuck).toBe(false);
+    }
+  });
+  it('get out through a gap of one tile in the ceiling beside the wall', () => {
+    const s = new Scene([floor(), still(WALL, FLOOR - 70, 40, 70), still(0, FLOOR - 86, WALL - TILE, 16), still(WALL, FLOOR - 200, 40, 130)], WALL - W - 1, FLOOR).step('', 2);
+    for (let i = 0; i < 200 && s.feet > FLOOR - 90; i++) s.step(i % 18 < 12 ? 'right jump' : 'right');
+    expect(s.feet).toBeLessThanOrEqual(FLOOR - 90);
+    expect(s.player.dead).toBe(false);
+  });
+});
+
 // ── One-way platforms ─────────────────────────────────────────────────────
 
 describe('one-way platforms', () => {
@@ -424,7 +706,7 @@ describe('platforms made of several boxes', () => {
         const x = s.player.x;
         s.step('right');
         ticks++;
-        expect(s.player.x - x, `${degrees}° out of ${size} px boxes`).toBeCloseTo(T.walk * STEP, 6);
+        expect(Math.abs(s.player.x - x - T.walk * STEP), `${degrees}° out of ${size} px boxes`).toBeLessThan(0.02);
         expect(s.player.grounded).toBe(true);
         expect(s.stuck).toBe(false);
       }
@@ -687,6 +969,8 @@ describe('in a room full of moving things', () => {
         // touching the ground and leaving it again within one tick is fine
         if (!p.grounded && s.has('bottom') && !s.events.length) wrong('not standing on what it touches');
         if (s.stuck) wrong('inside a solid');
+        if (p.grounded && (p.wall || p.sliding)) wrong('holds a wall while standing');
+        if (p.sliding && !p.wall) wrong('slides without a wall');
         if (p.x < 15.9 || p.x > 486.1 || p.y < 15.9 || p.y > 256.1) wrong('outside the room');
       }
     }

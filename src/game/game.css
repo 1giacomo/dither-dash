@@ -5,7 +5,7 @@ body { height: 100dvh; overflow: hidden; }
 #editor { position: fixed; inset: 0 0 auto auto; }
 
 .menu {
-  position: fixed; inset: 0; margin: auto; width: min(1000px, 100%); height: fit-content; max-height: 100dvh; overflow: auto;
+  position: fixed; inset: 0; margin: auto; width: min(1136px, 100%); height: fit-content; max-height: 100dvh; overflow: auto;
   display: grid; gap: 16px; padding: 24px; background: var(--night); border: 1px solid var(--line);
 }
 .menu .logo { justify-self: start; max-width: 100%; image-rendering: pixelated; }

@@ -1,8 +1,9 @@
 import type { Piece, PieceDef, Rect, Vec } from '../../core/types';
 import { PLAYER_W, STEP, TILE } from '../../core/constants';
+import { COLOR } from '../../design/palette';
 import { param } from '../kit';
 import { PHASE, PLANK, moved } from './common';
-import { at, chain, hub, plank } from './look';
+import { at, chain, hub, plank, px } from './look';
 
 type State = { t: number };
 
@@ -39,6 +40,9 @@ export const swing: PieceDef<State> = {
     chain(g, from, { x: r.x + 2, y: r.y + 1 });
     chain(g, from, { x: r.x + r.w - 2, y: r.y + 1 });
     hub(g, from.x, from.y);
-    at(g, r.x, r.y, () => plank(g, r.w));
+    at(g, r.x, r.y, () => {
+      plank(g, r.w, { seed: piece.id });
+      for (const x of [1, r.w - 4]) { px(g, COLOR.panel, x, 2, 3, 3); px(g, COLOR.gold, x + 1, 3); } // the bolts of the chains
+    });
   },
 };

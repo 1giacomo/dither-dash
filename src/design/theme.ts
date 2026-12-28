@@ -1,7 +1,7 @@
 import { COLOR } from './palette';
 
 /** What the ground and the platforms are made of. Decides their texture, not only their color. */
-export type Material = 'rock' | 'sandstone' | 'tile' | 'wood' | 'cloud' | 'brick' | 'metal';
+export type Material = 'rock' | 'sandstone' | 'tile' | 'wood' | 'cloud' | 'brick' | 'metal' | 'candy';
 
 /**
  * The look of one map: its world has its own colors, everything that matters

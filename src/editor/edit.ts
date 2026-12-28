@@ -1,8 +1,8 @@
 import { COLS, ROWS, TILE } from '../core/constants';
-import { inGrid } from '../core/geometry';
+import { inGrid, overlaps } from '../core/geometry';
 import type { Level, ParamSpec, Piece, PieceDef, Rot, Tile, Vec } from '../core/types';
 import { baseAt, mapById } from '../maps';
-import { makePiece, pieceDef } from '../pieces';
+import { makePiece, occupied, pieceDef } from '../pieces';
 
 /**
  * Everything debug mode can do to a level. Each function returns a new level,
@@ -77,21 +77,25 @@ export function isFree(level: Level, spot: Tile & Size): boolean {
     && !level.pieces.some(p => spot.col < p.col + p.cols && spot.col + spot.cols > p.col && spot.row < p.row + p.rows && spot.row + spot.rows > p.row);
 }
 
-/** The free spot closest to `near`, or `near` itself when the level is full. */
-export function freeSpot(level: Level, size: Size, near: Tile): Tile {
-  let best = near, distance = Infinity;
-  for (let row = 0; row <= ROWS - size.rows; row++) for (let col = 0; col <= COLS - size.cols; col++) {
-    const d = Math.hypot(col - near.col, row - near.row);
-    if (d < distance && isFree(level, { col, row, ...size })) { best = { col, row }; distance = d; }
+/**
+ * The spot closest to `near` where the piece and its moving parts are in nobody's
+ * way. If there is none, one where only its tiles are free. If the level is full, `near`.
+ */
+export function freeSpot(level: Level, piece: Piece, near: Tile): Tile {
+  const { cols, rows } = piece, spots: Tile[] = [], taken = level.pieces.flatMap(occupied);
+  for (let row = 0; row <= ROWS - rows; row++) for (let col = 0; col <= COLS - cols; col++) {
+    if (isFree(level, { col, row, cols, rows })) spots.push({ col, row });
   }
-  return best;
+  const distance = (t: Tile) => Math.hypot(t.col - near.col, t.row - near.row);
+  spots.sort((a, b) => distance(a) - distance(b));
+  return spots.find(t => !occupied({ ...piece, ...t }).some(a => taken.some(b => overlaps(a, b)))) ?? spots[0] ?? near;
 }
 
 /** A copy next to the original. */
 export function duplicated(level: Level, id: number): { level: Level; id: number } | null {
   const old = pieceById(level, id);
   if (!old) return null;
-  const { cols, rows } = old, spot = freeSpot(level, { cols, rows }, { col: old.col + cols, row: old.row });
+  const spot = freeSpot(level, old, { col: old.col + old.cols, row: old.row });
   const copy: Piece = intoGrid({ ...old, params: { ...old.params }, id: nextId(level), ...spot, origin: 'edited' });
   return { level: { ...level, pieces: [...level.pieces, copy] }, id: copy.id };
 }

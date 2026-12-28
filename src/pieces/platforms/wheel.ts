@@ -4,7 +4,7 @@ import { pieceRect } from '../../core/geometry';
 import { COLOR } from '../../design/palette';
 import { ownTiles, param } from '../kit';
 import { PHASE, PLANK, TURN, moved, turnOf } from './common';
-import { at, hub, plank, px, wire } from './look';
+import { at, hub, plank, px, ring, wire } from './look';
 
 type State = { t: number };
 
@@ -39,22 +39,13 @@ export const wheel: PieceDef<State> = {
     seats(piece, s.t).map((r, i) => moved(r, seat(piece, s.t - STEP, i), 'oneway', i)),
   draw: (g, { piece, state: s }) => {
     const c = middle(piece), r = pieceRect(piece), all = seats(piece, s.t);
-    // the circle they follow
-    const dots = Math.round((r.w + r.h) / 4);
-    for (let i = 0; i < dots; i++) {
-      const a = (i / dots) * 2 * Math.PI;
-      px(g, COLOR.dim, c.x + (Math.cos(a) * (r.w - SEAT)) / 2, c.y + (Math.sin(a) * (r.h - PLANK)) / 2);
-    }
-    for (const b of all) {
-      const end = { x: b.x + SEAT / 2, y: b.y + PLANK / 2 };
-      wire(g, { x: c.x + 1, y: c.y + 1 }, { x: end.x + 1, y: end.y + 1 }, COLOR.line);
-      wire(g, c, end, COLOR.crimson);
-    }
+    ring(g, c, (r.w - SEAT) / 2, (r.h - PLANK) / 2);
+    for (const b of all) wire(g, c, { x: b.x + SEAT / 2, y: b.y + PLANK / 2 });
     hub(g, c.x, c.y);
-    for (const b of all) at(g, b.x, b.y, () => {
-      plank(g, SEAT);
-      px(g, COLOR.panel, SEAT / 2 - 2, 2, 4, 3); // the pin it hangs on, which keeps it level
-      px(g, COLOR.gold, SEAT / 2 - 1, 3, 2, 1);
-    });
+    all.forEach((b, i) => at(g, b.x, b.y, () => {
+      plank(g, SEAT, { seed: piece.id + i });
+      px(g, COLOR.panel, SEAT / 2 - 3, 2, 6, 4); // the pin it hangs on, which keeps it level
+      px(g, COLOR.gold, SEAT / 2 - 1, 3, 2, 2);
+    }));
   },
 };

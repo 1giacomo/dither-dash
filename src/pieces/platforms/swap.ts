@@ -1,9 +1,10 @@
 import type { PieceDef } from '../../core/types';
 import { TILE } from '../../core/constants';
-import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, ownTiles, param } from '../kit';
-import { PLANK, plankRect } from './common';
-import { arrow, at, corners, plank, px, track } from './look';
+import { absent } from './breaking';
+import { plankRect } from './common';
+import { arrow, at, corners, plank, sign, type Edge } from './look';
 
 /** `was`, `vy`: the player's jump and speed a tick ago. `t` = seconds since the last change. */
 type State = { there: boolean; was: boolean; vy: number; t: number };
@@ -30,20 +31,20 @@ export const swap: PieceDef<State> = {
   },
   colliders: ({ piece, state: s }) => s.there ? [box(plankRect(piece), 'oneway')] : [],
   draw: (g, { piece, state: s }, view) => {
-    const r = plankRect(piece), fresh = s.t < 0.12 && !view.calm;
+    const r = plankRect(piece), middles = Array.from({ length: piece.cols }, (_, i) => TILE / 2 + i * TILE);
+    const body = (dress: { edge?: Edge; wear?: number }) => at(g, r.x, r.y, () => plank(g, r.w, { seed: piece.id, ...dress }));
+    if (s.there) {
+      body({ edge: s.t < 0.12 && !view.calm ? 'flash' : 'edge' });
+      at(g, r.x, r.y, () => { for (const x of middles) sign(g, x, ['up', 'down']); });
+      return;
+    }
+    absent(g, r, s.t, Infinity, piece.id, view, body);
+    corners(g, r);
     at(g, r.x, r.y, () => {
-      if (s.there) {
-        plank(g, r.w, fresh ? COLOR.ink : COLOR.gold);
-        for (let x = TILE / 2; x < r.w; x += TILE) {
-          px(g, COLOR.night, x - 6, 2, 12, PLANK - 2);
-          arrow(g, 'up', x - 3, 4, COLOR.gold);
-          arrow(g, 'down', x + 3, 4, COLOR.gold);
-        }
-        return;
+      for (const [color, off] of [[T.outline, 1], [T.line, 0]] as const) for (const x of middles) {
+        arrow(g, 'up', x - 3 + off, 4 + off, color);
+        arrow(g, 'down', x + 3 + off, 4 + off, color);
       }
-      if (fresh) track(g, { x: 0, y: 2 }, { x: r.w - 1, y: 2 }, COLOR.ink, 2);
-      corners(g, { x: 0, y: 0, w: r.w, h: PLANK }, COLOR.dim);
-      for (let x = TILE / 2; x < r.w; x += TILE) { arrow(g, 'up', x - 3, 4, COLOR.dim); arrow(g, 'down', x + 3, 4, COLOR.dim); }
     });
   },
 };

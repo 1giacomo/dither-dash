@@ -1,39 +1,21 @@
 import type { Collider, Piece, PieceDef, Rect } from '../../core/types';
 import { TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
-import { ditherRect } from '../../design/dither';
-import { COLOR } from '../../design/palette';
 import { box, ownTiles } from '../kit';
-import { at, block, px } from './look';
+import { at, block, solid } from './look';
 
-/** A cut stone: one carved square per tile. */
+/** A single block: whatever the world is made of, with something carved into it. */
 export const single: PieceDef = {
   type: 'block.single', name: 'Block', role: 'support', danger: 0,
   size: { cols: 1, rows: 1 }, minSize: { cols: 1, rows: 1 }, maxSize: { cols: 4, rows: 4 },
   reach: ownTiles,
   create: () => ({}),
   colliders: rt => [box(pieceRect(rt.piece), 'solid')],
-  draw: (g, rt) => {
-    const r = pieceRect(rt.piece);
-    at(g, r.x, r.y, () => {
-      block(g, r.w, r.h);
-      for (let y = 0; y < r.h; y += TILE) for (let x = 0; x < r.w; x += TILE) {
-        px(g, COLOR.crimson, x + 4, y + 5, 8, 1);
-        px(g, COLOR.crimson, x + 4, y + 6, 1, 6);
-        px(g, COLOR.gold, x + 5, y + 12, 7, 1);
-        px(g, COLOR.gold, x + 11, y + 6, 1, 6);
-      }
-    });
+  draw: (g, { piece }) => {
+    const r = pieceRect(piece);
+    at(g, r.x, r.y, () => block(g, r.w, r.h, 'one', { seed: piece.id }));
   },
 };
-
-/** Mortar lines: a course every 8 px, every second one shifted by half a brick. */
-function bricks(g: CanvasRenderingContext2D, w: number, h: number): void {
-  for (let y = 8, course = 1; y < h; y += 8, course++) px(g, COLOR.night, 1, y, w - 2);
-  for (let y = 2, course = 0; y < h; y = (course + 1) * 8 + 1, course++) {
-    for (let x = course % 2 ? 4 : 12; x < w - 1; x += TILE) px(g, COLOR.night, x, y, 1, Math.min((course + 1) * 8, h - 1) - y);
-  }
-}
 
 /** In the way. Climb it, or find a way around. */
 export const wall: PieceDef = {
@@ -42,9 +24,9 @@ export const wall: PieceDef = {
   reach: ownTiles,
   create: () => ({}),
   colliders: rt => [box(pieceRect(rt.piece), 'solid')],
-  draw: (g, rt) => {
-    const r = pieceRect(rt.piece);
-    at(g, r.x, r.y, () => { block(g, r.w, r.h); bricks(g, r.w, r.h); });
+  draw: (g, { piece }) => {
+    const r = pieceRect(piece);
+    at(g, r.x, r.y, () => block(g, r.w, r.h, 'courses', { seed: piece.id }));
   },
 };
 
@@ -69,26 +51,10 @@ export const steps: PieceDef = {
   reach: ownTiles,
   create: () => ({}),
   colliders: rt => columns(rt.piece).map((c): Collider => box(c, 'solid', { part: c.part })),
-  draw: (g, rt) => {
-    const hangs = rt.piece.rot >= 2, r = pieceRect(rt.piece);
-    // one picture for all columns, so the shading runs through
-    at(g, r.x, r.y, () => {
-      g.beginPath();
-      for (const c of columns(rt.piece)) g.rect(c.x - r.x, c.y - r.y, c.w, c.h);
-      g.clip();
-      block(g, r.w, r.h);
-      bricks(g, r.w, r.h);
-      const list = columns(rt.piece);
-      list.forEach((c, i) => {
-        const x = c.x - r.x, y = c.y - r.y;
-        if (!hangs) px(g, COLOR.gold, x, y, c.w, 2);
-        else px(g, COLOR.crimson, x, y + c.h - 1, c.w, 1);
-        // light on the left faces, shade on the right ones, but only where they are open
-        for (const [next, color, edge] of [[list[i - 1], COLOR.gold, x], [list[i + 1], COLOR.crimson, x + c.w - 1]] as const) {
-          const open = c.h - (next?.h ?? 0);
-          if (next && open > 0) ditherRect(g, { x: edge, y: hangs ? c.h - open : y + 2, w: 1, h: open - (hangs ? 0 : 2) }, color, color === COLOR.gold ? 0.5 : 1);
-        }
-      });
-    });
+  draw: (g, { piece }) => {
+    const r = pieceRect(piece), list = columns(piece), at0 = (x: number) => list.find(c => x < c.x - r.x + c.w)!;
+    at(g, r.x, r.y, () => solid(g, `steps ${piece.rot}`, r.h, {
+      w: r.w, top: x => at0(x).y - r.y, bottom: x => at0(x).y - r.y + at0(x).h, holds: () => true,
+    }, 'courses', { seed: piece.id }));
   },
 };

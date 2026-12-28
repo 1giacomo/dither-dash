@@ -2,6 +2,7 @@ import type { PieceDef } from '../../core/types';
 import { flipblock, trapblock } from './blocks';
 import { crusher } from './crusher';
 import { flame, leaper } from './fire';
+import { rimmed } from './parts';
 import { pendulum } from './pendulum';
 import { saw, sawarm, sawtrack } from './saws';
 import { laser, turret } from './shooters';
@@ -12,4 +13,4 @@ import { popspikes, spikes } from './spikes';
 export const HAZARDS: PieceDef<any>[] = [
   spikes, popspikes, spikeball, saw, trapblock, flame, flipblock, leaper,
   crusher, laser, sawtrack, turret, pendulum, sawarm,
-];
+].map(def => rimmed<any>(def));

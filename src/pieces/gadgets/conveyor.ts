@@ -1,6 +1,7 @@
 import type { Piece, PieceDef } from '../../core/types';
 import { pieceRect } from '../../core/geometry';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, ownTiles, param } from '../kit';
 import { clipTo, DIRECTION, direction, drawCase, drawChevron, drawEdge } from './parts';
 
@@ -45,16 +46,15 @@ export const conveyor: PieceDef = {
       for (let i = -3; i <= 3; i++) g.fillRect(Math.round(cx + Math.cos(angle) * i), Math.round(cy + Math.sin(angle) * i), 1, 1);
     }
 
-    // the belt: gold on top with cleats running along, coming back underneath
+    // the belt: gaps run along its top and come back underneath
     drawEdge(g, r);
     g.fillStyle = COLOR.dim;
     g.fillRect(r.x, r.y + r.h - 2, r.w, 1);
     for (let x = slide(8, moved); x < r.w; x += 8) {
-      g.fillStyle = COLOR.night;
-      g.fillRect(r.x + Math.floor(x), r.y + 1, 1, 2);
-      g.fillStyle = COLOR.ink;
-      g.fillRect(r.x + Math.floor(x), r.y, 1, 1);
+      g.fillStyle = T.outline;
+      g.fillRect(r.x + Math.floor(x), r.y, 1, 3);
     }
+    g.fillStyle = COLOR.ink;
     for (let x = slide(8, -moved); x < r.w; x += 8) g.fillRect(r.x + Math.floor(x), r.y + r.h - 2, 1, 2);
   },
 };

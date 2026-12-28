@@ -1,19 +1,27 @@
 import { COLS, HEIGHT, PLAYER_H, PLAYER_W, ROWS, TILE, WIDTH } from '../core/constants';
 import { inGrid, overlaps, pieceRect, standIn } from '../core/geometry';
-import type { Collider, InputFrame, Level, Piece, PlayerState, Tile } from '../core/types';
+import type { Collider, InputFrame, Level, Piece, PlayerState, Rect, Tile } from '../core/types';
 import { baseAt, mapById } from '../maps';
-import { pieceDef } from '../pieces';
+import { occupied, pieceDef } from '../pieces';
 import { createWorld, stepWorld } from '../sim/world';
-import type { Marker } from './edit';
+import { pieceById, type Marker } from './edit';
 
 /** Something in the level that is probably a mistake. */
 export interface Problem {
   at: number | Marker;
   /** For the level: a word or two. */
   short: string;
-  /** For the panel: a sentence that follows the piece's name. */
+  /** For the panel: what follows the name in a sentence, or both names. */
   text: string;
+  /** Two pieces in each other's way: the other one, and the largest part they both take. */
+  other?: number;
+  shared?: Rect;
 }
+
+export const nameOf = (level: Level, what: number | Marker): string => {
+  const p = pieceById(level, what);
+  return p ? pieceDef(p.type).name : what === 'start' ? 'Start' : 'Goal';
+};
 
 const pieceColliders = (level: Level): Collider[] => createWorld(level).pieces.flatMap(rt => rt.def.colliders(rt));
 
@@ -54,12 +62,35 @@ export function reachesOut(piece: Piece): boolean {
   return r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT;
 }
 
+/** The pieces that `piece` is in the way of, moving parts included. */
+export function overlapsOf(others: readonly Piece[], piece: Piece): (Problem & { other: number; shared: Rect })[] {
+  const mine = occupied(piece);
+  return others.flatMap(o => {
+    let shared: Rect | null = null;
+    for (const a of mine) for (const b of occupied(o)) if (overlaps(a, b)) {
+      const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+      const both = { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
+      if (!shared || both.w * both.h > shared.w * shared.h) shared = both;
+    }
+    return shared ? [{ at: piece.id, other: o.id, shared, short: 'Overlap', text: 'are in each other’s way' }] : [];
+  });
+}
+
+export const concerns = (p: Problem, what: number | Marker): boolean => p.at === what || p.other === what;
+
+/** The problem in words. `from` is the piece it is about, when two are involved. */
+export function sentence(level: Level, p: Problem, from = p.at, subject = nameOf(level, from)): string {
+  const other = p.other === undefined ? null : p.other === from ? p.at : p.other;
+  return `${subject}${other === null ? '' : ` and ${nameOf(level, other)}`} ${p.text}`;
+}
+
 export function problems(level: Level): Problem[] {
   const out: Problem[] = [], colliders = pieceColliders(level);
-  for (const p of level.pieces) {
+  level.pieces.forEach((p, i) => {
     const found = pieceProblem(level, p);
     if (found) out.push({ at: p.id, ...found });
-  }
+    out.push(...overlapsOf(level.pieces.slice(0, i), p));
+  });
   for (const which of ['start', 'goal'] as const) {
     if (!canStand(level, colliders, level[which])) out.push({ at: which, short: 'No ground', text: 'has no ground to stand on' });
   }

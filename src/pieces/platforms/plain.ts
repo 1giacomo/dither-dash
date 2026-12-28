@@ -1,9 +1,7 @@
 import type { PieceDef } from '../../core/types';
-import { TILE } from '../../core/constants';
-import { COLOR } from '../../design/palette';
 import { box, ownTiles } from '../kit';
 import { plankRect } from './common';
-import { at, plank, px } from './look';
+import { at, plank } from './look';
 
 /** Thin, and you can jump up through it. Every other plank is this one plus a trick. */
 export const plain: PieceDef = {
@@ -14,10 +12,6 @@ export const plain: PieceDef = {
   colliders: rt => [box(plankRect(rt.piece), 'oneway')],
   draw: (g, rt) => {
     const r = plankRect(rt.piece);
-    at(g, r.x, r.y, () => {
-      plank(g, r.w);
-      for (let x = TILE; x < r.w; x += TILE) px(g, COLOR.crimson, x, 2, 1, 4); // boards, one per tile
-      for (let x = 0; x < r.w; x += TILE) px(g, COLOR.ink, x + 3, 0, 3, 1);
-    });
+    at(g, r.x, r.y, () => plank(g, r.w, { seed: rt.piece.id }));
   },
 };

@@ -74,7 +74,7 @@ export class Keyboard {
     // macOS sends no keyup for keys let go while ⌘ is down
     if (e.key === 'Meta') this.release();
     if (e.metaKey || e.ctrlKey || e.altKey) return; // a shortcut, not a move
-    if (!(e.code in KEYS) || isTyping(e.target)) return;
+    if (!(e.code in KEYS) || isControl(e.target)) return;
     e.preventDefault();
     if (this.keys.get(e.code)?.down) return; // key repeat
     // Still held when the window came back: fine for walking, but it is no new jump
@@ -102,10 +102,12 @@ export class Keyboard {
 
 const isJump = (code: string): boolean => KEYS[code] === 'jump' || KEYS[code] === 'up';
 
-/** Is this a place to type text into? Sliders and checkboxes are not. */
-function isTyping(target: EventTarget | null): boolean {
+/** What uses these keys itself: Space presses a button, arrows move a slider, letters go into a field. */
+const CONTROLS = ['button', 'a[href]', 'input', 'select', 'textarea', 'summary',
+  ...['button', 'link', 'slider', 'checkbox', 'switch', 'radio', 'tab', 'option', 'menuitem', 'textbox'].map(role => `[role=${role}]`)].join(', ');
+
+/** Does this belong to a menu or a panel? While playing, the canvas or the page itself has the focus. */
+function isControl(target: EventTarget | null): boolean {
   const el = target as Partial<HTMLElement> | null;
-  if (!el?.matches) return false;
-  return !!el.isContentEditable
-    || el.matches('textarea, select, input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit], [type=color])');
+  return !!el?.matches && (!!el.isContentEditable || el.matches(CONTROLS));
 }

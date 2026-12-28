@@ -49,13 +49,18 @@ function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
   }
 }
 
-export function drawWorld(g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View): void {
+export function drawWorld(
+  g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View,
+  /** Drawn on the scenery, behind everything one can touch. */
+  underlays: Iterable<(g: CanvasRenderingContext2D, view: View) => void> = [],
+): void {
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
   const map = mapById(world.level.mapId);
   setTheme(map.theme);
   const { backdrop, base } = still(map);
   g.drawImage(backdrop, 0, 0);
   if (map.scene) isolated(() => map.scene!(g, view));
+  for (const draw of underlays) isolated(() => draw(g, view));
   g.drawImage(base, 0, 0);
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);

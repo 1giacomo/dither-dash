@@ -4,9 +4,10 @@ import { pieceRect } from '../../core/geometry';
 import { bayer } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR, rgb } from '../../design/palette';
+import { T } from '../../design/theme';
 import { TUNING } from '../../motion/tuning';
 import { box, param } from '../kit';
-import { centerOf, loop } from './parts';
+import { brightSky, centerOf, loop } from './parts';
 
 const middle = (p: Piece): Vec => { const r = pieceRect(p); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
 /** Radius of the black disc as drawn. What kills is 2 px smaller. */
@@ -28,6 +29,8 @@ export const blackhole: PieceDef = {
     { key: 'pull', label: 'Pull', min: 1.5, max: 5, step: 0.25, default: 3, unit: '× gravity' },
   ],
   reach: p => around(middle(p), pullRadius(p)),
+  // the disc and half a tile around it. Other pieces may well stand in its pull
+  occupies: p => [around(middle(p), discRadius(p) + TILE / 2)],
   create: () => ({}),
   colliders: rt => [box(around(middle(rt.piece), discRadius(rt.piece) - 2), 'hazard', { round: true })],
   force: (rt, player) => {
@@ -48,14 +51,20 @@ export const blackhole: PieceDef = {
 // ── The picture ───────────────────────────────────────────────────────────
 // Every pixel is worked out, so it is done 20 times a second at most, and
 // black holes of the same size share it.
+//
+// By night one sees the fire: glowing arms around a disc that is darker than
+// the sky. By day one sees the darkness: it runs into the sky in black arms,
+// with the fire only close to the rim.
 
 const FPS = 20, ARMS = 3;
-/** From cool to hot. Index 0 is the darkness itself. */
-const HEAT = [COLOR.night, COLOR.crimson, COLOR.red, COLOR.orange, COLOR.gold, COLOR.ink]
-  .map(c => { const [r, gr, b] = rgb(c); return ((255 << 24) | (b << 16) | (gr << 8) | r) >>> 0; });
+const pixel = (color: string): number => { const [r, g, b] = rgb(color); return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; };
+const DARK = pixel(COLOR.night), CLEAR = 0;
+/** From cool to hot. */
+const HEAT = [COLOR.crimson, COLOR.red, COLOR.orange, COLOR.gold, COLOR.ink].map(pixel);
 
 interface Picture {
-  frame: number;
+  /** Which moment and which world it shows right now. */
+  frame: number; look: string;
   g: CanvasRenderingContext2D;
   image: ImageData;
   pixels: Uint32Array;
@@ -69,7 +78,7 @@ function prepare(core: number, far: number): Picture {
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d')!, image = g.createImageData(size, size), n = size * size;
   const p: Picture = {
-    frame: -1, g, image, pixels: new Uint32Array(image.data.buffer),
+    frame: -1, look: '', g, image, pixels: new Uint32Array(image.data.buffer),
     away: new Float32Array(n), arm: new Float32Array(n), wisp: new Float32Array(n),
   };
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -82,11 +91,11 @@ function prepare(core: number, far: number): Picture {
 }
 
 function paint(core: number, far: number, time: number, calm: boolean): HTMLCanvasElement {
-  const key = `${core}/${far}/${calm}`, frame = Math.floor(time * FPS);
+  const key = `${core}/${far}`, look = `${T.id}/${calm}`, frame = Math.floor(time * FPS), day = brightSky();
   let p = pictures.get(key);
   if (!p) pictures.set(key, p = prepare(core, far));
-  if (p.frame === frame) return p.g.canvas;
-  p.frame = frame;
+  if (p.frame === frame && p.look === look) return p.g.canvas;
+  p.frame = frame; p.look = look;
 
   const size = p.image.width, half = size / 2, t = frame / FPS;
   const spin = t * 5, drift = t * 9;
@@ -96,39 +105,44 @@ function paint(core: number, far: number, time: number, calm: boolean): HTMLCanv
     const row = y >> 1;
     return noise(frame >> 1, row) < 0.16 ? Math.round((noise(frame >> 1, row + 99) - 0.5) * core * 1.1) : 0;
   };
+  const shell = core + (day ? 4 : 1.5);
   for (let y = 0; y < size; y++) {
     const shift = torn(y);
     for (let x = 0; x < size; x++) {
       const at = y * size + Math.max(0, Math.min(size - 1, x - shift)), away = p.away[at]!, i = y * size + x;
-      if (away < core) { p.pixels[i] = HEAT[0]!; continue; }
+      if (away < core) { p.pixels[i] = DARK; continue; }
       const near = 1 - (away - core) / (far - core);
-      if (near <= 0) { p.pixels[i] = 0; continue; }
+      if (near <= 0) { p.pixels[i] = CLEAR; continue; }
+      if (away < core + 1.5) { p.pixels[i] = HEAT[4]!; continue; }
       const grain = bayer(x & 7, y & 7);
       const arm = 0.5 + 0.5 * Math.cos(p.arm[at]! + spin), wisp = 0.5 + 0.5 * Math.cos(p.wisp[at]! + drift);
-      const heat = away < core + 1.5 ? 5 : arm * arm * (0.7 + 0.5 * wisp) * near * near * 5.2 - 0.12;
-      const level = Math.min(5, Math.floor(heat + grain));
-      // between the arms the darkness leaks out
-      p.pixels[i] = level > 0 ? HEAT[level]! : near ** 1.6 > grain ? HEAT[0]! : 0;
+      const heat = Math.min(4, Math.floor(arm * arm * (0.7 + 0.5 * wisp) * near * near * (day ? near * near * 8 : 5.2) - 0.12 + grain) - 1);
+      if (heat >= 0) { p.pixels[i] = HEAT[heat]!; continue; }
+      // by night darkness leaks out all around, by day it follows the arms and leaves bright sky between them
+      const shade = 0.5 + 0.5 * Math.cos(p.arm[at]! + spin - 1.4);
+      const dark = !day ? near ** 1.6 : away < shell ? 1 : shade ** 1.5 * near ** 0.9 * (2.2 + 0.8 * wisp) - 0.15;
+      p.pixels[i] = dark > grain ? DARK : CLEAR;
     }
   }
   p.g.putImageData(p.image, 0, 0);
 
-  // single crumbs falling in, faster and faster
+  // single crumbs falling in, faster and faster: sparks by night, torn-off bits of darkness by day
+  const [head, tail, end] = day ? [T.outline, T.outline, T.line] : [COLOR.ink, COLOR.gold, COLOR.orange];
   for (let i = 0; i < 18; i++) {
     const life = loop(t * (0.22 + noise(i) * 0.16) + noise(i, 1));
-    for (let tail = 3; tail >= 0; tail--) {
-      const f = life - tail * 0.018;
+    for (let back = 3; back >= 0; back--) {
+      const f = life - back * 0.018;
       if (f < 0) continue;
-      const away = core + (far - core) * (1 - f * f), turn = noise(i, 2) * 6.283 - 5 * f * f;
-      p.g.fillStyle = tail === 0 ? COLOR.ink : tail === 1 ? COLOR.gold : COLOR.orange;
-      p.g.fillRect(Math.floor(half + Math.cos(turn) * away), Math.floor(half + Math.sin(turn) * away), 1, 1);
+      const away = core + (far - core) * (1 - f * f), turn = noise(i, 2) * 6.283 - 5 * f * f, big = day && back === 0 ? 2 : 1;
+      p.g.fillStyle = back === 0 ? head : back === 1 ? tail : end;
+      p.g.fillRect(Math.floor(half + Math.cos(turn) * away), Math.floor(half + Math.sin(turn) * away), big, big);
     }
   }
   if (!calm) for (let i = 0; i < 3; i++) if (noise(frame, i + 300) < 0.3) {
     // streaks, as if the picture could not hold it
     const y = Math.floor(half + (noise(frame, i + 310) - 0.5) * 2 * (core + 3));
     const long = Math.floor(4 + noise(frame, i + 320) * core * 1.4), side = noise(frame, i + 330) < 0.5 ? -1 : 1;
-    p.g.fillStyle = i === 0 ? COLOR.ink : COLOR.red;
+    p.g.fillStyle = i > 0 ? COLOR.red : day ? COLOR.night : COLOR.ink;
     p.g.fillRect(Math.floor(half + side * core) - (side < 0 ? long : 0), y, long, 1);
   }
   return p.g.canvas;

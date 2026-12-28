@@ -4,7 +4,7 @@ import type { InputFrame, Level, Piece, Rot, SimEvent, World } from '../../core/
 import { MAPS } from '../../maps';
 import { TUNING } from '../../motion/tuning';
 import { cloneWorld, createWorld, stepWorld } from '../../sim/world';
-import { makePiece, pieceDef } from '..';
+import { makePiece, occupied, pieceDef } from '..';
 import { box } from '../kit';
 import { GADGETS } from '.';
 import { portalEnds } from './portal';
@@ -341,6 +341,34 @@ describe('slow-fall field', () => {
     const slow = jumpFrom(room([wide], onFloor(6)), { right: true }), plain = jumpFrom(room([], onFloor(6)), { right: true });
     expect(slow.far).toBeGreaterThan(plain.far * 1.5);
     expect(slow.high).toBeCloseTo(plain.high, 0);
+  });
+});
+
+describe('the room gadgets take up', () => {
+  const area = (list: { w: number; h: number }[]) => list.reduce((sum, r) => sum + r.w * r.h, 0) / TILE ** 2;
+  it('is much less than their effect for black hole, fan, portal and field', () => {
+    for (const type of ['gadget.blackhole', 'gadget.fan', 'gadget.portal', 'gadget.feather']) {
+      const p = put(type, 12, 8);
+      expect(area(occupied(p)), type).toBeLessThan(area([pieceDef(type).reach(p)]) / 3);
+    }
+  });
+  it('stays inside their reach, at every size and setting', () => {
+    for (const def of GADGETS) for (const end of ['min', 'max'] as const) for (const size of [def.minSize ?? def.size, def.maxSize ?? def.size]) {
+      const p = put(def.type, 14, 8, Object.fromEntries((def.params ?? []).map(s => [s.key, s[end]])), size), reach = def.reach(p);
+      expect(occupied(p).length).toBeGreaterThan(0);
+      for (const r of occupied(p)) {
+        expect(r.x >= reach.x && r.y >= reach.y && r.x + r.w <= reach.x + reach.w && r.y + r.h <= reach.y + reach.h, `${def.type} at ${end}`).toBe(true);
+      }
+    }
+  });
+  it('of a portal is its two ends, with nothing in between', () => {
+    const p = put('gadget.portal', 4, 10, { dx: 9, dy: -2 });
+    expect(occupied(p)).toEqual(portalEnds(p));
+  });
+  it('of a black hole leaves space around the deadly core', () => {
+    const p = put('gadget.blackhole', 12, 8), [space] = occupied(p), core = pieceDef(p.type).colliders({ piece: p, def: pieceDef(p.type), state: {} })[0]!;
+    expect(core.x - space!.x).toBeGreaterThanOrEqual(TILE / 2);
+    expect(space!.y + space!.h - core.y - core.h).toBeGreaterThanOrEqual(TILE / 2);
   });
 });
 

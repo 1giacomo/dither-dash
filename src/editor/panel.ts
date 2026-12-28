@@ -1,12 +1,13 @@
 import { STEP, TILE } from '../core/constants';
 import type { PieceRole, View } from '../core/types';
+import { T, type Theme } from '../design/theme';
 import { MAPS } from '../maps';
 import { PIECES, hasPiece, pieceDef } from '../pieces';
-import { reachesOut } from './check';
+import { concerns, reachesOut, sentence } from './check';
 import { limits, pieceById, withParam, withSize } from './edit';
 import { button, copy, h, slider, tidy, toggle, type Part } from './dom';
 import type { Editor, Tab } from './editor';
-import { drawCollider } from './overlay';
+import { drawColliders } from './overlay';
 import { dragOut } from './pointer';
 import { deleteSlot, parseLevel, parseSeed, readSlots, saveSlot } from './saves';
 import { thumb, THUMB, ticksIn } from './thumb';
@@ -75,8 +76,7 @@ export function buildPanel(ed: Editor): Panel {
     const [problem] = ed.problems, more = ed.problems.length - 1;
     warning.hidden = !problem;
     if (problem) {
-      const p = pieceById(ed.level, typeof problem.at === 'number' ? problem.at : null);
-      warning.textContent = `${p ? pieceDef(p.type).name : problem.at === 'start' ? 'The start' : 'The goal'} ${problem.text}${more ? `, and ${more} more to look at` : ''}.`;
+      warning.textContent = `${sentence(ed.level, problem)}${more ? `, and ${more} more to look at` : ''}.`;
     }
     status.hidden = !ed.message.text;
     status.className = ed.message.bad ? 'hint error' : 'hint';
@@ -156,15 +156,16 @@ function addPage(ed: Editor): AddPage {
     return { def, el, picture };
   });
   const groups = (Object.keys(ROLES) as PieceRole[]).map(role => ({ role, mine: cards.filter(c => c.def.role === role) })).filter(g => g.mine.length);
-  let drawn = false;
+  let drawn: Theme | null = null;
   return {
     el: h('section', {},
       h('p', { class: 'hint' }, 'Click a piece, then click in the level. Or drag it in. Hold Shift to place several.'),
       ...groups.flatMap(g => [h('h2', {}, ROLES[g.role]), h('div', { class: 'cards' }, ...g.mine.map(c => c.el))])),
     sync() { for (const c of cards) c.el.setAttribute('aria-pressed', String(ed.adding === c.def.type)); },
     frame(view, passed) {
-      if (view.calm && drawn) return;
-      drawn = true;
+      // called right after the level was drawn, so T is its theme
+      if (view.calm && drawn === T) return;
+      drawn = T;
       for (const c of cards) c.picture.draw(view, view.calm ? 0 : ticksIn(passed));
     },
   };
@@ -203,7 +204,7 @@ const markerText = (which: string) => ({
 
 /** Nothing is selected: everything there is to select. */
 function pieceList(ed: Editor) {
-  const row = (text: string, what: number | 'start' | 'goal') => button(`${ed.problems.some(p => p.at === what) ? '! ' : ''}${text}`, () => ed.select(what), {
+  const row = (text: string, what: number | 'start' | 'goal') => button(`${ed.problems.some(p => concerns(p, what)) ? '! ' : ''}${text}`, () => ed.select(what), {
     onpointerenter: () => { ed.hover = what; }, onpointerleave: () => { ed.hover = null; },
   });
   return {
@@ -222,10 +223,10 @@ function pieceControls(ed: Editor, id: number) {
 
   const where = h('p', { class: 'hint' }), wrong = h('p', { class: 'hint error' });
   parts.push({ el: where, sync() {
-    const p = piece(), problem = ed.problems.find(x => x.at === id);
+    const p = piece(), found = ed.problems.filter(x => concerns(x, id));
     where.textContent = `Column ${p.col}, row ${p.row}, ${ORIGINS[p.origin]}. Danger ${Math.round(def.danger * 100)}%.${reachesOut(p) ? ' It reaches past the border.' : ''}`;
-    wrong.hidden = !problem;
-    wrong.textContent = problem ? `This piece ${problem.text}.` : '';
+    wrong.hidden = !found.length;
+    wrong.textContent = found.map(x => `${sentence(ed.level, x, id, 'This piece')}.`).join(' ');
   } });
   nodes.push(h('h2', {}, def.name), where, wrong);
 
@@ -291,7 +292,7 @@ function testPage(ed: Editor): TestPage {
   const watch = toggle('Keep numbers while playing', () => ed.watchPlay, on => { ed.watchPlay = on; ed.changed(); });
   const legend = h('div', { class: 'legend' }, ...([['solid', 'Solid'], ['oneway', 'Only from above'], ['hazard', 'Deadly']] as const).map(([kind, name]) => {
     const c = h('canvas', { width: 24, height: 12 });
-    drawCollider(c.getContext('2d')!, { kind, x: 1, y: 1, w: 22, h: 10, part: 0, vx: 0, vy: 0 });
+    drawColliders(c.getContext('2d')!, [{ kind, x: 1, y: 1, w: 22, h: 10, part: 0, vx: 0, vy: 0 }]);
     return h('p', { class: 'hint' }, c, name);
   }));
   const result = h('p', { class: 'hint' }), again = button('Watch again', () => ed.watchRun());

@@ -1,45 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_H, PLAYER_W, STEP, TILE } from '../../core/constants';
-import { overlaps } from '../../core/geometry';
-import type { Collider, InputFrame, Piece, PieceDef, Rot, World } from '../../core/types';
-import { MAPS } from '../../maps';
+import { describe, expect, it } from 'vitest';
+import { PLAYER_W, STEP, TILE } from '../../core/constants';
+import type { Collider, Piece, PieceDef, Rot, World } from '../../core/types';
 import { makePiece } from '..';
-import { cloneWorld, createWorld, stepWorld } from '../../sim/world';
+import { cloneWorld, stepWorld } from '../../sim/world';
 import { PLATFORMS } from '.';
-
-const COL = 12, ROW = 8, TOP = ROW * TILE;
-const keys = (over: Partial<InputFrame> = {}): InputFrame =>
-  ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
-
-const place = (type: string, params: Record<string, number> = {}, over: Partial<Piece> = {}): Piece => {
-  const piece = { ...makePiece(type, 1, COL, ROW), ...over };
-  return { ...piece, params: { ...piece.params, ...params } };
-};
-/** Nothing but these pieces. The player waits far away until a test puts them somewhere. */
-function worldOf(...pieces: Piece[]): World {
-  const world = createWorld({
-    mapId: MAPS[0]!.id, seed: 1, difficulty: 0, start: { col: 0, row: 1 }, goal: { col: 31, row: 1 },
-    pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })),
-  });
-  world.base = [];
-  world.player.dead = true; // the world goes on without them
-  return world;
-}
-function putPlayer(w: World, centre: number, feet: number): void {
-  Object.assign(w.player, { x: centre - PLAYER_W / 2, y: feet - PLAYER_H, vx: 0, vy: 0, dead: false, grounded: false, groundPiece: -1 });
-}
-const run = (w: World, seconds: number, input = keys(), each?: () => void) => {
-  for (let i = 0; i < Math.round(seconds / STEP); i++) { stepWorld(w, input); each?.(); }
-};
-const solids = (w: World, i = 0): Collider[] => w.pieces[i]!.def.colliders(w.pieces[i]!);
-const feet = (w: World) => w.player.y + PLAYER_H;
-const middle = (c: { x: number; w: number }) => c.x + c.w / 2;
-/** Put the player on the first thing there is to stand on and let them settle. */
-function standOn(w: World, part = 0): void {
-  const c = solids(w).find(s => s.part === part)!;
-  putPlayer(w, middle(c), c.y - 1);
-  for (let i = 0; i < 30 && !w.player.grounded; i++) stepWorld(w, keys());
-}
+import { COL, ROW, TOP, feet, keys, middle, place, putPlayer, run, solids, standOn, worldOf } from './testing';
 
 /** Every combination of the ends and the defaults of all params, with the smallest and biggest size. */
 function* extremes(def: PieceDef): Generator<Piece> {
@@ -433,47 +398,5 @@ describe('copies', () => {
     for (let i = 0; i < 400; i++) stepWorld(copy, input(i));
     expect(copy.player).toEqual(w.player);
     expect(copy.pieces.map(p => p.state)).toEqual(w.pieces.map(p => p.state));
-  });
-});
-
-describe('drawing', () => {
-  /** A canvas that writes down what is painted, in level pixels. */
-  function recorder() {
-    const calls: { color: unknown; x: number; y: number; w: number; h: number }[] = [];
-    const stack: [number, number][] = [];
-    let origin: [number, number] = [0, 0];
-    const g = {
-      fillStyle: '' as unknown,
-      save: () => stack.push(origin), restore: () => { origin = stack.pop()!; },
-      translate: (x: number, y: number) => { origin = [origin[0] + x, origin[1] + y]; },
-      fillRect: (x: number, y: number, w: number, h: number) =>
-        calls.push({ color: g.fillStyle, x: x + origin[0], y: y + origin[1], w, h }),
-      beginPath() {}, rect() {}, clip() {}, createPattern: () => 'dither',
-    };
-    return { calls, g: new Proxy(g, { set: (t, k, v) => {
-      if (k !== 'fillStyle') throw new Error(`Drawing must not set ${String(k)}`);
-      return Reflect.set(t, k, v);
-    } }) as unknown as CanvasRenderingContext2D };
-  }
-  beforeEach(() => vi.stubGlobal('document', { createElement: () => ({ getContext: () => recorder().g }) }));
-  afterEach(() => vi.unstubAllGlobals());
-
-  for (const def of PLATFORMS) it(`${def.type} is on whole pixels, and holds still in calm mode`, () => {
-    const world = worldOf(place(def.type)), rt = world.pieces[0]!;
-    standOn(world);
-    for (let i = 0; i < 400; i++) {
-      stepWorld(world, keys());
-      if (i % 5) continue;
-      const pictures = [1, 1.27].map(time => { const r = recorder(); def.draw(r.g, rt, { time, calm: true }); return r.calls; });
-      expect(pictures[0]).toEqual(pictures[1]);
-      const lively = recorder();
-      def.draw(lively.g, rt, { time: i / 60, calm: false });
-      for (const c of [...pictures[0]!, ...lively.calls]) {
-        if (![c.x, c.y, c.w, c.h].every(Number.isInteger)) expect.fail(`not on whole pixels: ${JSON.stringify(c)}`);
-      }
-      // every collider has its gold edge (or the bright one of a warning) on top
-      for (const c of solids(world)) expect(pictures[0]!.some(d =>
-        ['#fdcb55', '#fbe9d2'].includes(d.color as string) && d.y === Math.round(c.y) && overlaps(d, c)), `gold at ${c.x},${c.y}`).toBe(true);
-    }
   });
 });

@@ -2,6 +2,7 @@ import { TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
 import type { ParamSpec, Piece, PieceDef, Vec } from '../../core/types';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { clocked, disc, dot, drawChain, mix, PHASE, reader, sprite, stamp, union, type Clock } from './parts';
 
 const params: ParamSpec[] = [
@@ -56,10 +57,10 @@ export const pendulum: PieceDef<Clock> = {
   draw: (g, rt) => {
     const p = rt.piece, o = pivot(p), angle = angleAt(p, rt.state.t), long = num(p, 'length') * TILE;
     drawChain(g, o, point(p, angle, long - 4, 0));
-    g.fillStyle = COLOR.crimson;
+    g.fillStyle = T.line;
     g.fillRect(o.x - 6, o.y - 4, 12, 3);
-    dot(g, o.x, o.y, 6, COLOR.crimson);
-    dot(g, o.x, o.y, 2, COLOR.ink);
+    dot(g, o.x, o.y, 6, T.line);
+    dot(g, o.x, o.y, 2, T.outline);
     stamp(g, blade(angle), point(p, angle, long, 0));
   },
 };

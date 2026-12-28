@@ -4,8 +4,9 @@ import { overlapsRound, pieceRect, playerRect } from '../../core/geometry';
 import { bayer } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { param } from '../kit';
-import { loop } from './parts';
+import { brightSky, loop } from './parts';
 
 const COOLDOWN = 0.35;
 
@@ -53,6 +54,7 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
     const x = Math.min(a.x, b.x, meant.x), y = Math.min(a.y, b.y, meant.y);
     return { x, y, w: Math.max(a.x, b.x, meant.x) + a.w - x, h: Math.max(a.y, b.y, meant.y) + a.h - y };
   },
+  occupies: portalEnds,
   create: () => ({ wait: 0, inside: false }),
   colliders: () => [],
   step: (rt, dt, world) => {
@@ -76,11 +78,12 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
     // a dotted line shows which ends belong together, with sparks running both ways
     const from = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, to = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     const long = Math.hypot(to.x - from.x, to.y - from.y), dots = Math.floor(long / 6);
-    const spark = view.time * (view.calm ? 0.3 : 0.7);
+    const spark = view.time * (view.calm ? 0.3 : 0.7), day = brightSky();
     for (let i = 0; i <= dots; i++) {
       const x = Math.floor(from.x + ((to.x - from.x) * i) / dots), y = Math.floor(from.y + ((to.y - from.y) * i) / dots);
       const lit = [loop(spark), 1 - loop(spark + 0.5)].some(at => Math.abs(at * dots - i) < 1);
-      g.fillStyle = lit || warp > 0.5 ? COLOR.gold : COLOR.plum;
+      if (lit && day) { g.fillStyle = T.outline; g.fillRect(x - 1, y - 1, 4, 4); }
+      g.fillStyle = lit || warp > 0.5 ? COLOR.gold : T.line;
       g.fillRect(x, y, lit ? 2 : 1, lit ? 2 : 1);
     }
     drawEnd(g, a, 1, warp, view);
@@ -90,6 +93,12 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
 
 function drawEnd(g: CanvasRenderingContext2D, r: Rect, spin: number, warp: number, view: View): void {
   const time = view.time * (view.calm ? 0.4 : 1), frame = Math.floor(view.time * 24);
+  // a dark rim one pixel around the ring
+  g.fillStyle = T.outline;
+  for (let y = -1; y <= r.h; y++) {
+    const dy = (y + 0.5 - r.h / 2) / (r.h / 2 + 1), w = Math.round(Math.sqrt(Math.max(0, 1 - dy * dy)) * (r.w / 2 + 1));
+    g.fillRect(r.x + r.w / 2 - w, r.y + y, w * 2, 1);
+  }
   for (let y = 0; y < r.h; y++) {
     const torn = warp > 0 && noise(frame, y >> 1) < warp * 0.7 ? Math.round((noise(frame, y + 50) - 0.5) * 14) : 0;
     for (let x = 0; x < r.w; x++) {
