@@ -3,6 +3,8 @@ import type { Level, Piece } from '../core/types';
 import { makePiece } from '../pieces';
 import { createWorld, stepWorld } from '../sim/world';
 import { solve } from './index';
+import { proceed } from './solve';
+import { canClimb } from './walls';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
 vi.mock('../pieces/platforms', async load => { const real = await load<any>(); return { ...real, PLATFORMS: [...real.PLATFORMS, ...(await import('./fakes')).FAKE_SUPPORTS] }; });
@@ -56,9 +58,27 @@ describe('solver', () => {
     const w = solve({ ...high, pieces: [...high.pieces, { ...at('platform.plain', 13, 7), id: 3 }, { ...at('platform.plain', 17, 5), id: 4 }] });
     expect(w.solved).toBe(true);
   });
+  it('jumps again in mid-air where a gadget lends a jump', () => {
+    const steps = [at('platform.plain', 12, 11, { cols: 4 })];
+    expect(solve(level(...steps)).solved).toBe(false);
+    expectWin(level(...steps, at('fake.airjump', 20, 9)));
+  });
   it('keeps the asked distance from hazards', () => {
     const l = level(at('platform.plain', 18, 12, { cols: 6 }), at('hazard.spikes', 20, 11), at('platform.plain', 12, 11, { cols: 4 }));
     expect(solve(l, { margin: 3 }).solved).toBe(true);
+  });
+  // only once the movement has them
+  it.skipIf(!canClimb)('climbs walls', () => {
+    const up = (mapId: string, start: number, goal: Level['goal']): Level => ({ mapId, seed: 1, difficulty: 0.5, start: { col: start, row: 14 }, goal, pieces: [] });
+    const cliff = expectWin(up('fake-cliff', 9, { col: 24, row: 6 })), shaft = expectWin(up('fake-shaft', 3, { col: 26, row: 3 }));
+    expect(cliff.explored + shaft.explored).toBeLessThan(12_000);
+  });
+  it('knows which piece is which, also when the same one had another id before', () => {
+    for (const id of [1, 7, 3]) {
+      const l = level(at('fake.mover', 20, 12), at('platform.plain', 14, 11));
+      l.pieces[0]!.id = id;
+      expect(proceed(l, [], { tile: { col: 21, row: 11 }, there: (_, on) => on === id }, { maxStates: 500 }).solved).toBe(true);
+    }
   });
   it('stops at its limits', () => {
     expect(solve(level(), { maxStates: 50 }).explored).toBeLessThan(80);

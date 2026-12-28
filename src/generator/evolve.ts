@@ -4,11 +4,12 @@ import { Rng } from '../core/rng';
 import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/types';
 import { pieceDef, PIECES } from '../pieces';
 import { Board, sizeRange, variant } from './board';
-import { check, safety, STATES, type Run } from './generate';
+import { beatable, care, check, safety, STATES, type Run } from './generate';
 import { probe } from './probe';
 import { replay, solve, track } from './solve';
 import { isPlain, pickTheme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
+import { climbs } from './walls';
 
 export interface EvolveOptions {
   /** Where the player died, newest last: top-left of the player, as in the "die" event. */
@@ -29,17 +30,17 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   // Not beatable at all, which only happens to edited levels: that comes first.
   const run = proof(next, difficulty) ?? mend(board, rng);
   if (!run) return next;
-  const before = [...next.pieces];
+  const before = [...next.pieces], walls = climbs(difficulty) || !beatable(next, false);
   if (direction === 'harder') harder(board, run, rng);
   else easier(board, run, rng, options.deaths ?? []);
   // the last word: a proof that starts from nothing
-  if (!solve(next).solved) board.reset(before);
+  if (!beatable(next, walls)) board.reset(before);
   return next;
 }
 
 /** A winning run, careful if possible, any run if not. */
 function proof(level: Level, difficulty: number): Run | null {
-  const careful = solve(level, { maxStates: STATES, margin: safety(difficulty) });
+  const careful = solve(level, { ...care(difficulty), maxStates: STATES });
   if (careful.solved) return careful;
   const any = solve(level);
   return any.solved ? any : null;

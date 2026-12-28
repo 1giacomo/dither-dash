@@ -1,22 +1,35 @@
+import { PLAYER_H, PLAYER_W } from '../core/constants';
+import { overlaps } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { GenerateOptions, InputFrame, Level, MapDef, Piece, Tile, Vec } from '../core/types';
-import { pieceDef } from '../pieces';
+import { occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { replay, solve } from './solve';
 import { kind, pickTheme, type Theme } from './theme';
 import { calmStart, placeTrouble } from './trouble';
+import { canClimb, climbs } from './walls';
 
 /** px a proven run stays away from hazards: generous when gentle, tight when brutal. */
 export const safety = (difficulty: number): number => Math.round(4 - 3 * difficulty);
+/** What every proof of a level has to respect. */
+export const care = (difficulty: number): { margin: number; walls: boolean } => ({ margin: safety(difficulty), walls: climbs(difficulty) });
+/** The same for the last check. What is solved within this is also solved with the solver's usual, bigger limit. */
+const FINAL_STATES = 5000;
+
+/** The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too. */
+export const beatable = (level: Level, walls = climbs(level.difficulty)): boolean =>
+  solve(level, { maxStates: FINAL_STATES }).solved && (walls || !canClimb || solve(level, { walls, maxStates: FINAL_STATES }).solved);
 /** How much danger a level may hold. */
 const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
 const DRAFTS = 2;
+/** A first draft this interesting needs no second one to compare with. */
+const goodEnough = (difficulty: number): number => 8 + 3 * difficulty;
 /** States a check may cost. Enough for anything a person would enjoy. */
-export const STATES = 5000;
+export const STATES = 2500;
 /** The same for finding a way around one new piece, starting from the run before. */
-export const DETOUR_STATES = 1500;
+export const DETOUR_STATES = 800;
 
 export interface Run {
   inputs: InputFrame[]; path: Vec[];
@@ -32,7 +45,7 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
     const { start, goal } = ends(map, rng);
     const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt);
     if (draft) drafts.push(draft);
-    if (drafts.length < DRAFTS) continue;
+    if (drafts.length < DRAFTS && !(draft && draft.score >= goodEnough(difficulty))) continue;
     drafts.sort((a, b) => b.score - a.score);
     const level = finish(drafts.shift()!, rng);
     if (level) return level;
@@ -58,8 +71,9 @@ function finish({ level, board, theme, run: found }: Draft, rng: Rng): Level | n
   const steps = level.pieces.length;
   addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
   // So far every proof had a head start. If the solver needs one, debug mode would call the level impossible.
-  while (!solve(level).solved) {
-    if (level.pieces.length > steps) level.pieces.pop();
+  for (let off = 1; !beatable(level); off *= 2) {
+    // take back the newest trouble, more of it each time
+    if (level.pieces.length > steps) level.pieces.length = Math.max(steps, level.pieces.length - off);
     else if (level.pieces.length < bare.length) board.reset(bare);
     else return null;
   }
@@ -78,7 +92,7 @@ function compose(level: Level, rng: Rng, attempt: number): Draft | null {
   const path = intended && replay(level, intended, margin);
   if (!path || !calmStart(level)) return null;
   // Players find shortcuts. So does the solver, and trouble belongs where people really go.
-  const run = solve(level, { maxStates: STATES, margin });
+  const run = solve(level, { ...care(difficulty), maxStates: STATES });
   if (!run.solved) return null;
   return { level, board, theme, run, score: interest(level, run.path) + rng.range(0, 1.5) };
 }
@@ -116,7 +130,7 @@ export function check(board: Board, run: Run, margin: number, added?: Piece): Ru
   const again = replay(level, run.inputs, margin);
   if (again) return { ...run, path: again };
   // a way around should not be much harder to find than the way before
-  const found = solve(level, { maxStates: DETOUR_STATES, margin, hint: run.inputs });
+  const found = solve(level, { ...care(level.difficulty), margin, maxStates: DETOUR_STATES, hint: run.inputs });
   return found.solved ? found : null;
 }
 
@@ -153,8 +167,8 @@ export function interest(level: Level, path: readonly Vec[]): number {
   }
   const touched = new Set<string>();
   for (const p of level.pieces) {
-    const zone = pieceDef(p.type).reach(p);
-    if (path.some(v => v.x + 26 > zone.x && v.x - 16 < zone.x + zone.w && v.y + 30 > zone.y && v.y - 16 < zone.y + zone.h)) touched.add(p.type);
+    const zones = occupied(p).map(r => ({ x: r.x - 16, y: r.y - 16, w: r.w + 32, h: r.h + 32 }));
+    if (path.some(v => zones.some(z => overlaps({ x: v.x, y: v.y, w: PLAYER_W, h: PLAYER_H }, z)))) touched.add(p.type);
   }
   const lively = [...touched].filter(t => !kind(pieceDef(t)).inert || probe(level.pieces.find(p => p.type === t)!).bounce).length;
   return Math.min(seconds, 9) * 0.9 + Math.min(turns, 4) * 0.6 + Math.min(high - low, 160) / 50 + touched.size * 0.8 + lively;
@@ -165,7 +179,7 @@ function simplest({ map, seed, difficulty }: GenerateOptions, rng: Rng): Level {
   for (let i = 0; i < 200; i++) {
     const level: Level = { mapId: map.id, seed, difficulty, start: rng.pick(map.starts), goal: rng.pick(map.goals), pieces: [] };
     const theme = pickTheme(rng, 0), plain = { ...theme, special: theme.plain, gadgets: [] };
-    if (buildRoute(new Board(level), plain, rng, { difficulty: i < 100 ? 0 : 0.5, detours: 0, maxPieces: 14, margin: 1 }) && solve(level).solved) return tidy(level);
+    if (buildRoute(new Board(level), plain, rng, { difficulty: i < 100 ? 0 : 0.5, detours: 0, maxPieces: 14, margin: 1 }) && beatable(level, i >= 100)) return tidy(level);
   }
   throw new Error(`No way to get from a start to a goal on the map "${map.id}"`);
 }

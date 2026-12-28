@@ -2,6 +2,7 @@
 import { COLS, TILE } from '../core/constants';
 import { overlaps, pieceRect } from '../core/geometry';
 import type { MapDef, PieceDef } from '../core/types';
+import { SUNSET } from '../design/theme';
 import { box, ownTiles, param } from '../pieces/kit';
 
 const nothing = () => {};
@@ -69,13 +70,26 @@ const wind: PieceDef = {
   draw: nothing,
 };
 
+/** Lends a second jump: press jump in the air while touching it. */
+const airJump: PieceDef<{ kick: boolean }> = {
+  type: 'fake.airjump', name: 'Air jump', role: 'gadget', danger: 0, size: { cols: 1, rows: 1 },
+  reach: ownTiles,
+  create: () => ({ kick: false }),
+  colliders: () => [],
+  step: (rt, _dt, { player: p }) => {
+    rt.state.kick = !p.grounded && p.coyote <= 0 && p.buffer > 0 && overlaps(pieceRect(rt.piece), { x: p.x, y: p.y, w: 10, h: 14 });
+  },
+  force: (rt, p) => (rt.state.kick ? { x: 0, y: (-260 - p.vy) * 60 } : null),
+  draw: nothing,
+};
+
 export const FAKE_SUPPORTS: PieceDef<any>[] = [mover, crumbler];
 export const FAKE_HAZARDS: PieceDef<any>[] = [blinker];
-export const FAKE_GADGETS: PieceDef<any>[] = [trampoline, wind];
+export const FAKE_GADGETS: PieceDef<any>[] = [trampoline, wind, airJump];
 
 const E = '.'.repeat(COLS), V = '~'.repeat(COLS);
 const map = (id: string, base: string[], starts: MapDef['starts'], goals: MapDef['goals']): MapDef =>
-  ({ id, name: id, base, starts, goals, backdrop: nothing });
+  ({ id, name: id, base, starts, goals, theme: SUNSET, backdrop: nothing });
 
 export const FAKE_MAPS: MapDef[] = [
   map('fake-leftwards', [...Array<string>(10).fill(E), '#######.........................', '#######.........................', '#######..................#######',
@@ -86,6 +100,11 @@ export const FAKE_MAPS: MapDef[] = [
   map('fake-down', [E, E, E, E, '######..........................', '######..........................', '##########......................', ...Array<string>(7).fill(E),
     '.......................#########', '.......................#########', E, V],
   [{ col: 1, row: 3 }, { col: 3, row: 3 }], [{ col: 30, row: 13 }, { col: 27, row: 13 }]),
+  // two that ask for wall jumps, or for platforms where there are none
+  map('fake-cliff', [...Array<string>(7).fill(E), ...Array<string>(8).fill('................################'), ...Array<string>(3).fill('################################')],
+    [{ col: 3, row: 14 }, { col: 9, row: 14 }], [{ col: 24, row: 6 }]),
+  map('fake-shaft', [...Array<string>(4).fill(E), ...Array<string>(9).fill('........#####...################'), ...Array<string>(2).fill('................################'), ...Array<string>(3).fill('################################')],
+    [{ col: 3, row: 14 }], [{ col: 26, row: 3 }]),
 ];
 
 /** For vi.mock('../maps'): the real maps and ours. */

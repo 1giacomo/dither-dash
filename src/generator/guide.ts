@@ -1,11 +1,13 @@
 import { COLS, PLAYER_H, PLAYER_W, ROWS, TILE } from '../core/constants';
 import type { Collider, PlayerState, Rect, Tile } from '../core/types';
 import { TUNING } from '../motion/tuning';
+import { Heap } from './heap';
+import { canClimb } from './walls';
 
 /** Rows above the screen that still count: a jump may leave the picture. */
 const ABOVE = 4;
-const H = ROWS + ABOVE;
-const at = (col: number, row: number) => (row + ABOVE) * COLS + col;
+const W = COLS, H = ROWS + ABOVE, CELLS = W * H;
+const at = (col: number, row: number) => (row + ABOVE) * W + col;
 
 /** Rough ticks per tile: running, rising in a jump, falling. */
 const SIDE = 6.4, UP = 6.8, DOWN = 3.6;
@@ -13,6 +15,8 @@ const SIDE = 6.4, UP = 6.8, DOWN = 3.6;
 const CLIMB = 3.4;
 /** Extra ticks for rising where no jump gets to. Not infinite: there may be things nobody thought of. */
 const NO_FOOTING = 120;
+/** Walls: rows below the footing they are worth, and extra ticks per row climbed. */
+const HOLD_ON = 1.4, CLIMBING = 8;
 /** Extra ticks for falling with nothing to land on. */
 const DOOMED = 260;
 const FAR = 2000;
@@ -46,8 +50,7 @@ export interface Guide {
  * from. It only steers the search, so it is allowed to be wrong.
  */
 export function guide({ goal, fixed, footing: resting, movers = [], passing = [], lifts = [], needsFooting = true }: GuideInput): Guide {
-  const noFooting = needsFooting ? NO_FOOTING : 0;
-  const wall = new Uint8Array(COLS * H), hurt = new Uint8Array(COLS * H), stand = new Uint8Array(COLS * H);
+  const wall = new Uint8Array(CELLS), hurt = new Uint8Array(CELLS), stand = new Uint8Array(CELLS);
   const mark = (into: Uint8Array, r: Rect, inset: number) => {
     const c0 = Math.max(0, Math.ceil((r.x - TILE + inset) / TILE)), c1 = Math.min(COLS - 1, Math.floor((r.x + r.w - inset) / TILE));
     const r0 = Math.max(-ABOVE, Math.ceil((r.y - TILE + inset) / TILE)), r1 = Math.min(ROWS - 1, Math.floor((r.y + r.h - inset) / TILE));
@@ -70,16 +73,27 @@ export function guide({ goal, fixed, footing: resting, movers = [], passing = []
   const steady = stand.slice();
   tread(passing);
 
-  // how far below the nearest footing is
-  const footing = new Float32Array(COLS * H).fill(99);
-  for (let row = -ABOVE; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
-    let best = 99;
-    for (let dc = -3; dc <= 3; dc++) {
-      if (col + dc < 0 || col + dc >= COLS) continue;
-      const aside = Math.max(0, Math.abs(dc) - 1) * 0.4;
-      for (let r = row; r < ROWS && r - row + aside < best; r++) if (stand[at(col + dc, r)]) { best = r - row + aside; break; }
+  // next to a wall one can hang on and jump off
+  const hold = new Uint8Array(CELLS);
+  if (canClimb) for (let row = -ABOVE; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    if (!wall[at(col, row)] && ((col > 0 && wall[at(col - 1, row)]) || (col < COLS - 1 && wall[at(col + 1, row)]))) hold[at(col, row)] = 1;
+  }
+
+  // how far below the nearest footing is: straight down first, then a few columns to each side
+  const below = new Float32Array(CELLS).fill(99), footing = new Float32Array(CELLS).fill(99);
+  if (needsFooting) {
+    for (let i = CELLS - 1; i >= 0; i--) {
+      const further = i + W < CELLS ? below[i + W]! + 1 : 99;
+      below[i] = stand[i] ? 0 : Math.min(further, hold[i] ? HOLD_ON : 99);
     }
-    footing[at(col, row)] = best;
+    for (let i = 0; i < CELLS; i++) {
+      const col = i % W;
+      let best = 99;
+      for (let c = Math.max(0, col - 3); c <= Math.min(W - 1, col + 3); c++) {
+        best = Math.min(best, below[i - col + c]! + Math.max(0, Math.abs(c - col) - 1) * 0.4);
+      }
+      footing[i] = best;
+    }
   }
   for (const { area, climb } of lifts) {
     const c0 = Math.max(0, Math.floor(area.x / TILE) - 2), c1 = Math.min(COLS - 1, Math.floor((area.x + area.w) / TILE) + 2);
@@ -88,26 +102,21 @@ export function guide({ goal, fixed, footing: resting, movers = [], passing = []
   }
 
   // Dijkstra backwards from the goal
-  const field = new Float32Array(COLS * H).fill(FAR), done = new Uint8Array(COLS * H);
-  const open: number[] = [at(goal.col, goal.row), at(goal.col, goal.row - 1)];
-  for (const i of open) field[i] = 0;
-  while (open.length) {
-    let k = 0;
-    for (let i = 1; i < open.length; i++) if (field[open[i]!]! < field[open[k]!]!) k = i;
-    const v = open[k]!;
-    open[k] = open[open.length - 1]!; open.pop();
+  const field = new Float32Array(CELLS).fill(FAR), done = new Uint8Array(CELLS);
+  const open = new Heap<number>();
+  for (const i of [at(goal.col, goal.row), at(goal.col, goal.row - 1)]) { field[i] = 0; open.push(i, 0); }
+  for (let v = open.pop(); v !== undefined; v = open.pop()) {
     if (done[v]) continue;
     done[v] = 1;
-    const vc = v % COLS, vr = Math.floor(v / COLS) - ABOVE;
+    const vc = v % W;
+    const up = UP + (!needsFooting ? 0 : footing[v]! > CLIMB ? NO_FOOTING : hold[v] ? CLIMBING : 0);
     for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
-      const uc = vc + dc, ur = vr + dr;
-      if ((!dc && !dr) || uc < 0 || uc >= COLS || ur < -ABOVE || ur >= ROWS) continue;
-      const u = at(uc, ur);
-      if (done[u] || wall[u]) continue;
-      if (dc && dr && (wall[at(uc, vr)] || wall[at(vc, ur)])) continue;
-      const vertical = dr > 0 ? UP + (footing[v]! > CLIMB ? noFooting : 0) : dr < 0 ? DOWN : 0;
+      const u = v + dr * W + dc;
+      if ((!dc && !dr) || vc + dc < 0 || vc + dc >= W || u < 0 || u >= CELLS || done[u] || wall[u]) continue;
+      if (dc && dr && (wall[v + dc] || wall[v + dr * W])) continue;
+      const vertical = dr > 0 ? up : dr < 0 ? DOWN : 0;
       const cost = Math.max(dc ? SIDE : 0, vertical) + (dc && dr ? 1.5 : 0) + (hurt[v] ? 14 : 0);
-      if (field[v]! + cost < field[u]!) { field[u] = field[v]! + cost; open.push(u); }
+      if (field[v]! + cost < field[u]!) { field[u] = field[v]! + cost; open.push(u, field[u]!); }
     }
   }
 
@@ -127,6 +136,7 @@ export function guide({ goal, fixed, footing: resting, movers = [], passing = []
 
   // places to come down on, row by row, and the goal itself
   steady[at(goal.col, goal.row)] = steady[at(goal.col, Math.max(-ABOVE, goal.row - 1))] = 1;
+  if (canClimb) for (let i = 0; i < steady.length; i++) if (hold[i]) steady[i] = 1;
   const lands: number[][] = Array.from({ length: ROWS }, (_, row) =>
     Array.from({ length: COLS }, (_, col) => col).filter(col => steady[at(col, row)] && field[at(col, row)]! < FAR));
   const up = TUNING.gravity, down = TUNING.gravity * TUNING.fallGravity, max = TUNING.maxFall, toMax = max / down;

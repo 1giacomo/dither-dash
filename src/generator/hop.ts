@@ -37,8 +37,8 @@ export function canHop(a: Span, b: Span, ground: readonly Collider[], slack: num
   const edge = Math.min(slack, (a.x1 - a.x0) / 3), a0 = a.x0 + edge, a1 = a.x1 - edge;
   const middle = (b.x0 + b.x1) / 2, side = middle >= (a.x0 + a.x1) / 2 ? 1 : -1;
   const clampA = (x: number) => Math.max(a0, Math.min(a1, x));
-  // nearest point to the target first, then with more room, then from the far side
-  const spots = [clampA(side > 0 ? Math.min(a1, middle) : Math.max(a0, middle)), side > 0 ? a1 : a0, clampA((side > 0 ? a1 : a0) - side * 20), side > 0 ? a0 : a1];
+  // from the point nearest to the target, or from the very edge
+  const spots = [clampA(side > 0 ? Math.min(a1, middle) : Math.max(a0, middle)), side > 0 ? a1 : a0];
   for (const from of new Set(spots)) for (const late of [false, true]) {
     if (attempt(from, late)) return true;
   }

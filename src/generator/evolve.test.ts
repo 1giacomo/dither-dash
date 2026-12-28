@@ -37,8 +37,8 @@ describe('evolve', () => {
       expect(faults(next)).toEqual([]);
       expect(solve(next).solved).toBe(true);
     }
-    // not always: with few kinds of pieces there is sometimes nothing nastier that fits
-    expect(more).toBeGreaterThanOrEqual(4);
+    // not always: sometimes nothing nastier fits, and some additions are gadgets
+    expect(more).toBeGreaterThanOrEqual(5);
   });
   it('easier: takes away what keeps killing', () => {
     const atSecond = { x: 12 * 16 + 3, y: 11 * 16 - 14 }, atFirst = { x: 20 * 16 + 3, y: 12 * 16 - 14 };

@@ -5,6 +5,7 @@ import { createWorld, stepWorld } from '../sim/world';
 import { evolve, generate, solve } from './index';
 import type { Level } from '../core/types';
 import { faults } from './testing';
+import { canClimb, climbs } from './walls';
 
 function expectGood(level: Level): void {
   expect(faults(level)).toEqual([]);
@@ -15,12 +16,21 @@ function expectGood(level: Level): void {
   expect(w.player.finished).toBe(true);
 }
 
+/** How often the winning run jumps off a wall. */
+export function wallJumps(level: Level): number {
+  const w = createWorld(level);
+  let n = 0;
+  for (const input of solve(level).inputs) n += stepWorld(w, input).filter(e => e.type === 'walljump').length;
+  return n;
+}
+
 export function checkLevels(difficulty: number, seeds: number): void {
   describe(`levels at difficulty ${difficulty}`, () => {
     for (const map of MAPS) it(map.id, { timeout: 60_000 }, () => {
       for (let seed = 1; seed <= seeds; seed++) {
         const level = generate({ map, seed, difficulty });
         expectGood(level);
+        if (canClimb && !climbs(difficulty)) expect(solve(level, { walls: false }).solved, `seed ${seed} asks for a wall jump`).toBe(true);
         const harder = evolve(level, 'harder', seed), easier = evolve(level, 'easier', seed, { deaths: [{ x: 250, y: 290 }] });
         expectGood(harder);
         expectGood(easier);

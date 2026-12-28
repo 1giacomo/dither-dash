@@ -1,9 +1,9 @@
 import { COLS, HEIGHT, PLAYER_W, ROWS, TILE, WIDTH } from '../core/constants';
 import { overlaps, pieceRect } from '../core/geometry';
 import type { Rng } from '../core/rng';
-import type { Collider, Level, MapDef, Piece, PieceDef, Rect, Rot, Tile } from '../core/types';
+import type { Collider, Level, MapDef, ParamSpec, Piece, PieceDef, Rect, Rot, Tile } from '../core/types';
 import { baseAt, mapById, mapColliders } from '../maps';
-import { pieceDef } from '../pieces';
+import { makePiece, occupied, pieceDef } from '../pieces';
 import { probe, spansOf, type Span } from './probe';
 
 /** Tiles kept free around the start and the goal. */
@@ -40,21 +40,23 @@ export class Board {
     return this.baseSpans.find(s => s.y === y && s.x0 <= x && s.x1 >= x);
   }
 
-  /** Free of the base, the other pieces, the start and the goal, on screen, and attached if it has to be. */
+  /**
+   * Free of the base, the other pieces, the start and the goal, on screen, and
+   * attached if it has to be. Wind and pulls may blow over other things, but
+   * not over the start and the goal.
+   */
   fits(piece: Piece, ignore?: Piece): boolean {
-    const def = pieceDef(piece.type), own = pieceRect(piece), reach = def.reach(piece);
-    for (const r of [own, reach]) {
-      if (r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT || !this.clearOfBase(r)) return false;
-    }
-    const deadly = def.role !== 'support' || probe(piece).hazards.length > 0;
+    const def = pieceDef(piece.type), own = [pieceRect(piece), ...occupied(piece)];
+    if (own.some(r => r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT || !this.clearOfBase(r))) return false;
+    const deadly = def.role !== 'support' || probe(piece).hazards.length > 0, reach = def.reach(piece);
     for (const t of [this.level.start, this.level.goal]) {
       const free = around(t, deadly ? 2 : 1, deadly ? 3 : 2);
-      if (overlaps(own, free) || overlaps(reach, free)) return false;
+      if (overlaps(reach, around(t, 1, 2)) || own.some(r => overlaps(r, free))) return false;
     }
     for (const p of this.pieces) {
       if (p === ignore || p.id === ignore?.id) continue;
-      const theirs = pieceDef(p.type).reach(p), box = pieceRect(p);
-      if (overlaps(reach, theirs) || overlaps(own, theirs) || overlaps(reach, box) || overlaps(own, box)) return false;
+      const theirs = [pieceRect(p), ...occupied(p)];
+      if (own.some(r => theirs.some(o => overlaps(r, o)))) return false;
     }
     return !def.needsSurface || this.attached(piece, ignore);
   }
@@ -110,11 +112,49 @@ export function variant(def: PieceDef, rng: Rng, difficulty: number, wish: Wish 
   const usual = rot % 2 ? { cols: def.size.rows, rows: def.size.cols } : def.size;
   const params: Record<string, number> = {};
   for (const p of def.params ?? []) {
+    // the very ends of a range are for debug mode: they often mean "never" or "at once"
+    const steps = Math.round((p.max - p.min) / p.step), edge = steps >= 5 ? Math.max(1, Math.round(steps * 0.06)) : 0;
     const any = rng.range(p.min, p.max), v = rng.chance(0.4) ? any : p.default + (any - p.default) * 0.5;
-    const snapped = p.min + Math.round((v - p.min) / p.step) * p.step;
-    params[p.key] = Number(Math.max(p.min, Math.min(p.max, snapped)).toFixed(4));
+    const step = Math.max(edge, Math.min(steps - edge, Math.round((v - p.min) / p.step)));
+    params[p.key] = steps ? Number((p.min + step * p.step).toFixed(4)) : p.min;
   }
   const cols = Math.max(min.cols, Math.min(max.cols, wish.cols ?? size(min.cols, max.cols, usual.cols)));
   const rows = rng.chance(0.7) ? Math.max(min.rows, Math.min(max.rows, usual.rows)) : size(min.rows, max.rows, usual.rows);
   return { id: 0, type: def.type, col: wish.col ?? 0, row: wish.row ?? 0, cols, rows, rot, params, origin: wish.origin ?? 'generated' };
+}
+
+const extents = new Map<string, ParamSpec[]>();
+/**
+ * The numbers that decide how much room a kind of piece takes: how far a dart
+ * flies, how long an arm is. Worked out from the kind alone and never from the
+ * piece at hand, or a level would depend on the levels made before it.
+ */
+function extentsOf(def: PieceDef): ParamSpec[] {
+  let list = extents.get(def.type);
+  if (!list) {
+    const specs = def.params ?? [], usual = makePiece(def.type, 1, 12, 8);
+    const room = (params: Record<string, number>) => JSON.stringify(occupied({ ...usual, params }));
+    const all = (pick: (p: ParamSpec) => number) => Object.fromEntries(specs.map(p => [p.key, pick(p)]));
+    const settings = [usual.params, all(p => p.max), all(p => p.min)];
+    list = specs.filter(p => settings.some(s => room({ ...s, [p.key]: p.min }) !== room({ ...s, [p.key]: p.max })));
+    extents.set(def.type, list);
+  }
+  return list;
+}
+
+/** Makes a piece fit by letting it reach less far. False when even that does not help. */
+export function squeeze(board: Board, piece: Piece): boolean {
+  if (board.fits(piece)) return true;
+  const list = extentsOf(pieceDef(piece.type));
+  if (!list.length) return false;
+  for (const part of [0.5, 0.2]) {
+    for (const p of list) {
+      // offsets go both ways: smaller means closer to zero
+      const small = p.min < 0 && p.max > 0 ? 0 : p.min, now = piece.params[p.key]!;
+      const step = Math.round((small + (now - small) * part - p.min) / p.step);
+      piece.params[p.key] = Number((p.min + Math.max(p.min < 0 ? 0 : 1, step) * p.step).toFixed(4));
+    }
+    if (board.fits(piece)) return true;
+  }
+  return false;
 }

@@ -4,7 +4,9 @@ import { overlaps } from '../core/geometry';
 import { TUNING } from '../motion/tuning';
 import { cloneWorld, createWorld, stepWorld } from '../sim/world';
 import { guide } from './guide';
+import { Heap } from './heap';
 import { record } from './record';
+import { canClimb } from './walls';
 
 export interface SolveOptions {
   /** Give up after this many states. The same number always gives the same answer. */
@@ -13,6 +15,8 @@ export interface SolveOptions {
   maxMs?: number;
   /** Keep this many px away from hazards, so the proof does not rely on perfect play. */
   margin?: number;
+  /** False: never jump off a wall, for levels that should not ask for it. */
+  walls?: boolean;
   /** A run that worked before something changed. The search sets out from along it. */
   hint?: readonly InputFrame[];
 }
@@ -39,20 +43,42 @@ const MAX_TICKS = 2400;
 /** Above 1 the search rushes towards the goal instead of looking for the fastest way. */
 const GREED = 3;
 /** How far things can be and still matter within one decision. */
-const NEAR = 84, CELL = 32;
+const NEAR = 68, CELL = 32;
 
 const frame = (dir: number, run: boolean, jump: boolean, down = false): InputFrame =>
   ({ left: dir < 0, right: dir > 0, up: false, down, jump, run });
 
 const IDLE = frame(0, false, false);
 const RELEASE = [frame(-1, true, false), frame(0, false, false), frame(1, true, false)];
-const ON_GROUND = [
-  frame(1, true, false), frame(-1, true, false), frame(1, false, false), frame(-1, false, false), frame(0, false, false),
-  frame(1, true, true), frame(-1, true, true), frame(0, false, true), frame(1, false, true), frame(-1, false, true),
-];
-const DROP = frame(0, false, false, true);
-const IN_AIR = [frame(1, true, false), frame(-1, true, false), frame(0, false, false), frame(1, false, false), frame(-1, false, false)];
-const RISING = [...IN_AIR, frame(1, true, true), frame(-1, true, true), frame(0, false, true)];
+/** Something to do for the next few ticks. `press`: jump anew, letting go of the key first if it is still held. */
+interface Move { input: InputFrame; press: boolean }
+const hold = (dir: number, run: boolean, jump: boolean): Move => ({ input: frame(dir, run, jump), press: false });
+const press = (dir: number, run: boolean): Move => ({ input: frame(dir, run, true), press: true });
+
+/** All there is to do, with or without walking. Running and letting go in turn does nearly everything walking can. */
+function moves(walking: boolean) {
+  const steer = [hold(1, true, false), hold(-1, true, false), ...(walking ? [hold(1, false, false), hold(-1, false, false)] : []), hold(0, false, false)];
+  const walk = (dir: number) => (walking ? [press(dir, false)] : []);
+  return {
+    ground: [...steer, press(1, true), press(-1, true), press(0, false), ...walk(1), ...walk(-1)],
+    falling: steer,
+    rising: [...steer, hold(1, true, true), hold(-1, true, true), hold(0, false, true)],
+    /** Jump once more in mid-air. */
+    again: [press(1, true), press(-1, true), press(0, false)],
+    /** Off a wall on the left: away from it, or straight up to come back to it. */
+    offLeft: [press(1, true), ...walk(1), press(0, false)],
+    offRight: [press(-1, true), ...walk(-1), press(0, false)],
+  };
+}
+const QUICK = moves(false), CLOSE = moves(true);
+const DROP: Move = { input: frame(0, false, false, true), press: false };
+
+/** Which side the wall is on that can be jumped off right now. 0 = none. Movement without wall jumps never has one. */
+function wallOf(p: Readonly<PlayerState>): number {
+  if (!canClimb || p.grounded) return 0;
+  const { wall = 0, wallCoyote = 0 } = p as { wall?: number; wallCoyote?: number };
+  return wall || Math.sign(wallCoyote);
+}
 
 interface Node {
   world: World;
@@ -129,10 +155,14 @@ const TAPE = -7;
 const isInert = (d: PieceDef) => !d.step && !d.onContact && !d.force;
 
 /** Best-first search over short bursts of held keys. */
-function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0, hint }: SolveOptions, shortcuts: boolean, fine: boolean,
+function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0, walls = true, hint }: SolveOptions, shortcuts: boolean, fine: boolean,
   prefix: readonly InputFrame[] = [], target: Target | null = null): Solution {
   const begun = maxMs < Infinity ? performance.now() : 0;
-  const first = createWorld(level), tapes = level.pieces.map(record);
+  // recordings are shared between levels, so the ids have to come from this one
+  const first = createWorld(level), tapes = level.pieces.map(record), ids = level.pieces.map(p => p.id);
+  // Gadgets that watch the player may answer to a jump in mid-air. The key counts a moment before they are reached.
+  const watching = tapes.filter(t => t.def.role === 'gadget' && !t.independent).map(t => t.def.reach(t.piece))
+    .map(r => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
   const busy = tapes.filter(t => t.moving).map(t => t.def.reach(t.piece)), timed: boolean[] = [];
   /** Is anything moving close enough for the moment to matter? Elsewhere one can just as well wait later. */
   const matters = (x: number, y: number): boolean => {
@@ -168,8 +198,8 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     const ground: Collider[][] = [];
     const taped = tapes.filter(t => t.independent && !isInert(t.def));
     reacting = tapes.filter(t => !t.independent);
-    owners = [...base.map(() => 0), ...tapes.flatMap(t => (isInert(t.def) ? t.colliders(0).map(() => t.piece.id) : []))];
-    tapedIds = taped.map(t => t.piece.id);
+    owners = [...base.map(() => 0), ...tapes.flatMap((t, i) => (isInert(t.def) ? t.colliders(0).map(() => ids[i]!) : []))];
+    tapedIds = taped.map(t => ids[tapes.indexOf(t)]!);
     first.pieces = first.pieces.filter((_, i) => !tapes[i]!.independent).map(rt => (margin ? { ...rt, def: grown(rt.def, margin) } : rt));
 
     let cell = 0;
@@ -201,6 +231,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     };
   } else careful(first, margin);
 
+  const can = fine || !shortcuts ? CLOSE : QUICK;
   const grid = fine ? 4 : 8, slot = fine ? 8 : 15, vStep = fine ? 45 : 90;
   const bucket = (w: World): number => {
     const p = w.player;
@@ -208,6 +239,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     key = key * 16 + Math.max(0, Math.min(15, Math.round(p.vx / vStep) + 7));
     key = key * 16 + Math.max(0, Math.min(15, Math.round(p.vy / 90) + 8));
     key = key * 4 + (p.grounded ? 2 : 0) + (p.jumping ? 1 : 0);
+    key = key * 3 + wallOf(p) + 1;
     key = key * 256 + (matters(p.x, p.y) ? Math.floor(w.tick / slot) & 255 : 0);
     // pieces the player has set off: compare them with how they would be if left alone
     let hash = 0;
@@ -224,7 +256,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     if (grounded) return groundPiece === TAPE ? tapedIds[Math.floor(groundPart / 1000)]! : groundPiece === 0 ? owners[groundPart] ?? 0 : groundPiece;
     if (!events.some(e => e.type === 'bounce')) return -1;
     const feet = { x: w.player.x - 2, y: w.player.y, w: PLAYER_W + 4, h: PLAYER_H + 12 };
-    return tapes.find(t => t.piece.id && overlaps(feet, t.def.reach(t.piece)))?.piece.id ?? -1;
+    return ids[tapes.findIndex(t => overlaps(feet, t.def.reach(t.piece)))] ?? -1;
   };
   const arrived = target
     ? (w: World, events: readonly SimEvent[]) => { const on = standsOn(w, events); return on >= 0 && target.there(w.player, on); }
@@ -255,22 +287,27 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     if (maxMs < Infinity && (explored & 63) === 0 && performance.now() - begun > maxMs) break;
     const from = node.world, p = from.player;
     if (look) { look(p.x, p.y); from.base = first.base; }
-    const canJump = p.grounded || p.coyote > 0;
-    const options = canJump ? ON_GROUND : p.jumping ? RISING : IN_AIR;
+    const canJump = p.grounded || p.coyote > 0, wall = canJump ? 0 : wallOf(p);
+    let options = canJump ? can.ground : p.jumping ? can.rising : can.falling;
+    if (wall && walls) options = [...options, ...(wall < 0 ? can.offLeft : can.offRight)];
+    else if (!canJump && watching.some(r => overlaps(r, { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }))) options = [...options, ...can.again];
     for (let i = p.grounded ? -1 : 0; i < options.length; i++) {
-      const input = i < 0 ? DROP : options[i]!;
+      const { input, press } = i < 0 ? DROP : options[i]!;
       const w = cloneWorld(from), q = w.player;
-      const release = input.jump && canJump && q.jumpHeld;
+      const release = press && q.jumpHeld;
       let ticks = 0;
       if (release) { stepWorld(w, RELEASE[(input.right ? 1 : 0) - (input.left ? 1 : 0) + 1]!); ticks++; }
       const wasGrounded = q.grounded && !input.jump;
-      let done = false;
+      let done = false, onWall = wallOf(q);
       while (ticks < HOLD && !q.dead && !q.finished) {
         const events = stepWorld(w, input);
         ticks++;
         if (!q.dead && arrived(w, events)) { done = true; break; }
-        // decide again the moment the feet touch or leave something
+        // decide again the moment the feet touch or leave something, or a wall comes within reach
         if (q.grounded !== wasGrounded) break;
+        const now = wallOf(q);
+        if (now && !onWall && ticks > 1) break;
+        onWall = now;
       }
       explored++;
       if (done) return { solved: true, inputs: [...prefix, ...unwind({ world: w, parent: node, input, release, ticks })], path: [], explored, closest: [], end: { x: q.x, y: q.y } };
@@ -297,38 +334,4 @@ function unwind(last: Node): InputFrame[] {
     inputs.push(t === 0 && n.release ? { ...n.input, jump: false, run: n.input.left || n.input.right } : { ...n.input });
   }
   return inputs;
-}
-
-class Heap<T> {
-  private items: T[] = [];
-  private cost: number[] = [];
-  push(item: T, cost: number): void {
-    const { items, cost: c } = this;
-    let i = items.length;
-    items.push(item); c.push(cost);
-    while (i > 0) {
-      const up = (i - 1) >> 1;
-      if (c[up]! <= cost) break;
-      items[i] = items[up]!; c[i] = c[up]!;
-      i = up;
-    }
-    items[i] = item; c[i] = cost;
-  }
-  first(): T | undefined { return this.items[0]; }
-  pop(): T | undefined {
-    const { items, cost: c } = this;
-    const top = items[0], item = items.pop(), cost = c.pop();
-    if (!items.length || item === undefined || cost === undefined) return top;
-    let i = 0;
-    for (;;) {
-      let k = 2 * i + 1;
-      if (k >= items.length) break;
-      if (k + 1 < items.length && c[k + 1]! < c[k]!) k++;
-      if (c[k]! >= cost) break;
-      items[i] = items[k]!; c[i] = c[k]!;
-      i = k;
-    }
-    items[i] = item; c[i] = cost;
-    return top;
-  }
 }

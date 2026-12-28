@@ -3,7 +3,7 @@ import { COLS, HEIGHT, ROWS, TILE, WIDTH } from '../core/constants';
 import { goalRect, overlaps, pieceRect, standIn } from '../core/geometry';
 import type { Collider, Level, Rect } from '../core/types';
 import { baseAt, mapById } from '../maps';
-import { pieceDef } from '../pieces';
+import { occupied, pieceDef } from '../pieces';
 import { box } from '../pieces/kit';
 
 /** Everything that is wrong with a level, in words. */
@@ -25,19 +25,19 @@ export function faults(level: Level): string[] {
   }
   for (const p of level.pieces) {
     const d = pieceDef(p.type), say = (what: string) => out.push(`${p.type} #${p.id}: ${what}`);
-    const own = pieceRect(p), reach = d.reach(p), turned = p.rot % 2 === 1;
+    const own = pieceRect(p), turned = p.rot % 2 === 1;
     const min = d.minSize ?? d.size, max = d.maxSize ?? d.size, cols = turned ? p.rows : p.cols, rows = turned ? p.cols : p.rows;
     if (![p.id, p.col, p.row, p.cols, p.rows].every(Number.isInteger) || p.id < 1) say('not on the grid');
     if (cols < min.cols || cols > max.cols || rows < min.rows || rows > max.rows) say(`size ${p.cols}×${p.rows}`);
     if (!(d.rotations ?? [0]).includes(p.rot)) say(`rotation ${p.rot}`);
     for (const s of d.params ?? []) if (!(p.params[s.key]! >= s.min && p.params[s.key]! <= s.max)) say(`${s.key} = ${p.params[s.key]}`);
-    for (const [r, name] of [[own, 'box'], [reach, 'reach']] as const) {
+    for (const [r, name] of [[own, 'box'] as const, ...occupied(p).map(o => [o, 'room'] as const)]) {
       if (r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT) say(`${name} leaves the screen`);
       for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
         if (baseAt(m, col, row) !== '.' && overlaps(r, { x: col * TILE, y: row * TILE, w: TILE, h: TILE })) { say(`${name} overlaps the base`); row = ROWS; break; }
       }
       if (overlaps(r, body) || overlaps(r, goal)) say(`${name} covers the start or the goal`);
-      for (const q of level.pieces) if (q.id > p.id && overlaps(r, pieceDef(q.type).reach(q))) say(`${name} overlaps ${q.type} #${q.id}`);
+      for (const q of level.pieces) if (q.id > p.id && [pieceRect(q), ...occupied(q)].some(o => overlaps(r, o))) say(`${name} overlaps ${q.type} #${q.id}`);
     }
     if (d.needsSurface) {
       const [dx, dy] = [[0, 1], [-1, 0], [0, -1], [1, 0]][p.rot]!;

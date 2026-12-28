@@ -67,13 +67,14 @@ export class Recording {
 
 const cache = new Map<string, Recording>();
 
+/** Shared by all pieces that are alike and in the same place, whatever their id: never read `piece.id` from it. */
 export function record(piece: Piece): Recording {
   const { type, col, row, cols, rows, rot, params } = piece;
   const key = `${type}|${col}|${row}|${cols}|${rows}|${rot}|${JSON.stringify(params)}`;
   let found = cache.get(key);
   if (!found) {
     if (cache.size >= 240) cache.clear();
-    cache.set(key, found = new Recording({ ...piece, params: { ...params } }, pieceDef(type)));
+    cache.set(key, found = new Recording({ ...piece, id: 0, params: { ...params } }, pieceDef(type)));
   }
   return found;
 }

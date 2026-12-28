@@ -40,14 +40,23 @@ export function probe(piece: Piece): Profile {
     if (cache.size > 4000) cache.clear();
     cache.set(key, found = watch({ ...piece, id: 1, col: 12, row: 8 }));
   }
-  const dx = (piece.col - 12) * TILE, dy = (piece.row - 8) * TILE;
-  const move = <T extends { x: number; y: number }>(r: T): T => ({ ...r, x: r.x + dx, y: r.y + dy });
-  return {
-    ...found,
-    spans: found.spans.map(s => ({ ...s, x0: s.x0 + dx, x1: s.x1 + dx, y: s.y + dy, held: s.held.map(move) })),
-    hazards: found.hazards.map(move),
-    rest: found.rest.map(move),
-  };
+  return new Moved(found, (piece.col - 12) * TILE, (piece.row - 8) * TILE);
+}
+
+/** The result somewhere else. Copies only what is asked for: turning things have a lot of moments. */
+class Moved implements Profile {
+  readonly inert: boolean;
+  readonly bounce: number;
+  constructor(private readonly of: Profile, private readonly dx: number, private readonly dy: number) {
+    this.inert = of.inert; this.bounce = of.bounce;
+  }
+  private move = <R extends { x: number; y: number }>(r: R): R => ({ ...r, x: r.x + this.dx, y: r.y + this.dy });
+  get rest(): readonly Collider[] { return this.of.rest.map(this.move); }
+  get hazards(): Rect[] { return this.of.hazards.map(this.move); }
+  get spans(): Span[] {
+    const { dx, dy, move } = this;
+    return this.of.spans.map(s => ({ x0: s.x0 + dx, x1: s.x1 + dx, y: s.y + dy, bounce: s.bounce, get held() { return s.held.map(move); } }));
+  }
 }
 
 function watch(piece: Piece): Profile {
