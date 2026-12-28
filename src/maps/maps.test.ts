@@ -112,14 +112,16 @@ function faces(map: MapDef): { col: number; top: number; tall: number; side: 1 |
 /** Left ends of 3-tile platforms that are enough to finish each map: the way it is meant to be played. */
 const HELP: Record<string, readonly [col: number, row: number][]> = {
   'first-light': [[10, 12], [16, 11], [21, 12]],
-  'twin-islands': [[17, 11], [12, 9]],
-  rooftops: [[20, 12]],
-  'old-pillar': [[21, 14]],
-  chimney: [[14, 13]],
-  'long-way-down': [[18, 11], [12, 13]],
-  hollow: [[8, 13], [21, 12]],
-  switchback: [[2, 13], [27, 7]],
-  dropout: [[7, 13], [19, 12]],
+  pyramids: [[8, 13]],
+  'happy-trees': [[9, 13]],
+  metro: [[2, 13], [27, 7]],
+  'cloud-nine': [[17, 11]],
+  'neon-roofs': [[19, 12]],
+  'sugar-rush': [[21, 14]],
+  'night-shift': [[14, 13]],
+  'first-snow': [[18, 11], [12, 13]],
+  'glow-caps': [[8, 13], [21, 12]],
+  'insert-coin': [[7, 13], [19, 12]],
   'last-fragments': [[7, 11], [18, 12]],
 };
 const withHelp = (map: MapDef): MapDef => ({
