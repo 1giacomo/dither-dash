@@ -12,7 +12,7 @@ const MAP = vi.hoisted(() => ({ id: 'test', name: 'Test', starts: [], goals: [],
 vi.mock('../pieces', () => {
   const pieceDef = (type: string) => { const d = PARTS.find(p => p.type === type); if (!d) throw new Error(type); return d; };
   return {
-    PIECES: PARTS, pieceDef, hasPiece: (type: string) => PARTS.some(p => p.type === type),
+    PIECES: PARTS, pieceDef, occupied: (p: Piece) => pieceDef(p.type).occupies?.(p) ?? [pieceDef(p.type).reach(p)], hasPiece: (type: string) => PARTS.some(p => p.type === type),
     makePiece: (type: string, id: number, col: number, row: number, rot = 0) => {
       const def = pieceDef(type);
       return { id, type, col, row, rot, ...def.size, params: Object.fromEntries((def.params ?? []).map(p => [p.key, p.default])), origin: 'generated' };
@@ -33,6 +33,7 @@ PARTS.push(
     role: 'hazard', needsSurface: true, rotations: [0, 1, 2, 3],
     params: [{ key: 'speed', label: 'Speed', min: 10, max: 50, step: 5, default: 20 }],
   }),
+  part('magnet', 'solid', { reach: p => ({ x: pieceRect(p).x - 64, y: pieceRect(p).y - 64, w: 144, h: 144 }), occupies: p => [pieceRect(p)] }),
   part('tower', 'hazard', { role: 'hazard', size: { cols: 2, rows: 3 }, reach: p => ({ x: pieceRect(p).x - 40, y: pieceRect(p).y, w: 112, h: 48 }) }),
 );
 MAP.base.push(
@@ -44,7 +45,7 @@ MAP.base.push(
 
 const { makePiece } = await import('../pieces');
 const edit = await import('./edit');
-const { describeChange, pieceProblem, problems, reachesOut, replay, standable, visibleRect } = await import('./check');
+const { concerns, describeChange, pieceProblem, problems, reachesOut, replay, sentence, standable, visibleRect } = await import('./check');
 const { handleAt, handles, hit } = await import('./hit');
 const { History } = await import('./history');
 const { deleteSlot, MOST_SLOTS, parseLevel, parseSeed, readSlots, saveSlot } = await import('./saves');
@@ -131,7 +132,11 @@ describe('adding, copying and swapping', () => {
     expect(edit.duplicated(l, 9)).toBeNull();
   });
   it('finds the closest free spot off the ground', () => {
-    expect(edit.freeSpot(level(), { cols: 1, rows: 1 }, { col: 2, row: 17 })).toEqual({ col: 2, row: 16 });
+    expect(edit.freeSpot(level(), at('box', 1, 0, 0), { col: 2, row: 17 })).toEqual({ col: 2, row: 16 });
+  });
+  it('puts a copy where the moving parts have room too', () => {
+    const { level: l } = edit.duplicated(level(at('tower', 1, 10, 5)), 1)!;
+    expect(problems(l)).toEqual([]);
   });
   it('swaps for another kind on the same surface', () => {
     const l = level(at('spike', 1, 8, 11));
@@ -176,6 +181,20 @@ describe('problems', () => {
     expect([has(2, 10), has(20, 7), has(11, 8), has(30, 16), has(9, 16)]).toEqual([false, false, false, false, false]);
     expect(problems(l)).toEqual([]);
     expect(problems({ ...l, start: { col: 15, row: 3 } })).toMatchObject([{ at: 'start', short: 'No ground' }]);
+  });
+  it('finds pieces in each other’s way, moving parts included, and the part they share', () => {
+    expect(problems(level(at('box', 1, 5, 5), at('box', 2, 6, 5)))).toEqual([]);
+    // the tower reaches 40 px to the left of its own tiles
+    const l = level(at('box', 1, 18, 5), at('tower', 2, 20, 5), at('box', 3, 2, 2)), found = problems(l);
+    expect(found).toMatchObject([{ at: 2, other: 1, short: 'Overlap', shared: { x: 18 * TILE, y: 5 * TILE, w: TILE, h: TILE } }]);
+    expect([1, 2, 3].map(id => concerns(found[0]!, id))).toEqual([true, true, false]);
+    expect(sentence(l, found[0]!)).toBe('tower and box are in each other’s way');
+    expect(sentence(l, found[0]!, 1, 'This piece')).toBe('This piece and tower are in each other’s way');
+  });
+  it('asks a piece what it takes, when that is not everything it reaches', () => {
+    const l = level(at('box', 1, 11, 5), at('magnet', 2, 10, 5));
+    expect(problems(l)).toEqual([]);
+    expect(problems(level(at('box', 1, 10, 5), at('magnet', 2, 10, 5)))).toMatchObject([{ at: 2, other: 1 }]);
   });
   it('moves the start to the next spot in a direction', () => {
     const spots = standable(level(), 'start');
