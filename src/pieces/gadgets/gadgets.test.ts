@@ -132,9 +132,7 @@ describe('honey', () => {
     expect(jumpFrom(honey(1)).high).toBeGreaterThan(TILE);
   });
   it('lets go once the player has left it', () => {
-    const w = honey(1);
-    w.player.x = 28 * TILE;
-    w.player.y = FLOOR - PLAYER_H;
+    const w = room([put('gadget.sticky', 2, 14, { glue: 1 })], onFloor(10));
     expect(speed(w)).toBeCloseTo(TUNING.walk, 0);
   });
 });
@@ -218,12 +216,17 @@ describe('black hole', () => {
     expect(w.player.dead).toBe(false);
     expect(w.player.x).toBeGreaterThan(15 * TILE);
   });
-  it('stretches a jump that passes underneath', () => {
-    const plain = jumpFrom(room([], onFloor(8)), { right: true, run: true });
-    // 6 tiles above the ground: one tile lower and this jump ends in the core
-    const w = room([put('gadget.blackhole', 11, 8)], onFloor(8)), pulled = jumpFrom(w, { right: true, run: true });
-    expect(w.player.dead).toBe(false);
-    expect(pulled.far).toBeGreaterThan(plain.far + TILE);
+  it('stretches jumps that pass underneath, and swallows those that come too close', () => {
+    const held = { right: true, run: true }, plain = jumpFrom(room([], onFloor(8)), held).far;
+    let best = 0, deaths = 0;
+    // hung up at different heights, a few tiles after the take-off
+    for (let row = 5; row <= 11; row++) for (let col = 10; col <= 13; col++) {
+      const w = room([put('gadget.blackhole', col, row)], onFloor(8)), { far } = jumpFrom(w, held);
+      if (w.player.dead) deaths++; else best = Math.max(best, far);
+    }
+    expect(best).toBeGreaterThan(plain + 1.5 * TILE);
+    expect(best).toBeLessThan(plain * 3);
+    expect(deaths).toBeGreaterThan(3);
   });
 });
 
