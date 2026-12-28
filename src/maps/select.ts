@@ -1,10 +1,11 @@
 import './select.css';
 import { COLS, HEIGHT, ROWS, WIDTH } from '../core/constants';
 import type { MapDef } from '../core/types';
-import { ditherField, ditherRect } from '../design/dither';
+import { bayer } from '../design/dither';
 import { COLOR, rgb } from '../design/palette';
 import { drawText } from '../design/text';
-import { baseAt, MAPS } from '.';
+import { T, withTheme } from '../design/theme';
+import { baseAt, drawBase, MAPS } from '.';
 
 export interface MapSelectOptions {
   /** The map to show as chosen. null = "Surprise me". */
@@ -23,54 +24,80 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
 }
 
 const previews = new Map<string, HTMLCanvasElement>();
+type Rgb = readonly number[];
 
-/** Shrinking the dithered picture would turn it to mush, so the small one is dithered anew. */
+/** Finds the two colors that make up a mixed one best, and how much of the second it takes. */
+function mixer(colors: readonly string[]): (r: number, g: number, b: number) => readonly [Rgb, Rgb, number] {
+  const all = [...new Set(colors)].map(rgb), known = new Map<number, readonly [Rgb, Rgb, number]>();
+  return (r, g, b) => {
+    const key = (r >> 2) << 12 | (g >> 2) << 6 | b >> 2;
+    let best = known.get(key);
+    if (best) return best;
+    let least = Infinity;
+    for (const from of all) for (const to of all) {
+      const d = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!], long = d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2;
+      const t = long ? Math.max(0, Math.min(1, ((r - from[0]!) * d[0]! + (g - from[1]!) * d[1]! + (b - from[2]!) * d[2]!) / long)) : 0;
+      // two colors that are close to each other make a calmer pattern
+      const off = (r - from[0]! - d[0]! * t) ** 2 + (g - from[1]! - d[1]! * t) ** 2 + (b - from[2]! - d[2]! * t) ** 2 + long * t * (1 - t) * 0.12;
+      if (off < least) { least = off; best = [from, to, t]; }
+    }
+    known.set(key, best!);
+    return best!;
+  };
+}
+
+/** Shrinking the dithered picture would turn it to mush, so the small one is dithered anew, in the map's own colors. */
 function preview(map: MapDef): HTMLCanvasElement {
   let done = previews.get(map.id);
-  if (done) return done;
-  const big = canvas(WIDTH, HEIGHT), g = canvas(W, H);
-  map.backdrop(big);
-  const { data } = big.getImageData(0, 0, WIDTH, HEIGHT), dark = rgb(COLOR.night)[0], light = rgb(COLOR.plum)[0];
-  ditherField(g, W, H, [COLOR.night, COLOR.plum], (x, y) => {
-    let sum = 0;
-    for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
-      sum += Math.min(light, data[((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4]!);
-    }
-    return (sum / SHRINK ** 2 - dark) / (light - dark);
-  });
-  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
-    const tile = baseAt(map, col, row), x = col * CELL, y = row * CELL;
-    if (tile === '.') continue;
-    const open = row > 0 && baseAt(map, col, row - 1) !== tile;
-    if (tile === '~') {
-      g.fillStyle = COLOR.night;
-      g.fillRect(x, y, CELL, CELL);
-      g.fillStyle = COLOR.red;
-      if (open) g.fillRect(x, y + (col * 7 % 3), 3, 1);
-      continue;
-    }
-    if (tile === '#') {
-      const box = { x, y, w: CELL, h: CELL }, under = row > 1 && baseAt(map, col, row - 2) !== '#';
-      ditherRect(g, box, open ? COLOR.orange : under ? COLOR.red : COLOR.crimson, 1);
-      if (!open) ditherRect(g, box, under ? COLOR.crimson : COLOR.plum, under ? 0.4 : 0.55);
-      g.fillStyle = COLOR.orange;
-      if (col > 0 && baseAt(map, col - 1, row) !== '#') g.fillRect(x, y, 1, CELL);
-      if (col < COLS - 1 && baseAt(map, col + 1, row) !== '#') g.fillRect(x + CELL - 1, y, 1, CELL);
-    }
-    g.fillStyle = COLOR.gold;
-    if (open) g.fillRect(x, y, CELL, 1);
-    if (tile === '=') { g.fillStyle = COLOR.orange; g.fillRect(x, y + 1, CELL, 1); }
-  }
-  previews.set(map.id, done = g.canvas);
+  if (!done) previews.set(map.id, done = withTheme(map.theme, () => shrink(map)));
   return done;
 }
 
-/** Slices of four maps, with a question mark in front. */
+function shrink(map: MapDef): HTMLCanvasElement {
+  const big = canvas(WIDTH, HEIGHT), g = canvas(W, H);
+  map.backdrop(big);
+  map.scene?.(big, { time: 2, calm: true });
+  drawBase(big, map);
+  const { data } = big.getImageData(0, 0, WIDTH, HEIGHT), small = g.createImageData(W, H);
+  const air = mixer([...T.sky, T.void]), body = mixer([T.light, T.mid, T.dark, T.deep, T.line, T.outline]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sum = [0, 0, 0];
+    for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
+      const i = ((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4;
+      for (let c = 0; c < 3; c++) sum[c]! += data[i + c]! / SHRINK ** 2;
+    }
+    const tile = baseAt(map, Math.floor(x / CELL), Math.floor(y / CELL));
+    const [from, to, t] = (tile === '#' ? body : air)(sum[0]!, sum[1]!, sum[2]!);
+    const color = t > bayer(x & 7, y & 7) ? to : from;
+    small.data.set([color[0]!, color[1]!, color[2]!, 255], (y * W + x) * 4);
+  }
+  g.putImageData(small, 0, 0);
+
+  // what matters for playing gets a clean line of its own
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    const tile = baseAt(map, col, row), x = col * CELL, y = row * CELL;
+    const open = row > 0 && baseAt(map, col, row - 1) !== tile;
+    if (tile === '.' || !open && tile !== '~') continue;
+    if (tile === '~') {
+      g.fillStyle = T.void;
+      g.fillRect(x, y, CELL, CELL);
+      g.fillStyle = T.voidSpark;
+      if (open) g.fillRect(x, y + (col * 7 % 3), 3, 1);
+      continue;
+    }
+    g.fillStyle = T.edge;
+    g.fillRect(x, y, CELL, 1);
+    if (tile === '=') { g.fillStyle = T.mid; g.fillRect(x, y + 1, CELL, 1); }
+  }
+  return g.canvas;
+}
+
+/** Slices of four very different maps, with a question mark in front. */
 function drawSurprise(g: CanvasRenderingContext2D): void {
   const slices = 4, wide = W / slices;
   g.fillStyle = COLOR.night;
   for (let i = 0; i < slices; i++) {
-    g.drawImage(preview(MAPS[(i * 3 + 1) % MAPS.length]!), i * wide, 0, wide, H, i * wide, 0, wide, H);
+    g.drawImage(preview(MAPS[i + 1]!), i * wide, 0, wide, H, i * wide, 0, wide, H);
     if (i) g.fillRect(i * wide - 1, 0, 2, H);
   }
   g.fillRect(W / 2 - 16, H / 2 - 20, 32, 40);
