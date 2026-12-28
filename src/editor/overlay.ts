@@ -1,6 +1,7 @@
 import { COLS, HEIGHT, PLAYER_H, PLAYER_W, ROWS, TILE, WIDTH } from '../core/constants';
 import { goalRect, pieceRect } from '../core/geometry';
 import type { Collider, Piece, Rect, View } from '../core/types';
+import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
 import { pieceDef } from '../pieces';
@@ -129,7 +130,10 @@ function drawRoute(g: G, ed: Editor, view: View): void {
 export function drawOverlay(g: G, ed: Editor, view: View): void {
   const editing = ed.game.mode === 'edit';
   if (editing) drawGrid(g);
-  if (ed.showColliders) for (const c of worldColliders(ed.game.world).colliders) drawCollider(g, c);
+  if (ed.showColliders) {
+    if (editing) ditherRect(g, { x: 0, y: 0, w: WIDTH, h: HEIGHT }, COLOR.night, 0.5); // so the lines stand out
+    for (const c of worldColliders(ed.game.world).colliders) drawCollider(g, c);
+  }
   if (!editing) return;
   drawRoute(g, ed, view);
   for (const p of ed.problems) {

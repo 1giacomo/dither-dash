@@ -45,9 +45,13 @@ export function pieceProblem(level: Level, piece: Piece): Omit<Problem, 'at'> | 
   for (let row = 0; row < piece.rows; row++) for (let col = 0; col < piece.cols; col++) hit += baseAt(map, piece.col + col, piece.row + row);
   if (/[#=]/.test(hit)) return { short: 'In the ground', text: 'overlaps the ground' };
   if (hit.includes('~')) return { short: 'In the void', text: 'overlaps the void' };
-  const r = pieceDef(piece.type).reach(piece);
-  if (r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT) return { short: 'Reaches outside', text: 'reaches outside the level' };
   return null;
+}
+
+/** Moving parts or a pull that go past the border. Often fine, so not a problem. */
+export function reachesOut(piece: Piece): boolean {
+  const r = pieceDef(piece.type).reach(piece);
+  return r.x < 0 || r.y < 0 || r.x + r.w > WIDTH || r.y + r.h > HEIGHT;
 }
 
 export function problems(level: Level): Problem[] {

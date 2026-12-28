@@ -129,7 +129,11 @@ export class Editor {
     this.picked = what;
     this.changed();
   }
-  open(tab: Tab): void { this.tab = tab; this.changed(); }
+  open(tab: Tab): void {
+    if (tab !== this.tab && !this.working) this.message = { text: '', bad: false };
+    this.tab = tab;
+    this.changed();
+  }
   startAdding(type: string | null): void { this.adding = type; this.changed(); }
 
   add(type: string, at: Vec, gesture = ''): void {

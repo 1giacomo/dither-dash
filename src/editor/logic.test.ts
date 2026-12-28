@@ -44,7 +44,7 @@ MAP.base.push(
 
 const { makePiece } = await import('../pieces');
 const edit = await import('./edit');
-const { describeChange, pieceProblem, problems, replay, standable, visibleRect } = await import('./check');
+const { describeChange, pieceProblem, problems, reachesOut, replay, standable, visibleRect } = await import('./check');
 const { handleAt, handles, hit } = await import('./hit');
 const { History } = await import('./history');
 const { deleteSlot, MOST_SLOTS, parseLevel, parseSeed, readSlots, saveSlot } = await import('./saves');
@@ -165,7 +165,7 @@ describe('problems', () => {
     expect(pieceProblem(l, at('box', 1, 40, 5))?.short).toBe('Outside');
     expect(pieceProblem(l, at('bar', 1, 5, 12))?.short).toBe('In the ground');
     expect(pieceProblem(l, at('box', 1, 9, 17))?.short).toBe('In the void');
-    expect(pieceProblem(l, at('tower', 1, 1, 5))?.short).toBe('Reaches outside');
+    expect([reachesOut(at('tower', 1, 1, 5)), reachesOut(at('tower', 1, 9, 5))]).toEqual([true, false]);
     expect(pieceProblem(l, at('tower', 1, 9, 5))).toBeNull();
     expect(visibleRect(at('box', 1, 40, 5))).toEqual({ x: (COLS - 1) * TILE, y: 5 * TILE, w: TILE, h: TILE });
   });

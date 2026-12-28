@@ -55,5 +55,13 @@ export const tidy = (n: number): string => String(+n.toFixed(2));
 
 /** Put text on the clipboard. False when the browser does not allow it. */
 export async function copy(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* not allowed here: try the old way */ }
+  const focused = document.activeElement, box = h('textarea', { value: text, style: 'position:fixed;top:0;opacity:0', 'aria-hidden': 'true' });
+  document.body.append(box);
+  box.select();
+  let done = false;
+  try { done = document.execCommand('copy'); } catch { /* then not */ }
+  box.remove();
+  if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+  return done;
 }

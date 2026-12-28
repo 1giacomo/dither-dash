@@ -30,7 +30,7 @@ body.editing #stage { width: calc(100vw - var(--editor-width, 0px)); justify-sel
 /* name and value on one line, the slider below gets the full width */
 .editor .field { grid-template-columns: 1fr auto; gap: 0 8px; min-height: 0; }
 .editor .field .slider { grid-area: 2 / 1 / 3 / 3; height: 24px; }
-.editor .field output { grid-area: 1 / 2; }
+.editor .field output { grid-area: 1 / 2; white-space: nowrap; }
 .editor .slider:focus::-webkit-slider-thumb { background: var(--gold); }
 .editor .slider:focus::-moz-range-thumb { background: var(--gold); }
 

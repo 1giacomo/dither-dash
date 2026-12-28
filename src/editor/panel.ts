@@ -2,6 +2,7 @@ import { STEP, TILE } from '../core/constants';
 import type { PieceRole, View } from '../core/types';
 import { MAPS } from '../maps';
 import { PIECES, hasPiece, pieceDef } from '../pieces';
+import { reachesOut } from './check';
 import { limits, pieceById, withParam, withSize } from './edit';
 import { button, copy, h, slider, tidy, toggle, type Part } from './dom';
 import type { Editor, Tab } from './editor';
@@ -108,8 +109,8 @@ function levelPage(ed: Editor): Part {
   };
   const seed = h('input', { class: 'input', id: 'editor-seed', inputMode: 'numeric', autocomplete: 'off', spellcheck: false, onchange: setSeed });
   const copySeed = button('Copy', async () => {
-    if (await copy(seed.value)) ed.say('Copied the seed.');
-    else { seed.select(); ed.say('The browser blocked copying. The seed is selected, so you can copy it yourself.'); }
+    if (await copy(String(ed.level.seed))) ed.say('Copied the seed.');
+    else { seed.value = String(ed.level.seed); seed.select(); ed.say('The browser blocked copying. The seed is selected, so you can copy it yourself.'); }
   }, { 'aria-label': 'Copy the seed' });
   const clear = button('Clear pieces', () => ed.clear());
   return {
@@ -214,7 +215,7 @@ function pieceControls(ed: Editor, id: number) {
   const where = h('p', { class: 'hint' }), wrong = h('p', { class: 'hint error' });
   parts.push({ el: where, sync() {
     const p = piece(), problem = ed.problems.find(x => x.at === id);
-    where.textContent = `Column ${p.col}, row ${p.row}, ${ORIGINS[p.origin]}. Danger ${Math.round(def.danger * 100)}%.`;
+    where.textContent = `Column ${p.col}, row ${p.row}, ${ORIGINS[p.origin]}. Danger ${Math.round(def.danger * 100)}%.${reachesOut(p) ? ' It reaches past the border.' : ''}`;
     wrong.hidden = !problem;
     wrong.textContent = problem ? `This piece ${problem.text}.` : '';
   } });
@@ -278,14 +279,14 @@ function testPage(ed: Editor): TestPage {
   const speed = slider({ label: 'Speed', min: 0.1, max: 2, step: 0.05, read: () => game.speed, format: v => `${tidy(v)}×`, input: v => { game.speed = v; } });
   const god = toggle('Hazards don’t kill', () => game.god, on => { game.god = on; ed.changed(); });
   const colliders = toggle('Show colliders', () => ed.showColliders, on => { ed.showColliders = on; ed.changed(); });
-  const route = toggle('Show the way', () => ed.showRoute, on => { ed.showRoute = on; ed.changed(); });
+  const route = toggle('Show path', () => ed.showRoute, on => { ed.showRoute = on; ed.changed(); });
   const watch = toggle('Keep numbers while playing', () => ed.watchPlay, on => { ed.watchPlay = on; ed.changed(); });
   const legend = h('div', { class: 'legend' }, ...([['solid', 'Solid'], ['oneway', 'Only from above'], ['hazard', 'Deadly']] as const).map(([kind, name]) => {
     const c = h('canvas', { width: 24, height: 12 });
     drawCollider(c.getContext('2d')!, { kind, x: 1, y: 1, w: 22, h: 10, part: 0, vx: 0, vy: 0 });
     return h('p', { class: 'hint' }, c, name);
   }));
-  const result = h('p', { class: 'hint' }), again = button('Watch it again', () => ed.watchRun());
+  const result = h('p', { class: 'hint' }), again = button('Watch again', () => ed.watchRun());
   const check = button('Check if it can be beaten', () => ed.check());
   const parts = [pause, speed, god, colliders, route, watch];
   return {
