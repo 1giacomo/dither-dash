@@ -1,0 +1,227 @@
+/**
+ * The contracts between the parts of the game. Every folder in src/ builds
+ * against this file, so changing something here affects everybody.
+ */
+
+export interface Vec { x: number; y: number }
+export interface Rect { x: number; y: number; w: number; h: number }
+/** Tile coordinates: column and row, from the top left. */
+export interface Tile { col: number; row: number }
+
+/** What is held down right now. The controller works out presses by itself. */
+export interface InputFrame {
+  left: boolean; right: boolean; up: boolean; down: boolean;
+  jump: boolean; run: boolean;
+}
+
+export type DeathCause = 'hazard' | 'void' | 'crush';
+
+export interface PlayerState {
+  /** Top-left corner of the collision box. */
+  x: number; y: number;
+  vx: number; vy: number;
+  facing: 1 | -1;
+  grounded: boolean;
+  /** What the player stands on: piece id (0 = the map's base) and collider part. */
+  groundPiece: number; groundPart: number;
+  /** Seconds left in which a late jump still counts, and an early one is remembered. */
+  coyote: number; buffer: number;
+  jumpHeld: boolean;
+  /** True from a jump until the top of its arc, so letting go can cut it short. */
+  jumping: boolean;
+  running: boolean;
+  dead: boolean;
+  finished: boolean;
+}
+
+// ── Pieces ────────────────────────────────────────────────────────────────
+
+/** Quarter turns clockwise. */
+export type Rot = 0 | 1 | 2 | 3;
+
+/** One placed component. Plain data: this is what gets saved, shuffled and edited. */
+export interface Piece {
+  id: number;                 // unique in the level, starting at 1
+  type: string;               // a PieceDef.type
+  col: number; row: number;   // top-left tile
+  cols: number; rows: number; // size in tiles
+  rot: Rot;
+  params: Record<string, number>;
+  /** Who put it there. "helper" pieces were added to make a level easier. */
+  origin: 'generated' | 'helper' | 'edited';
+}
+
+/** A number of a piece that can be changed in debug mode. */
+export interface ParamSpec {
+  key: string; label: string;
+  min: number; max: number; step: number; default: number;
+  unit?: string;
+}
+
+/**
+ * Something the player can touch, for this tick only.
+ * Always an axis-aligned box: build tilted things from several small boxes.
+ */
+export interface Collider extends Rect {
+  /** oneway: only stops a player falling onto its top. hazard: kills on touch. */
+  kind: 'solid' | 'oneway' | 'hazard';
+  /** Tells a piece's colliders apart. Must stay the same from tick to tick. */
+  part: number;
+  /** Speed in px/s. A player standing on it is carried along. */
+  vx: number; vy: number;
+  /** Launch speed in px/s when landed on (trampolines). */
+  bounce?: number;
+  /** Extra ground speed in px/s, negative = left (conveyors). */
+  belt?: number;
+  /** 1 = normal, 0.1 = ice, 2 = sticky. */
+  grip?: number;
+  /** Hazards only: use the ellipse inside the box instead of the box. */
+  round?: boolean;
+}
+
+/** From the player's point of view: "bottom" means the player stands on it. */
+export interface Contact { piece: number; part: number; side: 'top' | 'bottom' | 'left' | 'right' }
+
+/**
+ * A piece's changing state. Must be a FLAT object of numbers and booleans, so
+ * the level solver can copy it thousands of times per second with {...state}.
+ */
+export type PieceState = Record<string, number | boolean>;
+
+/** A piece while the level runs. */
+export interface PieceRuntime<S extends PieceState = PieceState> {
+  piece: Piece;
+  def: PieceDef<S>;
+  state: S;
+}
+
+/** Where a piece is meant to help or to hurt, for the level generator. */
+export type PieceRole = 'support' | 'hazard' | 'gadget';
+
+/**
+ * A kind of component. Behaviour must be deterministic: no Math.random and no
+ * Date, only state, params, dt and world.time.
+ */
+export interface PieceDef<S extends PieceState = PieceState> {
+  type: string;               // "platform.crumble", "hazard.spikes"
+  name: string;               // "Crumbling platform", shown to people
+  role: PieceRole;
+  /** 0 = harmless … 1 = deadly and hard to pass. The generator spends a budget of this. */
+  danger: number;
+  size: { cols: number; rows: number };
+  /** Allowed sizes when it can be resized. */
+  minSize?: { cols: number; rows: number };
+  maxSize?: { cols: number; rows: number };
+  /** Which quarter turns make sense. Default: only 0. */
+  rotations?: Rot[];
+  params?: ParamSpec[];
+  /** Must rest against something solid on the side its rotation points away from (spikes). */
+  needsSurface?: boolean;
+  /** Every pixel it can ever reach, moving parts included. Keeps pieces from overlapping. */
+  reach(piece: Piece): Rect;
+  create(piece: Piece): S;
+  /** Advance by dt. Change rt.state only. */
+  step?(rt: PieceRuntime<S>, dt: number, world: World): void;
+  colliders(rt: PieceRuntime<S>): Collider[];
+  /** The player touched one of its colliders this tick. */
+  onContact?(rt: PieceRuntime<S>, contact: Contact, world: World): void;
+  /** Push or pull on the player, in px/s² (fans, black holes). */
+  force?(rt: PieceRuntime<S>, player: Readonly<PlayerState>, world: World): Vec | null;
+  /** Draw in level pixels. The canvas state is saved and restored around it. */
+  draw(g: CanvasRenderingContext2D, rt: PieceRuntime<S>, view: View): void;
+}
+
+/** Everything drawing code needs besides the thing being drawn. */
+export interface View {
+  /** Seconds, keeps running in the editor. For decoration only. */
+  time: number;
+  /** The person asked for less motion: no shaking, flashing or glitching. */
+  calm: boolean;
+}
+
+// ── Maps and levels ───────────────────────────────────────────────────────
+
+/**
+ * The fixed part of a level. `base` is 18 strings of 32 characters:
+ *   #  solid ground        =  one-way platform
+ *   .  empty               ~  black void: touching it is death
+ */
+export interface MapDef {
+  id: string;
+  name: string;
+  base: string[];
+  /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
+  starts: Tile[];
+  goals: Tile[];
+  /** Painted once into a WIDTH × HEIGHT canvas behind everything. */
+  backdrop(g: CanvasRenderingContext2D): void;
+}
+
+/** One complete, playable scenario. Plain data, safe to JSON.stringify. */
+export interface Level {
+  mapId: string;
+  seed: number;
+  /** 0 = gentle … 1 = brutal. */
+  difficulty: number;
+  start: Tile;
+  goal: Tile;
+  pieces: Piece[];
+}
+
+// ── The running world ─────────────────────────────────────────────────────
+
+export interface World {
+  level: Level;
+  time: number;
+  tick: number;
+  player: PlayerState;
+  pieces: PieceRuntime[];
+  /** The map's own colliders. Never change. */
+  base: readonly Collider[];
+  /** Debug: hazards don't kill. */
+  god: boolean;
+}
+
+export type SimEvent =
+  | { type: 'jump' | 'land' | 'bounce' | 'finish'; x: number; y: number }
+  | { type: 'die'; cause: DeathCause; x: number; y: number };
+
+/** The result of moving the player for one tick. */
+export interface MoveResult { contacts: Contact[]; events: SimEvent[] }
+
+/** Moves the player one tick. Implemented in src/motion. */
+export type StepPlayer = (
+  player: PlayerState,
+  input: InputFrame,
+  colliders: readonly Collider[],
+  /** Which piece each collider belongs to, same order. 0 = the map's base. */
+  owners: readonly number[],
+  force: Vec,
+  dt: number,
+) => MoveResult;
+
+// ── Characters ────────────────────────────────────────────────────────────
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  /** Main and shadow colour. Cool colours: nothing else on screen is cool. */
+  color: string;
+  shade: string;
+  /** (x, y) is the top-left of the collision box. */
+  draw(g: CanvasRenderingContext2D, player: Readonly<PlayerState>, view: View): void;
+}
+
+// ── Level generator ───────────────────────────────────────────────────────
+
+export interface GenerateOptions { map: MapDef; seed: number; difficulty: number }
+
+export interface SolveResult {
+  solved: boolean;
+  /** Inputs that beat the level, one per tick. Empty when unsolved. */
+  inputs: InputFrame[];
+  /** Where that run goes, one point per tick, for drawing it in debug mode. */
+  path: Vec[];
+  /** How many states were tried. */
+  explored: number;
+}

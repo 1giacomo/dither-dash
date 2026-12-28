@@ -1,0 +1,25 @@
+# Dither Dash
+
+A 2D platformer for the browser. The game builds a course out of platforms,
+traps and gadgets, you try to get from the start to the goal, and it gets
+harder when you win and easier when you are stuck.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://127.0.0.1:5180. The design system is at `/design.html`.
+
+| Key | Does |
+|---|---|
+| A D or ← → | Move |
+| Space, W or ↑ | Jump (hold for higher) |
+| Shift | Run |
+| S or ↓ | Drop through thin platforms |
+| 1 2 3 | Change character |
+| R | Start again |
+| N | New scenario |
+| Tab | Debug mode |
+
+`npm run check` runs the type checker and the tests.

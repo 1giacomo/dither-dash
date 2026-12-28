@@ -1,0 +1,32 @@
+# Dither Dash
+
+2D platformer in TypeScript on a plain canvas. Vite and Vitest only: no game engine, no other packages.
+
+- `npm run dev`: the game at `/`, the design system at `/design.html`
+- `npm run check`: types and tests. Must pass before every commit.
+
+## How it fits together
+
+Start with `src/core/types.ts`: it holds the contracts between all parts.
+
+| Folder | Owns |
+|---|---|
+| `src/core` | Contracts, constants, seeded random numbers, geometry |
+| `src/design` | Palette, dither, glitch, pixel text, UI styles, `/design.html` |
+| `src/sim` | The world: creating, copying and stepping it |
+| `src/motion` | Keyboard and how the player moves |
+| `src/pieces` | Components: `platforms`, `hazards`, `gadgets` |
+| `src/maps` | The fixed part of levels |
+| `src/characters` | The three characters |
+| `src/generator` | Building levels, solving them, adapting the difficulty |
+| `src/editor` | Debug mode |
+| `src/game` | Loop, drawing order, menus, `GameApi` |
+
+## Rules
+
+- The level is 512 × 288 px, 32 × 18 tiles of 16 px, and always fits on one screen.
+- The simulation is deterministic. No `Math.random`, `Date` or drawing state in `step`, `colliders` or `force`: only state, params, `dt` and `world.time`. The solver depends on it.
+- A piece's state is a flat object of numbers and booleans.
+- `src/sim`, `src/motion`, `src/pieces/**` logic and `src/generator` must run without a browser. Only `draw` functions touch the canvas.
+- Drawing follows `docs/design-system.md`. Never blend, blur or use alpha: dither.
+- New pieces, maps and characters go into their folder's list. `/design.html` and the tests pick them up from there.

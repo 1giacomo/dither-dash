@@ -1,0 +1,132 @@
+import { HEIGHT, STEP, WIDTH } from '../core/constants';
+import { randomSeed } from '../core/rng';
+import type { CharacterDef, InputFrame, Level, View, World } from '../core/types';
+import { glitch } from '../design/glitch';
+import { generate } from '../generator';
+import { MAPS, mapById } from '../maps';
+import { createWorld, stepPieces, stepWorld } from '../sim/world';
+import type { GameApi, GameEvents, Status } from './api';
+import { drawWorld } from './render';
+
+const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
+
+export class Game implements GameApi {
+  level!: Level;
+  world!: World;
+  status: Status = 'playing';
+  paused = false;
+  speed = 1;
+  private _mode: 'play' | 'edit' = 'play';
+  private _god = false;
+  private g: CanvasRenderingContext2D;
+  private overlays = new Set<(g: CanvasRenderingContext2D, view: View) => void>();
+  private listeners = new Map<keyof GameEvents, Set<(value: any) => void>>();
+  private last = 0;
+  private owed = 0;
+  private time = 0;
+  /** How torn the picture is. Jumps up on death, then settles. */
+  private tear = 0;
+  private calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, private readInput: () => InputFrame, level?: Level) {
+    canvas.width = WIDTH; canvas.height = HEIGHT;
+    this.g = canvas.getContext('2d')!;
+    this.setLevel(level ?? generate({ map: MAPS[0]!, seed: randomSeed(), difficulty: 0.2 }));
+    addEventListener('resize', () => this.fit());
+    this.fit();
+    requestAnimationFrame(t => { this.last = t; this.frame(t); });
+  }
+
+  // ── GameApi ─────────────────────────────────────────────────────────────
+  get mode() { return this._mode; }
+  set mode(mode) {
+    if (mode === this._mode) return;
+    this._mode = mode;
+    this.restart();
+    this.emit('mode', mode);
+  }
+  get god() { return this._god; }
+  set god(on) { this._god = this.world.god = on; }
+
+  setLevel(level: Level): void {
+    this.level = level;
+    this.restart();
+    this.emit('level', level);
+  }
+  newLevel(o: { mapId?: string; seed?: number; difficulty?: number } = {}): Level {
+    const level = generate({
+      map: mapById(o.mapId ?? this.level.mapId),
+      seed: o.seed ?? randomSeed(),
+      difficulty: o.difficulty ?? this.level.difficulty,
+    });
+    this.setLevel(level);
+    return level;
+  }
+  restart(): void {
+    this.world = createWorld(this.level);
+    this.world.god = this._god;
+    this.owed = 0;
+    this.setStatus('playing');
+  }
+  stepOnce(): void { this.tick(); }
+
+  toLevel(clientX: number, clientY: number) {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: ((clientX - r.left) / r.width) * WIDTH, y: ((clientY - r.top) / r.height) * HEIGHT };
+  }
+  overlay(draw: (g: CanvasRenderingContext2D, view: View) => void) {
+    this.overlays.add(draw);
+    return () => void this.overlays.delete(draw);
+  }
+  on<K extends keyof GameEvents>(type: K, listener: (value: GameEvents[K]) => void) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(listener);
+    return () => void this.listeners.get(type)!.delete(listener);
+  }
+
+  // ── Loop ────────────────────────────────────────────────────────────────
+  private emit<K extends keyof GameEvents>(type: K, value: GameEvents[K]) {
+    this.listeners.get(type)?.forEach(l => l(value));
+  }
+  private setStatus(status: Status) {
+    if (status === this.status) return;
+    this.status = status;
+    this.emit('status', status);
+  }
+
+  private tick(): void {
+    if (this._mode === 'edit') { stepPieces(this.world); return; }
+    const events = stepWorld(this.world, this.status === 'playing' ? this.readInput() : IDLE);
+    if (!events.length) return;
+    this.emit('sim', events);
+    for (const e of events) {
+      if (e.type === 'die') { this.tear = 1; this.setStatus('dead'); }
+      if (e.type === 'finish') this.setStatus('won');
+    }
+  }
+
+  private frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    // a tab that was in the background must not fast-forward
+    const passed = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    this.time += passed;
+    if (!this.paused) {
+      this.owed += passed * this.speed;
+      while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
+    }
+    this.tear = Math.max(0, this.tear - passed * 2.2);
+    const view: View = { time: this.time, calm: this.calm.matches };
+    drawWorld(this.g, this.world, this.character, view);
+    if (!view.calm) glitch(this.g, this.tear, this.time);
+    for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
+  };
+
+  /** Biggest size at which every level pixel is a whole number of screen pixels. */
+  private fit(): void {
+    const room = this.canvas.parentElement!, dpr = devicePixelRatio;
+    const scale = Math.max(1, Math.floor(Math.min(room.clientWidth / WIDTH, room.clientHeight / HEIGHT) * dpr));
+    this.canvas.style.width = `${(WIDTH * scale) / dpr}px`;
+    this.canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
+  }
+}
