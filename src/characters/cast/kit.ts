@@ -1,0 +1,75 @@
+import { noise } from '../../design/glitch';
+import { INK, NIGHT, toneAt, type Frame } from '../frame';
+import { footAt, type Foot, type Gait, type Pose } from '../pose';
+
+const TAU = Math.PI * 2;
+export const wave = (pose: Pose, perSecond: number, shift = 0): number => Math.sin((pose.clock * perSecond + shift) * TAU);
+/** True for `length` seconds in every `period`. Never in calm mode. */
+export const now = (pose: Pose, period: number, length: number, shift = 0): boolean =>
+  pose.clock > 0 && (pose.clock + shift) % period < length;
+/** Mostly 0. Now and then a part jumps out of place by up to `most` pixels: more often and further with more glitch. */
+export function slip(pose: Pose, seed: number, most: number): number {
+  const beat = Math.floor(pose.clock * 11);
+  if (!pose.clock || noise(beat, seed) > pose.glitch * 0.34) return 0;
+  const by = Math.round((noise(beat, seed + 9) - 0.5) * 2 * most * (0.5 + pose.glitch));
+  return by || 1;
+}
+
+export type Mood = 'open' | 'wide' | 'half' | 'angry' | 'shut' | 'happy' | 'dead';
+export interface EyeOptions {
+  /** -1 … 1: where the pupil sits. */
+  look?: [number, number];
+  /** Pupil size. */
+  pupil?: [number, number];
+  /** Tone of the lid. */
+  lid?: string;
+  /** Which side the nose is on, for frowning. */
+  nose?: 1 | -1;
+}
+/** One big readable eye. */
+export function eye(f: Frame, x: number, y: number, w: number, h: number, mood: Mood, o: EyeOptions = {}): void {
+  const mid = y + Math.floor(h / 2);
+  if (mood === 'shut') { for (let i = 0; i < w; i++) f.set(x + i, mid, NIGHT); return; }
+  if (mood === 'happy') {
+    for (let i = 0; i < w; i++) f.set(x + i, i === 0 || i === w - 1 ? mid : mid - 1, NIGHT);
+    return;
+  }
+  if (mood === 'dead') {
+    for (let i = 0; i < 3; i++) { f.set(x + i, mid - 1 + i, NIGHT); f.set(x + 2 - i, mid - 1 + i, NIGHT); }
+    return;
+  }
+  const round = w > 3 && h > 3;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (round && (i === 0 || i === w - 1) && (j === 0 || j === h - 1)) continue;
+    f.set(x + i, y + j, INK);
+  }
+  const [pw, ph] = mood === 'wide' ? [1, 1] : o.pupil ?? [w - 1 > 2 ? 2 : w - 1, Math.min(2, h)], [lx, ly] = mood === 'wide' ? (o.look ?? [0, 0]).map(v => v * 0.4) as [number, number] : o.look ?? [1, 0];
+  const px = x + Math.round(((w - pw) * (lx + 1)) / 2), py = y + Math.round(((h - ph) * (ly + 1)) / 2);
+  for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) f.set(px + i, py + j, NIGHT);
+  const lid = o.lid ?? 'e';
+  if (mood === 'half') for (let j = 0; j < (h > 3 && w > 3 && (o.pupil?.[1] ?? 2) > 1 ? 2 : 1); j++) for (let i = 0; i < w; i++) f.set(x + i, y + j, toneAt(lid, x + i, y + j));
+  if (mood === 'angry') for (let i = 0; i < w; i++) {
+    // the brow comes down towards the nose
+    const depth = Math.ceil(((o.nose ?? 1) > 0 ? i + 1 : w - i) * (h / 2 / w));
+    for (let j = -1; j < depth; j++) f.set(x + i, y + j, j === depth - 1 ? NIGHT : toneAt(lid, x + i, y + j));
+  }
+}
+
+/** Where a leg's foot is: stepping with the ground when walking or running, else straight under the hip. */
+export function step(pose: Pose, hip: number, shift: number, walk: Gait, run: Gait): Foot {
+  if (pose.move !== 'walk' && pose.move !== 'run') return { x: hip, lift: 0 };
+  const gait = pose.move === 'walk' ? walk : run;
+  return footAt(pose.distance + Math.round(shift * gait.stride), gait, hip + Math.floor(gait.stance / 2));
+}
+
+/** A chain of points for tails. angle(i): 0 = straight back, positive = up. */
+export function chain(x: number, y: number, count: number, length: number, angle: (i: number) => number): [number, number][] {
+  const points: [number, number][] = [[x, y]];
+  for (let i = 0; i < count; i++) {
+    const a = angle(i);
+    points.push([x -= Math.cos(a) * length, y -= Math.sin(a) * length]);
+  }
+  return points;
+}
+/** Triangle hop: 0 on the ground, `height` in the middle. */
+export const arc = (t: number, height: number): number => (t <= 0 || t >= 1 ? 0 : Math.round(Math.sin(t * Math.PI) * height));

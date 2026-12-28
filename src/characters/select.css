@@ -1,0 +1,15 @@
+/* Portraits in a grid. Big cards while everybody fits into one row, else small ones. Colours and the button come from design/ui.css. */
+.character-select {
+  --big: 146px; --small: 98px; --gap: 8px;
+  /* what one row of big cards needs; anything left over, times a lot, is more than --big */
+  --row: calc(var(--count) * (var(--big) + var(--gap)) - var(--gap));
+  display: grid; gap: var(--gap);
+  grid-template-columns: repeat(auto-fill, clamp(var(--small), (100% - var(--row) + 1px) * 999, var(--big)));
+}
+.character-card {
+  container-type: inline-size; min-height: 0; padding: 0; overflow: hidden;
+  font-size: 12px; line-height: 16px; text-align: center;
+}
+/* whole steps only, so the pixels stay square */
+.character-card canvas { display: block; width: 96px; height: 60px; image-rendering: pixelated; }
+@container (min-width: 144px) { .character-card canvas { width: 144px; height: 90px; } }
