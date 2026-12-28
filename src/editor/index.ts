@@ -17,10 +17,10 @@ export function mountEditor(game: GameApi, root: HTMLElement): void {
   let width = -1;
   function dock(): void {
     const room = (panelWidth: number) => Math.floor(Math.min((innerWidth - panelWidth) / WIDTH, innerHeight / HEIGHT) * devicePixelRatio);
-    const next = game.mode !== 'edit' || ed.collapsed ? 0 : [320, 288].find(w => room(w) === room(256)) ?? 256;
+    const next = panel.docked() ? [320, 288].find(w => room(w) === room(256)) ?? 256 : 0;
     if (next === width) return;
     width = next;
-    document.body.classList.toggle('editing', width > 0);
+    document.body.classList.toggle('editor-docked', width > 0);
     document.body.style.setProperty('--editor-width', `${width}px`);
     dispatchEvent(new Event('resize')); // the canvas fits itself again
   }
@@ -29,6 +29,8 @@ export function mountEditor(game: GameApi, root: HTMLElement): void {
   dock();
 
   // ── Keyboard ────────────────────────────────────────────────────────────
+  // not :focus-visible, which already changes when the key goes down
+  root.addEventListener('pointerdown', () => { ed.byMouse = true; }, true);
   // before anyone else, so keys used here never reach the game
   addEventListener('keydown', e => {
     if (game.mode !== 'edit') return;
@@ -37,10 +39,11 @@ export function mountEditor(game: GameApi, root: HTMLElement): void {
       field: target.matches('textarea, select, [contenteditable]') || (target instanceof HTMLInputElement && target.type !== 'range'),
       slider: target instanceof HTMLInputElement && target.type === 'range',
       button: inPanel && target.matches('button, summary'),
-      inPanel, focusShown: target.matches(':focus-visible'),
+      inPanel, byMouse: ed.byMouse,
     });
     if (!use) return;
     e.stopImmediatePropagation();
+    if (e.key === 'Tab') ed.byMouse = false;
     if (use === 'browser') return;
     e.preventDefault();
     if (use === 'play') game.mode = 'play';

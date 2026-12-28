@@ -81,7 +81,11 @@ export function mountPointer(ed: Editor): { cancel(): boolean } {
   });
   canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('pointerleave', () => { if (!drag) ed.mouse = ed.hover = null; });
-  ed.game.on('mode', () => { drag = null; canvas.style.cursor = ''; });
+  ed.game.on('mode', mode => {
+    drag = null;
+    canvas.style.cursor = '';
+    canvas.style.touchAction = mode === 'edit' ? 'none' : '';
+  });
 
   return {
     cancel() {

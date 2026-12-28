@@ -1,5 +1,5 @@
 /* Debug mode. Colours and controls come from design/ui.css, this is only layout. */
-body.editing #stage { width: calc(100vw - var(--editor-width, 0px)); justify-self: start; }
+body.editor-docked #stage { width: calc(100vw - var(--editor-width, 0px)); justify-self: start; }
 
 .editor {
   position: fixed; inset: 0 0 0 auto; width: var(--editor-width, 256px); padding: 12px 0 0;
@@ -53,8 +53,14 @@ body.editing #stage { width: calc(100vw - var(--editor-width, 0px)); justify-sel
 .editor dd, .editor-watch dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .editor .keys { margin-top: 8px; }
 
-.show { position: fixed; top: 12px; right: 12px; }
-.editor-watch { position: fixed; top: 12px; right: 12px; width: 232px; padding: 12px; display: grid; gap: 8px; }
+.editor-show { position: fixed; top: 12px; right: 12px; }
+.editor-watch { position: fixed; top: 0; right: 0; width: var(--editor-width, 256px); border-width: 0 0 1px 1px; padding: 12px; display: grid; gap: 8px; }
 .editor-watch .row { display: flex; gap: 8px; }
 .editor-watch .button { flex: 1; padding: 0 8px; }
-body.editing #stage canvas { touch-action: none; }
+
+/* no room at the side: below the level instead */
+@media (max-width: 760px) {
+  body.editor-docked #stage { width: 100vw; height: 45dvh; align-self: start; }
+  .editor { inset: 45dvh 0 0; width: auto; border-width: 1px 0 0; }
+  .editor-watch { inset: 45dvh 0 auto; width: auto; border-width: 1px 0; }
+}

@@ -5,8 +5,8 @@ const key = (code: string, over: Partial<Key> = {}): Key => ({
   code, key: code.replace(/^Key/, '').toLowerCase().replace(/^\w/, c => (code.startsWith('Key') ? c : c.toUpperCase())),
   shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...over,
 });
-const at = (over: Partial<Focus> = {}): Focus => ({ field: false, slider: false, button: false, inPanel: false, focusShown: false, ...over });
-const level = at(), field = at({ field: true, inPanel: true, focusShown: true }), slider = at({ slider: true, inPanel: true });
+const at = (over: Partial<Focus> = {}): Focus => ({ field: false, slider: false, button: false, inPanel: false, byMouse: false, ...over });
+const level = at(), field = at({ field: true, inPanel: true }), slider = at({ slider: true, inPanel: true, byMouse: true });
 
 describe('keys in debug mode', () => {
   it('edit the selection', () => {
@@ -30,8 +30,8 @@ describe('keys in debug mode', () => {
   it('let Tab play, unless someone moves through the panel with it', () => {
     expect(shortcut(key('Tab'), level)).toBeNull();
     expect(shortcut(key('Tab', { shiftKey: true }), level)).toBe('panel');
-    expect(shortcut(key('Tab'), at({ button: true, inPanel: true }))).toBe('play');
-    expect(shortcut(key('Tab'), at({ button: true, inPanel: true, focusShown: true }))).toBe('browser');
+    expect(shortcut(key('Tab'), at({ button: true, inPanel: true, byMouse: true }))).toBe('play');
+    expect(shortcut(key('Tab'), at({ button: true, inPanel: true }))).toBe('browser');
   });
   it('leave browser shortcuts alone', () => {
     expect(shortcut(key('KeyD', { metaKey: true }), level)).toBeNull();

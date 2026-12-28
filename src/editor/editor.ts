@@ -39,6 +39,8 @@ export class Editor {
   /** Keep the small inspector open while playing. */
   watchPlay = false;
   collapsed = false;
+  /** The panel was last used with the mouse, so the keys belong to the level. */
+  byMouse = false;
   solution: Solution | null = null;
   problems: Problem[] = [];
   message = { text: '', bad: false };

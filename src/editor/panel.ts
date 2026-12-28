@@ -19,15 +19,23 @@ const ORIGINS = { generated: 'placed by the game', helper: 'added to make it eas
 const group = (el: HTMLElement, parts: Part[]): Part => ({ el, sync: () => parts.forEach(p => p.sync()) });
 
 /** After a mouse click the level gets the keys back. With the keyboard, the focus stays. */
-function backToLevel(ed: Editor, from: HTMLElement): void {
-  if (!from.matches(':focus-visible')) ed.game.canvas.focus({ preventScroll: true });
+function backToLevel(ed: Editor): void {
+  if (ed.byMouse) ed.game.canvas.focus({ preventScroll: true });
 }
 
-export function buildPanel(ed: Editor): { el: HTMLElement; watch: HTMLElement; frame(view: View): void } {
+interface Panel {
+  el: HTMLElement;
+  /** Something is open at the side and needs room. */
+  docked(): boolean;
+  /** Called with every picture the game draws. */
+  frame(view: View): void;
+}
+
+export function buildPanel(ed: Editor): Panel {
   const { game } = ed;
   const undo = button('Undo', () => ed.undo(), { title: 'Ctrl or ⌘ + Z' }), redo = button('Redo', () => ed.redo(), { title: 'Shift + Ctrl or ⌘ + Z' });
   const hide = button('Hide', () => { ed.collapsed = true; ed.changed(); show.focus({ preventScroll: true }); }, { title: 'Hide the panel' });
-  const show = button('Show panel', () => { ed.collapsed = false; ed.changed(); hide.focus({ preventScroll: true }); }, { class: 'button show' });
+  const show = button('Show panel', () => { ed.collapsed = false; ed.changed(); hide.focus({ preventScroll: true }); }, { class: 'button editor-show' });
   const shuffle = button('Shuffle', () => ed.shuffle(), { class: 'button primary', title: 'New seed, same map' });
   const play = button('Play from here', () => { game.mode = 'play'; }, { title: 'Tab' });
   const tabs = Object.entries(TABS).map(([tab, name]) => toggle(name, () => ed.tab === tab, () => ed.open(tab as Tab)));
@@ -77,10 +85,10 @@ export function buildPanel(ed: Editor): { el: HTMLElement; watch: HTMLElement; f
   ed.onChange(sync);
   sync();
 
-  const outer = h('div', {}, el, show, watch);
   let last = 0, wait = 0;
   return {
-    el: outer, watch,
+    el: h('div', {}, el, show, watch),
+    docked: () => !el.hidden || !watch.hidden,
     frame(view) {
       const passed = view.time - last;
       last = view.time;
@@ -96,7 +104,7 @@ export function buildPanel(ed: Editor): { el: HTMLElement; watch: HTMLElement; f
 // ── Level ─────────────────────────────────────────────────────────────────
 
 function levelPage(ed: Editor): Part {
-  const map = h('select', { class: 'select', id: 'editor-map', onchange: () => { ed.build({ mapId: map.value }); backToLevel(ed, map); } },
+  const map = h('select', { class: 'select', id: 'editor-map', onchange: () => { ed.build({ mapId: map.value }); backToLevel(ed); } },
     ...MAPS.map(m => h('option', { value: m.id }, m.name)));
   const difficulty = slider({
     label: 'Difficulty', min: 0, max: 100, step: 1, read: () => ed.level.difficulty * 100, format: v => `${Math.round(v)}%`,
@@ -243,7 +251,7 @@ function pieceControls(ed: Editor, id: number) {
   }
 
   const same = PIECES.filter(d => d.role === def.role);
-  const swap = h('select', { class: 'select', id: 'editor-swap', onchange: () => { ed.swap(swap.value); backToLevel(ed, swap); } }, ...same.map(d => h('option', { value: d.type }, d.name)));
+  const swap = h('select', { class: 'select', id: 'editor-swap', onchange: () => { ed.swap(swap.value); backToLevel(ed); } }, ...same.map(d => h('option', { value: d.type }, d.name)));
   swap.disabled = same.length < 2;
   parts.push({ el: swap, sync: () => { swap.value = piece().type; } });
   nodes.push(h('label', { class: 'above', htmlFor: 'editor-swap' }, 'Swap for another'), swap,
@@ -334,14 +342,25 @@ function savesPage(ed: Editor): Part {
           button('Load', () => { if (ed.edit(slot.level)) { ed.select(null); ed.say(`Loaded "${slot.name}". Undo brings back the level before.`); } }, { 'aria-label': `Load ${slot.name}` }),
           button(sure.name === slot.name ? 'Yes, delete' : 'Delete', () => {
             // there is no undo for this, so ask once
-            if (sure.name !== slot.name) { sure.name = slot.name; draw(); (list.querySelector('[data-sure]') as HTMLElement | null)?.focus(); return; }
+            if (sure.name !== slot.name) {
+              sure.name = slot.name;
+              redraw();
+              setTimeout(() => { if (sure.name === slot.name) { sure.name = ''; redraw(); } }, 4000);
+              return;
+            }
             sure.name = '';
             const error = deleteSlot(store(), slot.name);
-            draw();
+            redraw();
             ed.say(error ?? `Deleted "${slot.name}".`, !!error);
-          }, { 'aria-label': sure.name === slot.name ? `Yes, delete ${slot.name}` : `Delete ${slot.name}`, ...(sure.name === slot.name && { 'data-sure': '' }) })))),
+          }, { 'aria-label': sure.name === slot.name ? `Yes, delete ${slot.name}` : `Delete ${slot.name}` })))),
       ...(slots.length ? [] : [h('p', { class: 'hint' }, 'Nothing saved yet. Levels are kept in this browser.')]),
       ...(unreadable ? [h('p', { class: 'hint' }, `${unreadable} more can't be opened in this version.`)] : []));
+  }
+  /** Keeps the focus where it was, for people without a mouse. */
+  function redraw(): void {
+    const at = [...list.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    draw();
+    if (at >= 0) (list.querySelectorAll('button')[at] ?? name).focus({ preventScroll: true });
   }
   draw();
 

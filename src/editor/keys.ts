@@ -1,7 +1,7 @@
 /** What a key means in debug mode. Plain data in, so it can be tested. */
 export interface Key { code: string; key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }
 /** Where the focus is. */
-export interface Focus { field: boolean; slider: boolean; button: boolean; inPanel: boolean; focusShown: boolean }
+export interface Focus { field: boolean; slider: boolean; button: boolean; inPanel: boolean; byMouse: boolean }
 
 export type Use =
   | 'undo' | 'redo' | 'left' | 'right' | 'duplicate' | 'delete' | 'escape' | 'play'
@@ -21,9 +21,9 @@ export function shortcut(e: Key, at: Focus): Use | null {
   if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!at.inPanel) return e.shiftKey ? 'panel' : null; // the game itself switches with Tab
     // someone moving through the panel with the keyboard can go on; after a mouse click Tab plays
-    return at.field || at.focusShown || e.shiftKey ? 'browser' : 'play';
+    return at.field || !at.byMouse || e.shiftKey ? 'browser' : 'play';
   }
-  if (e.key === 'Escape' && at.inPanel && (at.field || at.focusShown)) return 'level';
+  if (e.key === 'Escape' && at.inPanel && (at.field || !at.byMouse)) return 'level';
   if (at.field) return 'browser';
 
   const command = e.ctrlKey || e.metaKey;
