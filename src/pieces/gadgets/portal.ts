@@ -1,4 +1,4 @@
-import type { Piece, PieceDef, Rect, View } from '../../core/types';
+import type { Piece, PieceDef, Rect, Tile, View } from '../../core/types';
 import { COLS, PLAYER_H, PLAYER_W, ROWS, TILE } from '../../core/constants';
 import { overlapsRound, pieceRect, playerRect } from '../../core/geometry';
 import { bayer } from '../../design/dither';
@@ -9,21 +9,27 @@ import { loop } from './parts';
 
 const COOLDOWN = 0.35;
 
+const tooClose = (p: Piece, cols: number, rows: number): boolean => Math.abs(cols) <= p.cols && Math.abs(rows) < p.rows;
+
+/** From the near to the far end, in tiles. Never so short that the two would overlap. */
+function offset(p: Piece): Tile {
+  const col = Math.round(param(p, 'dx', 7)), row = Math.round(param(p, 'dy', -3));
+  return tooClose(p, col, row) ? { col: (col < 0 ? -1 : 1) * (p.cols + 1), row } : { col, row };
+}
+
 /**
  * Both ends in px. The far one always stays inside the level: if the offset
  * would take it outside it stops at the border, and if that puts it onto the
  * near one it goes to the other side instead.
  */
 export function portalEnds(p: Piece): [Rect, Rect] {
-  const near = pieceRect(p);
+  const near = pieceRect(p), go = offset(p);
   const inside = (at: number, size: number, all: number) => Math.max(0, Math.min(all - size, at));
-  const dx = Math.round(param(p, 'dx', 7)), dy = Math.round(param(p, 'dy', -3));
-  let col = inside(p.col + dx, p.cols, COLS);
-  const row = inside(p.row + dy, p.rows, ROWS);
-  if (Math.abs(col - p.col) <= p.cols && Math.abs(row - p.row) < p.rows) {
-    const far = Math.max(p.cols + 1, Math.abs(dx)), side = dx < 0 ? -1 : 1;
-    col = p.col + side * far;
-    if (col < 0 || col + p.cols > COLS) col = inside(p.col - side * far, p.cols, COLS);
+  let col = inside(p.col + go.col, p.cols, COLS);
+  const row = inside(p.row + go.row, p.rows, ROWS);
+  if (tooClose(p, col - p.col, row - p.row)) {
+    const far = Math.max(p.cols + 1, Math.abs(go.col));
+    col = inside(p.col + (p.col < COLS / 2 ? far : -far), p.cols, COLS);
   }
   return [near, { ...near, x: col * TILE, y: row * TILE }];
 }
@@ -37,12 +43,15 @@ export const portal: PieceDef<{ wait: number; inside: boolean }> = {
   type: 'gadget.portal', name: 'Portal', role: 'gadget', danger: 0.1,
   size: { cols: 1, rows: 2 },
   params: [
-    { key: 'dx', label: 'Far end, across', min: -20, max: 20, step: 1, default: 7, unit: 'tiles' },
-    { key: 'dy', label: 'Far end, down', min: -12, max: 12, step: 1, default: -3, unit: 'tiles' },
+    { key: 'dx', label: 'Far end, across', min: -12, max: 12, step: 1, default: 7, unit: 'tiles' },
+    { key: 'dy', label: 'Far end, down', min: -8, max: 8, step: 1, default: -3, unit: 'tiles' },
   ],
+  // Also where the far end was meant to be. So whoever keeps reaches inside the
+  // level never gets a portal that behaves differently next to the border.
   reach: p => {
-    const [a, b] = portalEnds(p), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-    return { x, y, w: Math.max(a.x, b.x) + a.w - x, h: Math.max(a.y, b.y) + a.h - y };
+    const [a, b] = portalEnds(p), go = offset(p), meant = { x: a.x + go.col * TILE, y: a.y + go.row * TILE };
+    const x = Math.min(a.x, b.x, meant.x), y = Math.min(a.y, b.y, meant.y);
+    return { x, y, w: Math.max(a.x, b.x, meant.x) + a.w - x, h: Math.max(a.y, b.y, meant.y) + a.h - y };
   },
   create: () => ({ wait: 0, inside: false }),
   colliders: () => [],

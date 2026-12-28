@@ -280,6 +280,17 @@ describe('portal', () => {
       expect(Math.abs(a.x - b.x) >= a.w || Math.abs(a.y - b.y) >= a.h, at).toBe(true);
     }
   });
+  it('behaves the same everywhere its reach stays inside the level', () => {
+    const { reach } = pieceDef('gadget.portal');
+    for (const dx of [-12, -1, 3, 12]) for (const dy of [-8, 0, 5]) {
+      const offsets = new Set<string>();
+      for (let col = 0; col < COLS; col++) for (let row = 0; row < ROWS - 1; row++) {
+        const p = put('gadget.portal', col, row, { dx, dy }), r = reach(p), [a, b] = portalEnds(p);
+        if (r.x >= 0 && r.y >= 0 && r.x + r.w <= COLS * TILE && r.y + r.h <= ROWS * TILE) offsets.add(`${b.x - a.x},${b.y - a.y}`);
+      }
+      expect(offsets.size, `${dx},${dy}`).toBe(1);
+    }
+  });
   it('leaves the player alone while they wait in debug mode', () => {
     const w = room([put('gadget.portal', 10, 13)], onFloor(10)), x = w.player.x;
     for (const rt of w.pieces) rt.def.step!(rt, STEP, w);
