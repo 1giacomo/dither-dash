@@ -45,6 +45,57 @@ describe('the keyboard', () => {
     down('KeyD'); down('KeyA', { repeat: true }); expect(on(), 'key repeat is not a new press').toBe('right');
     up('KeyA'); expect(on()).toBe('right');
   });
+  it('never stands still while rolling from one direction to the other', () => {
+    const seen: string[] = [];
+    const read = () => seen.push(on());
+    down('KeyD'); read(); read();
+    down('KeyA'); read(); up('KeyD'); read(); read();       // overlapping
+    down('KeyD'); up('KeyA'); read();                       // both between two reads
+    up('KeyD'); down('KeyA'); read();                       // let go first, but within the same tick
+    expect(seen).toEqual(['right', 'right', 'left', 'left', 'left', 'right', 'left']);
+  });
+  it('treats A and ← as two keys for the same direction', () => {
+    down('KeyA'); down('ArrowLeft'); up('KeyA');
+    expect(on()).toBe('left');
+    down('KeyD'); expect(on()).toBe('right');
+    down('KeyA'); up('KeyD'); up('KeyA'); expect(on()).toBe('left');
+    up('ArrowLeft'); expect(on()).toBe('');
+  });
+  it('does the same for up and down', () => {
+    down('KeyS'); down('KeyW'); expect(on()).toBe('up jump');
+    up('KeyW'); expect(on()).toBe('down');
+  });
+  it('works in any order of run, direction and jump', () => {
+    const codes = ['ShiftLeft', 'KeyD', 'Space'];
+    for (const first of codes) for (const second of codes) for (const third of codes) {
+      if (new Set([first, second, third]).size < 3) continue;
+      for (const c of [first, second, third]) down(c);
+      expect(on()).toBe('right jump run');
+      for (const c of [first, second, third]) down(c, { repeat: true });
+      expect(on()).toBe('right jump run');
+      up(first); up(second);
+      expect(on()).toBe({ ShiftLeft: 'run', KeyD: 'right', Space: 'jump' }[third]);
+      up(third);
+      expect(on()).toBe('');
+    }
+  });
+  it('shows a short tap against a held direction for one read', () => {
+    down('KeyD'); on();
+    down('KeyA'); up('KeyA');
+    expect(on()).toBe('left');
+    expect(on()).toBe('right');
+  });
+  it('sees two jumps when jump is pressed again within one tick, or with another key', () => {
+    down('Space'); expect(on()).toBe('jump');
+    up('Space'); down('Space');
+    expect([on(), on(), on()]).toEqual(['', 'jump', 'jump']);
+    down('KeyW');
+    expect([on(), on()]).toEqual(['up', 'up jump']);
+    up('Space'); expect(on()).toBe('up jump');
+    up('KeyW'); expect(on()).toBe('');
+    down('Space'); on(); up('Space'); down('Space'); up('Space');
+    expect([on(), on(), on()]).toEqual(['', 'jump', '']);
+  });
   it('keeps jumping while W is held, whatever else is pressed', () => {
     down('KeyW'); down('KeyS');
     expect(on()).toBe('down jump');
