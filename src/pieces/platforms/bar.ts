@@ -48,7 +48,8 @@ export function drawBar(g: CanvasRenderingContext2D, c: Vec, length: number, siz
     w, top: x => columns[x]!.top, bottom: x => columns[x]!.bottom, holds: x => columns[x]!.holds,
   }, (x, y) => {
     const dx = left + x + 0.5 - c.x, dy = high + y + 0.5 - c.y;
-    const along = keep(dx * cos + dy * sin + length / 2 - 0.5, length - 1), deep = Math.max(2, keep(dy * cos - dx * sin + size / 2 - 0.5, size - 1));
+    // rows 0 to 2 belong to the edge, which stays on top while the texture turns
+    const along = keep(dx * cos + dy * sin + length / 2 - 0.5, length - 1), deep = Math.max(3, keep(dy * cos - dx * sin + size / 2 - 0.5, size - 1));
     return size > PLANK ? block(along, deep, length, size, 0, 'courses') : plank(along, deep, length, size, 0);
   }));
 }

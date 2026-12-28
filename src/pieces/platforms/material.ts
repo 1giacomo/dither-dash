@@ -206,12 +206,13 @@ const metal: Look = {
   },
   block: (x, y, w, h, _seed, motif) => {
     const tx = x & 15, ty = y & 15, fall = (y / h) * 0.6;
-    if (ty === 15 || (tx === 15 && x < w - 1)) return T.deep;
-    if (motif === 'courses' && w >= 16) { // a girder: a frame with a cross in it
-      const cross = Math.min(Math.abs(tx - ty), Math.abs(tx + ty - 14));
-      if (tx < 2 || tx > 12 || ty > 12) return tx === 0 ? T.light : T.mid;
-      return cross < 1 ? T.light : cross < 2 ? T.mid : T.deep;
+    if (motif === 'courses' && w >= 16) { // a girder. One brace per tile, back and forth: a cross would look like a crate
+      if (ty === 15 || x < 1 || x > w - 2) return ty === 15 ? T.deep : T.dark;
+      if (ty > 12 || x < 3 || x > w - 4) return ty === 13 || x === 1 ? T.light : T.mid;
+      const off = Math.abs(((x >> 4) + (y >> 4)) % 2 ? tx - ty - 1 : tx + ty - 14);
+      return off < 1 ? T.light : off < 2 ? T.mid : off < 3 ? T.dark : T.deep;
     }
+    if (ty === 15 || (tx === 15 && x < w - 1)) return T.deep;
     if (tx === 0) return T.light;
     for (const [rx, ry] of [[2, 4], [11, 4], [2, 11], [11, 11]] as const) {
       if (tx === rx && ty === ry) return T.light;

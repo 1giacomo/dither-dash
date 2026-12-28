@@ -75,7 +75,7 @@ export function paint(g: G, s: Shape, body: (x: number, y: number) => string, { 
   // a dark rim, so that it stands out from any sky. What is not there yet has none
   if (edge !== 'ghost') for (let x = -1; x <= s.w; x++) {
     const inside = x >= 0 && x < s.w, top = inside ? s.top(x) : 0, bottom = inside ? s.bottom(x) : 0;
-    if (inside) { run(T.outline, x, top - 1, 1); run(T.outline, x, bottom, 1); }
+    if (inside) { run(T.outline, x, top - 1, 1, edgeWear); run(T.outline, x, bottom, 1); }
     for (const n of [x - 1, x + 1]) {
       if (n < 0 || n >= s.w) continue;
       const from = s.top(n), to = s.bottom(n);
@@ -230,8 +230,11 @@ export function ring(g: G, c: Vec, rx: number, ry: number): void {
 }
 /** A solid line with a dark one under it. */
 export function wire(g: G, a: Vec, b: Vec): void {
-  along(a, b, 1, (x, y) => px(g, T.outline, x + 1, y + 1));
-  along(a, b, 1, (x, y) => px(g, T.line, x, y));
+  const straight = a.x === b.x || a.y === b.y;
+  for (const [color, off] of [[T.outline, 1], [T.line, 0]] as const) {
+    if (straight) px(g, color, Math.min(a.x, b.x) + off, Math.min(a.y, b.y) + off, Math.round(Math.abs(b.x - a.x)) + 1, Math.round(Math.abs(b.y - a.y)) + 1);
+    else along(a, b, 1, (x, y) => px(g, color, x + off, y + off));
+  }
 }
 /** What something hangs from. */
 export function chain(g: G, a: Vec, b: Vec): void {
