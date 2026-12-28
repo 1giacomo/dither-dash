@@ -11,7 +11,7 @@ const params: ParamSpec[] = [
   PHASE,
 ];
 const num = reader(params);
-const BLADE = 15;   // px from its middle to the cutting edge, and to both horns
+const BLADE = 15;   // px from its middle to the cutting edge
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 
 const pivot = (p: Piece): Vec => { const r = pieceRect(p); return { x: r.x + r.w / 2, y: r.y + 4 }; };
@@ -24,16 +24,18 @@ function point(p: Piece, angle: number, out: number, across: number): Vec {
   return { x: o.x + s * out + c * across, y: o.y + c * out - s * across };
 }
 
-/** A half moon with its edge away from the chain, painted at every angle without turning the canvas. */
+/** An axe head with its edge away from the chain, painted at every angle without turning the canvas. */
 function blade(angle: number): HTMLCanvasElement {
   const step = Math.round((angle * 180) / Math.PI / 3), a = rad(step * 3), s = Math.sin(a), c = Math.cos(a), size = BLADE * 2 + 2;
   return sprite(`pendulum/${step}`, size, size, (x, y) => {
     const dx = x + 0.5 - size / 2, dy = y + 0.5 - size / 2;
     const out = dx * s + dy * c, across = dx * c - dy * s, r = Math.hypot(out, across);
-    // horns curve up a little towards the chain
-    if (r > BLADE || out < 2 - Math.abs(across) * 0.45) return Math.abs(across) < 2.5 && out > -5 && out <= 2 ? COLOR.crimson : null;
-    if (r > BLADE - 2) return COLOR.ink;
-    return mix([COLOR.night, COLOR.crimson, COLOR.red], (r / BLADE) * 2.4 - 0.2, x, y);
+    // narrow at the chain, flaring out to the cutting edge
+    if (r > BLADE || out < -5 || Math.abs(across) > 3.5 + 11 * Math.max(0, out / 11) ** 2) return null;
+    if (r > BLADE - 2.2) return COLOR.ink;
+    if (r > BLADE - 3.4) return COLOR.crimson;
+    if (out < -1) return COLOR.crimson;
+    return mix([COLOR.night, COLOR.crimson, COLOR.red, COLOR.red], out / 5 + 0.4, x, y);
   });
 }
 
@@ -47,9 +49,9 @@ export const pendulum: PieceDef<Clock> = {
   },
   ...clocked(p => num(p, 'lap')),
   colliders: rt => {
-    // three small circles follow the half moon
+    // three small circles follow the edge
     const p = rt.piece, angle = angleAt(p, rt.state.t), long = num(p, 'length') * TILE;
-    return [disc(point(p, angle, long + 6, 0), 12, 0), disc(point(p, angle, long + 3, -7), 9, 1), disc(point(p, angle, long + 3, 7), 9, 2)];
+    return [disc(point(p, angle, long + 6, 0), 12, 0), disc(point(p, angle, long + 9, -6), 7, 1), disc(point(p, angle, long + 9, 6), 7, 2)];
   },
   draw: (g, rt) => {
     const p = rt.piece, o = pivot(p), angle = angleAt(p, rt.state.t), long = num(p, 'length') * TILE;

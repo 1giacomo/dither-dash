@@ -21,6 +21,8 @@ const turretParams: ParamSpec[] = [
 ];
 const turretNum = reader(turretParams);
 const DART = 10; // px long
+const dartSpeed = (p: Piece) => turretNum(p, 'speed') * TILE;
+const turretEnd = (p: Piece) => TILE * (1 + turretNum(p, 'range'));
 
 /**
  * Every dart in the air: how far its tip is from the back of the turret, and
@@ -28,7 +30,7 @@ const DART = 10; // px long
  * n × every + WARN, so no list has to be kept.
  */
 function darts(p: Piece, t: number): { tip: number; slot: number }[] {
-  const every = turretNum(p, 'every'), speed = turretNum(p, 'speed') * TILE;
+  const every = turretNum(p, 'every'), speed = dartSpeed(p);
   const flight = (turretNum(p, 'range') * TILE) / speed, slots = Math.ceil(flight / every) + 1;
   const out: { tip: number; slot: number }[] = [];
   for (let n = Math.floor((t - WARN) / every); ; n--) {
@@ -41,7 +43,7 @@ function darts(p: Piece, t: number): { tip: number; slot: number }[] {
 export const turret: PieceDef<Clock> = {
   type: 'hazard.turret', name: 'Dart turret', role: 'hazard', danger: 0.6,
   size: { cols: 1, rows: 1 }, rotations: [0, 1, 2, 3], params: turretParams,
-  reach: p => ahead(pieceRect(p), p.rot, 0, TILE * (1 + turretNum(p, 'range')), 0),
+  reach: p => ahead(pieceRect(p), p.rot, 0, turretEnd(p), 0),
   ...clocked(p => turretNum(p, 'every')),
   colliders: rt => {
     const p = rt.piece, list = [casing(p)];
@@ -78,6 +80,12 @@ export const turret: PieceDef<Clock> = {
       part(DART - 1, 3, 1, COLOR.red);
       part(6, 2, 2, COLOR.red);
       part(4, 0, 1, hot(view, slot));
+    }
+    // a puff where the last one ran out
+    const gone = (((rt.state.t - WARN - (turretEnd(p) - TILE) / dartSpeed(p)) % every) + every) % every;
+    if (gone < 0.12) for (let i = 0; i < 5; i++) {
+      g.fillStyle = i % 2 ? COLOR.red : COLOR.ink;
+      g.fillRect(Math.round((noise(i, p.id) - 0.5) * (6 + gone * 60)), -turretEnd(p) + Math.round(noise(i, 4) * 6), 1, 1);
     }
   },
 };
