@@ -31,15 +31,15 @@ export const swap: PieceDef<State> = {
       if (s.there) {
         plank(g, r.w, fresh ? COLOR.ink : COLOR.gold);
         for (let x = TILE / 2; x < r.w; x += TILE) {
-          px(g, COLOR.night, x - 5, 2, 10, PLANK - 2);
-          arrow(g, 'up', x - 2, 4, COLOR.gold);
-          arrow(g, 'down', x + 2, 4, COLOR.gold);
+          px(g, COLOR.night, x - 6, 2, 12, PLANK - 2);
+          arrow(g, 'up', x - 3, 4, COLOR.gold);
+          arrow(g, 'down', x + 3, 4, COLOR.gold);
         }
         return;
       }
       if (fresh) track(g, { x: 0, y: 2 }, { x: r.w - 1, y: 2 }, COLOR.ink, 2);
       corners(g, { x: 0, y: 0, w: r.w, h: PLANK }, COLOR.dim);
-      for (let x = TILE / 2; x < r.w; x += TILE) { arrow(g, 'up', x - 2, 3, COLOR.dim); arrow(g, 'down', x + 2, 3, COLOR.dim); }
+      for (let x = TILE / 2; x < r.w; x += TILE) { arrow(g, 'up', x - 3, 4, COLOR.dim); arrow(g, 'down', x + 3, 4, COLOR.dim); }
     });
   },
 };

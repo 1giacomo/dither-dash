@@ -53,11 +53,11 @@ export const falling: PieceDef<State> = {
     if (s.low > 8) corners(g, r, COLOR.dim);
     const warns = s.phase === SHAKING;
     at(g, r.x + (warns ? shake(view, piece.id) : 0), r.y + s.low, () => {
-      plank(g, r.w, warns && blinkOn(view) ? COLOR.ink : COLOR.gold);
-      for (let x = 8; x < r.w; x += TILE / 2) if (x % TILE) arrow(g, 'down', x, 4, warns || s.phase === DROPPING ? COLOR.ink : COLOR.night);
+      plank(g, r.w);
+      for (let x = TILE / 2; x < r.w; x += TILE) arrow(g, 'down', x, 4, warns || s.phase === DROPPING ? COLOR.ink : COLOR.night);
       px(g, COLOR.dim, 0, 1, 3, 4); // the shoes that run along the guides
       px(g, COLOR.dim, r.w - 3, 1, 3, 4);
-      px(g, COLOR.gold, 0, 0, r.w, 1);
+      px(g, warns && blinkOn(view) ? COLOR.ink : COLOR.gold, 0, 0, r.w, 2);
     });
   },
 };

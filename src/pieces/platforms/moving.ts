@@ -41,7 +41,7 @@ export const moving: PieceDef<State> = {
     }
     at(g, r.x, r.y, () => {
       plank(g, r.w);
-      px(g, COLOR.panel, mid - 6, 2, 12, 4);
+      px(g, COLOR.night, mid - 6, 2, 12, 4);
       arrow(g, upright(piece) ? 'up' : 'left', mid - 3, 4, COLOR.gold);
       arrow(g, upright(piece) ? 'down' : 'right', mid + 3, 4, COLOR.gold);
     });

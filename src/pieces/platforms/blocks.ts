@@ -1,6 +1,7 @@
 import type { Collider, Piece, PieceDef, Rect } from '../../core/types';
 import { TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
+import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
 import { box, ownTiles } from '../kit';
 import { at, block, px } from './look';
@@ -82,9 +83,11 @@ export const steps: PieceDef = {
         const x = c.x - r.x, y = c.y - r.y;
         if (!hangs) px(g, COLOR.gold, x, y, c.w, 2);
         else px(g, COLOR.crimson, x, y + c.h - 1, c.w, 1);
-        const before = list[i - 1], after = list[i + 1];
-        if (!before || before.h < c.h) px(g, COLOR.orange, x, y + 2, 1, c.h - 3);
-        if (!after || after.h < c.h) px(g, COLOR.crimson, x + c.w - 1, y + 2, 1, c.h - 2);
+        // light on the left faces, shade on the right ones, but only where they are open
+        for (const [next, color, edge] of [[list[i - 1], COLOR.gold, x], [list[i + 1], COLOR.crimson, x + c.w - 1]] as const) {
+          const open = c.h - (next?.h ?? 0);
+          if (next && open > 0) ditherRect(g, { x: edge, y: hangs ? c.h - open : y + 2, w: 1, h: open - (hangs ? 0 : 2) }, color, color === COLOR.gold ? 0.5 : 1);
+        }
       });
     });
   },

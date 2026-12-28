@@ -62,9 +62,9 @@ export const lift: PieceDef<State> = {
     arrow(g, way(piece).name, end.x + mid + way(piece).x * 6, end.y + 3 + way(piece).y * 6, busy ? COLOR.gold : COLOR.dim);
     at(g, r.x, r.y, () => {
       plank(g, r.w);
-      px(g, COLOR.panel, mid - 6, 2, 12, 4);
+      px(g, COLOR.night, mid - 6, 2, 12, 4);
       arrow(g, way(piece).name, mid, 4, busy ? COLOR.ink : COLOR.gold);
-      for (const x of [mid - 5, mid + 4]) px(g, busy ? COLOR.gold : COLOR.crimson, x, 3, 1, 2); // lamps: it knows you are there
+      for (const x of [mid - 6, mid + 5]) px(g, busy ? COLOR.gold : COLOR.crimson, x, 3, 1, 2); // lamps: it knows you are there
     });
   },
 };

@@ -47,8 +47,8 @@ export const wheel: PieceDef<State> = {
     }
     for (const b of all) {
       const end = { x: b.x + SEAT / 2, y: b.y + PLANK / 2 };
+      wire(g, { x: c.x + 1, y: c.y + 1 }, { x: end.x + 1, y: end.y + 1 }, COLOR.line);
       wire(g, c, end, COLOR.crimson);
-      wire(g, { x: c.x + 1, y: c.y }, { x: end.x + 1, y: end.y }, COLOR.line);
     }
     hub(g, c.x, c.y);
     for (const b of all) at(g, b.x, b.y, () => {

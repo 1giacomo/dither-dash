@@ -1,7 +1,7 @@
 import { STEP, TILE } from '../../core/constants';
 import { overlaps, playerRect } from '../../core/geometry';
 import type { Collider, ParamSpec, Piece, Rect, World } from '../../core/types';
-import { box, param } from '../kit';
+import { param } from '../kit';
 
 /**
  * Two rules hold for everything in this folder:
@@ -30,7 +30,7 @@ export function around(a: Rect, b: Rect): Rect {
 
 /** A collider that knows where it was a tick ago, so riders are carried at its true speed. */
 export const moved = (now: Rect, before: Rect, kind: Collider['kind'], part = 0): Collider =>
-  box(now, kind, { part, vx: (now.x - before.x) / STEP, vy: (now.y - before.y) / STEP });
+  ({ x: now.x, y: now.y, w: now.w, h: now.h, kind, part, vx: (now.x - before.x) / STEP, vy: (now.y - before.y) / STEP });
 
 /** How far into a repeating rhythm we are. Also right for times before zero. */
 export const into = (t: number, length: number): number => ((t % length) + length) % length;

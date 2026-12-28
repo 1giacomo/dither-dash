@@ -3,22 +3,25 @@ import { COLOR } from '../../design/palette';
 import { px } from './look';
 
 /** Steeper than this and you slide off, because the steps get higher than a foot can climb. */
-const STEEP = (40 * Math.PI) / 180;
+const STEEP = Math.sin((40 * Math.PI) / 180);
+
+/** How far the middle of each box is from the middle of the bar. */
+export function barSpots(length: number, size: number): number[] {
+  const count = Math.ceil(length / size), gap = (length - size) / (count - 1);
+  return Array.from({ length: count }, (_, i) => i * gap - (length - size) / 2);
+}
 
 /** A bar that can be turned to any angle, made of small upright boxes in a row. */
 export function barBoxes(cx: number, cy: number, length: number, size: number, angle: number): Rect[] {
-  const count = Math.ceil(length / size), gap = (length - size) / (count - 1);
   const cos = Math.cos(angle), sin = Math.sin(angle);
-  return Array.from({ length: count }, (_, i) => {
-    const out = i * gap - (length - size) / 2;
-    return { x: cx + out * cos - size / 2, y: cy + out * sin - size / 2, w: size, h: size };
-  });
+  return barSpots(length, size).map(out =>
+    ({ x: cx + out * cos - size / 2, y: cy + out * sin - size / 2, w: size, h: size }));
 }
 
-/** Can you stand on box `i` of `count`? On a steep bar only on the very top. */
-export function holds(i: number, count: number, angle: number): boolean {
-  const slope = Math.abs(Math.asin(Math.sin(angle)));
-  return slope < STEEP || i === (Math.sin(angle) > 0 ? 0 : count - 1);
+/** Which of `count` boxes can you stand on? On a steep bar only the very top one. */
+export function holding(count: number, angle: number): (i: number) => boolean {
+  const sin = Math.sin(angle), top = sin > 0 ? 0 : count - 1;
+  return Math.abs(sin) < STEEP ? () => true : i => i === top;
 }
 
 /** One closed shape out of many boxes, with gold only on those that hold you. */

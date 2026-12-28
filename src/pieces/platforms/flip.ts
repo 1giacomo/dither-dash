@@ -69,5 +69,7 @@ export const flip: PieceDef<State> = {
       drawBar(g, barBoxes(c.x, c.y, long(piece), THICK, angle), () => false); // nothing to stand on while it turns
     }
     hub(g, c.x, c.y, warns && blinkOn(view) ? COLOR.ink : COLOR.gold);
+    if (place === null || place.w < place.h) return;
+    px(g, warns && blinkOn(view) ? COLOR.ink : COLOR.gold, c.x - 4, place.y, 8, 2); // the edge runs on across the hub
   },
 };

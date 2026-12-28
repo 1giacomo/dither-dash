@@ -49,14 +49,14 @@ export function block(g: G, w: number, h: number): void {
 }
 
 const ARROW = {
-  up: ['.#.', '###'], down: ['###', '.#.'],
-  right: ['#.', '##', '#.'], left: ['.#', '##', '.#'],
+  up: ['..#..', '.###.', '#####'], down: ['#####', '.###.', '..#..'],
+  right: ['##.', '###', '##.'], left: ['.##', '###', '.##'],
 } as const;
 export type Direction = keyof typeof ARROW;
 
 /** A tiny arrow around (x, y): tells what a plank does before it does it. */
 export function arrow(g: G, way: Direction, x: number, y: number, color: string): void {
-  const rows = ARROW[way], left = Math.round(x - rows[0].length / 2), top = Math.round(y - rows.length / 2);
+  const rows = ARROW[way], left = Math.round(x - rows[0].length / 2), top = Math.round(y - 1.5);
   rows.forEach((row, dy) => [...row].forEach((c, dx) => { if (c === '#') px(g, color, left + dx, top + dy); }));
 }
 
