@@ -3,6 +3,8 @@
  * against this file, so changing something here affects everybody.
  */
 
+import type { Theme } from '../design/theme';
+
 export interface Vec { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Tile coordinates: column and row, from the top left. */
@@ -30,6 +32,10 @@ export interface PlayerState {
   /** True from a jump until the top of its arc, so letting go can cut it short. */
   jumping: boolean;
   running: boolean;
+  /** A solid wall within reach of a wall jump: -1 = on the left, 1 = on the right, 0 = none. Always 0 on the ground. */
+  wall: -1 | 0 | 1;
+  /** Slowed down by pressing against that wall while falling. */
+  sliding: boolean;
   dead: boolean;
   finished: boolean;
 }
@@ -73,7 +79,7 @@ export interface Collider extends Rect {
   bounce?: number;
   /** Extra ground speed in px/s, negative = left (conveyors). */
   belt?: number;
-  /** 1 = normal, 0.1 = ice, 2 = sticky. */
+  /** 1 = normal, 0.1 = ice, 2 = sticky. Counts for walls too: ice is slid down fast, sticky slowly. */
   grip?: number;
   /** Hazards only: use the ellipse inside the box instead of the box. */
   round?: boolean;
@@ -117,8 +123,14 @@ export interface PieceDef<S extends PieceState = PieceState> {
   params?: ParamSpec[];
   /** Must rest against something solid on the side its rotation points away from (spikes). */
   needsSurface?: boolean;
-  /** Every pixel it can ever reach, moving parts included. Keeps pieces from overlapping. */
+  /** Every pixel it can ever reach, moving parts and its effect on the player included. */
   reach(piece: Piece): Rect;
+  /**
+   * Where its solid and deadly parts can get to. Keeps pieces from overlapping.
+   * Only needed when that is much less than reach(): a black hole pulls from far
+   * away, a portal has two ends with nothing in between. Default: [reach(piece)].
+   */
+  occupies?(piece: Piece): Rect[];
   create(piece: Piece): S;
   /** Advance by dt. Change rt.state only. */
   step?(rt: PieceRuntime<S>, dt: number, world: World): void;
@@ -153,8 +165,16 @@ export interface MapDef {
   /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
   starts: Tile[];
   goals: Tile[];
+  /** Its colors and material. */
+  theme: Theme;
   /** Painted once into a WIDTH × HEIGHT canvas behind everything. */
   backdrop(g: CanvasRenderingContext2D): void;
+  /**
+   * Things that move behind the level: a train, clouds, leaves. Drawn every frame
+   * on top of the backdrop, so keep it cheap. Must not look like something to
+   * stand on or to fear. When view.calm is true, nothing rushes or flashes.
+   */
+  scene?(g: CanvasRenderingContext2D, view: View): void;
 }
 
 /** One complete, playable scenario. Plain data, safe to JSON.stringify. */
@@ -184,6 +204,8 @@ export interface World {
 
 export type SimEvent =
   | { type: 'jump' | 'land' | 'bounce' | 'finish'; x: number; y: number }
+  /** wall: the side the wall is on. The player leaves in the other direction. */
+  | { type: 'walljump'; wall: -1 | 1; x: number; y: number }
   | { type: 'die'; cause: DeathCause; x: number; y: number };
 
 /** The result of moving the player for one tick. */

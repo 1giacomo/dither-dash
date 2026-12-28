@@ -23,7 +23,8 @@ export class Game implements GameApi {
   private listeners = new Map<keyof GameEvents, Set<(value: any) => void>>();
   private last = 0;
   private owed = 0;
-  private time = 0;
+  /** Seconds of play, for drawing. Stands still while paused. */
+  time = 0;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -110,8 +111,8 @@ export class Game implements GameApi {
     // a tab that was in the background must not fast-forward
     const passed = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.time += passed;
     if (!this.paused) {
+      this.time += passed;
       this.owed += passed * this.speed;
       while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
     }

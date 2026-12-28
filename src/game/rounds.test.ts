@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import type { Level, Piece } from '../core/types';
+import { MAPS } from '../maps';
+import { makePiece } from '../pieces';
+import { changes, describeChange, isEdited, Rounds, WINS_PER_SCENARIO } from './rounds';
+
+const level = (...pieces: Piece[]): Level =>
+  ({ mapId: MAPS[0]!.id, seed: 1, difficulty: 0.2, start: { col: 0, row: 0 }, goal: { col: 9, row: 0 }, pieces });
+const plain = makePiece('platform.plain', 1, 4, 9), spikes = makePiece('hazard.spikes', 2, 8, 9);
+
+describe('rounds', () => {
+  it('get harder with every win and then move to another scenario', () => {
+    const r = new Rounds(), start = r.difficulty, seen: string[] = [];
+    for (let i = 0; i < WINS_PER_SCENARIO + 1; i++) seen.push(r.won(20).level);
+    expect(seen).toEqual([...Array(WINS_PER_SCENARIO - 1).fill('harder'), 'new', 'harder']);
+    expect(r.round).toBe(WINS_PER_SCENARIO + 2);
+    expect(r.difficulty).toBeGreaterThan(start);
+  });
+  it('bring help sooner or later when the player keeps dying', () => {
+    const r = new Rounds(), seen = Array.from({ length: 12 }, (_, i) => r.died({ x: i, y: 0 }).level);
+    expect(seen[0]).toBe('same');
+    expect(seen).toContain('easier');
+    expect(r.deaths).toBe(12);
+    expect(r.deathSpots).toHaveLength(12);
+  });
+  it('count deaths per round and in total', () => {
+    const r = new Rounds();
+    r.died({ x: 0, y: 0 }); r.won(5); r.died({ x: 0, y: 0 });
+    expect([r.deaths, r.totalDeaths, r.deathSpots.length]).toEqual([1, 2, 1]);
+  });
+  it('leave levels made by hand alone', () => {
+    const r = new Rounds(), before = r.difficulty;
+    for (let i = 0; i < 12; i++) expect(r.died({ x: 0, y: 0 }, true).level).toBe('same');
+    expect(r.won(1, true).level).toBe('same');
+    expect([r.round, r.difficulty]).toEqual([1, before]);
+    expect(isEdited(level(plain))).toBe(false);
+    expect(isEdited(level(plain, { ...spikes, origin: 'edited' }))).toBe(true);
+  });
+});
+
+describe('changes between two versions', () => {
+  it('are found by what a piece is, not by its number', () => {
+    expect(changes(level(plain), level({ ...plain, id: 7 }, spikes))).toEqual({ added: [spikes], removed: [] });
+    expect(changes(level(plain, spikes), level(plain)).removed).toEqual([spikes]);
+  });
+  it('are told in plain words', () => {
+    expect(describeChange(level(), level(spikes), 'harder')).toBe('New: Spikes');
+    expect(describeChange(level(), level(plain), 'easier')).toBe('Some help: Platform');
+    expect(describeChange(level(spikes), level(), 'easier')).toBe('Some help: no more Spikes');
+    expect(describeChange(level(), level(), 'harder')).toBe('Once more');
+  });
+});

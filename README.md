@@ -14,12 +14,13 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | Key | Does |
 |---|---|
 | A D or ← → | Move |
-| Space, W or ↑ | Jump (hold for higher) |
+| Space, W or ↑ | Jump (hold for higher). Against a wall: jump off it |
 | Shift | Run |
 | S or ↓ | Drop through thin platforms |
 | 1 2 3 | Change character |
 | R | Start again |
 | N | New scenario |
 | Tab | Debug mode |
+| Esc | Menu and pause |
 
 `npm run check` runs the type checker and the tests.
