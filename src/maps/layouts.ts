@@ -9,8 +9,13 @@ const EMPTY = '.'.repeat(COLS);
 
 /**
  * Every map leaves its route unfinished on purpose: somewhere the gap is at
- * least 7 tiles wide or the step at least 4 high, and the generator has to bridge it.
- * maps.test.ts plays each one without pieces to make sure.
+ * least 8 tiles wide or the step too high, and the generator has to bridge it.
+ *
+ * Walls can be climbed. So one that leads to a goal is out of reach too: it
+ * starts 5 tiles above whatever is below it, or stands behind such a gap. Pits
+ * end in void, but whoever reaches their side in time can climb out.
+ *
+ * maps.test.ts plays each map without pieces, with a perfect climber.
  * Gentle ones first.
  */
 export const MAPS: readonly MapDef[] = [
@@ -44,62 +49,60 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(28, 11), at(25, 11), at(22, 11)],
     goals: [at(2, 7), at(5, 7), at(8, 7)],
   },
-  // right to left from roof to roof
+  // right to left: up the face of the tower, then down into the alley or across it
   {
     id: 'rooftops', name: 'Rooftops', backdrop: paint.skyline,
     base: [
-      ...rows(6, EMPTY),
-      ...rows(3, '#####...........................'),
-      ...rows(3, '#####............####...........'),
-      ...rows(1, '#####...####.....####...........'),
-      ...rows(4, '#####...####.....####.....######'),
-      '#####~~~####~~~~~####~~~~~######',
+      ...rows(5, EMPTY),
+      ...rows(2, '............####................'),
+      ...rows(5, '####........####................'),
+      ...rows(1, '########....####................'),
+      ...rows(4, '########....####..........######'),
+      '########~~~~####~~~~~~~~~~######',
     ],
     starts: [at(30, 12), at(27, 12)],
-    goals: [at(1, 5), at(4, 5), at(9, 11)],
+    goals: [at(1, 6), at(6, 11), at(13, 4)],
   },
-  // right to left, up one side of the pillar and down the other
+  // right to left: up the pillar, around the rim of its head and down the other side
   {
     id: 'old-pillar', name: 'Old pillar', backdrop: paint.eclipse,
     base: [
       ...rows(5, EMPTY),
       ...rows(2, '.............######.............'),
       ...rows(8, '..............####..............'),
-      ...rows(1, '##########....####....##########'),
-      ...rows(1, '##########...######...##########'),
-      '##########~~~######~~~##########',
+      ...rows(2, '#####.........####.........#####'),
+      '#####~~~~~~~~~####~~~~~~~~~#####',
     ],
-    starts: [at(30, 14), at(27, 14), at(24, 14)],
-    goals: [at(1, 14), at(4, 14), at(7, 14), at(15, 4)],
+    starts: [at(30, 14), at(27, 14)],
+    goals: [at(1, 14), at(4, 14), at(15, 4)],
   },
-  // bottom to top, and falling only costs time
+  // bottom to top through a hanging flue, bouncing from side to side. Falling only costs time
   {
     id: 'chimney', name: 'Chimney', backdrop: paint.lightShaft,
     base: [
+      ...rows(4, EMPTY),
+      ...rows(1, '...........###...###............'),
+      ...rows(1, '............##...##.............'),
+      ...rows(2, '#####.......##...##........#####'),
+      ...rows(3, '............##...##.............'),
       ...rows(5, EMPTY),
-      ...rows(4, '#####.......................####'),
-      ...rows(1, '####........................####'),
-      ...rows(1, '####..........====..........####'),
-      ...rows(2, '####......................######'),
-      ...rows(3, '######....................######'),
       ...rows(2, '#'.repeat(COLS)),
     ],
-    starts: [at(8, 15), at(15, 15), at(23, 15)],
-    goals: [at(1, 4), at(4, 4), at(30, 4)],
+    starts: [at(3, 15), at(15, 15), at(28, 15)],
+    goals: [at(1, 5), at(12, 3), at(18, 3), at(30, 5)],
   },
-  // top right to bottom left
+  // top right to bottom left, along a cliff one can slide down
   {
     id: 'long-way-down', name: 'Long way down', backdrop: paint.dunes,
     base: [
       ...rows(4, EMPTY),
       ...rows(2, '........................########'),
-      ...rows(1, '.........................#######'),
-      ...rows(2, '..........................######'),
+      ...rows(3, '..........................######'),
       ...rows(1, '===.......................######'),
       ...rows(1, '.......................===######'),
-      ...rows(3, '...........................#####'),
-      ...rows(3, '#######....................#####'),
-      '#######~~~~~~~~~~~~~~~~~~~~#####',
+      ...rows(3, '..........................######'),
+      ...rows(3, '#######...................######'),
+      '#######~~~~~~~~~~~~~~~~~~~######',
     ],
     starts: [at(30, 3), at(27, 3), at(24, 9)],
     goals: [at(1, 13), at(5, 13), at(1, 8)],
@@ -109,43 +112,44 @@ export const MAPS: readonly MapDef[] = [
     id: 'hollow', name: 'Hollow', backdrop: paint.echoes,
     base: [
       ...rows(2, '#'.repeat(COLS)),
-      '#############......#############',
-      '#######..###........#####..#####',
-      '#.........##.........####......#',
-      '#..........#..........##.......#',
+      '######....##........###....#####',
+      '###.......##........###......###',
+      '#.........##........###........#',
+      '#.........##...................#',
       ...rows(5, '#..............................#'),
-      ...rows(2, '#........................#######'),
-      ...rows(1, '#..............###.......#######'),
-      ...rows(3, '########.......###.......#######'),
-      '########~~~~~~~###~~~~~~~#######',
+      ...rows(2, '#.........................######'),
+      ...rows(1, '#.............####...........###'),
+      ...rows(1, '######........####...........###'),
+      ...rows(2, '######.......................###'),
+      '######~~~~~~~~~~~~~~~~~~~~~~~###',
     ],
-    starts: [at(1, 13), at(4, 13), at(7, 13)],
-    goals: [at(30, 10), at(27, 10)],
+    starts: [at(1, 13), at(4, 13)],
+    goals: [at(29, 10), at(26, 10)],
   },
   // bottom to top, changing direction on every floor
   {
     id: 'switchback', name: 'Switchback', backdrop: paint.storm,
     base: [
-      ...rows(6, EMPTY),
+      ...rows(4, EMPTY),
       '############...##########.......',
-      ...rows(4, EMPTY),
+      ...rows(5, EMPTY),
       '.......##########...############',
-      ...rows(4, EMPTY),
+      ...rows(5, EMPTY),
       '#############.....##############',
       '#############~~~~~##############',
     ],
     starts: [at(30, 15), at(27, 15), at(23, 15)],
-    goals: [at(1, 5), at(4, 5), at(8, 5)],
+    goals: [at(1, 3), at(4, 3), at(8, 3)],
   },
-  // left to right: down, under the wall and up again
+  // left to right: slide down the wall, pass under it and climb its other side
   {
     id: 'dropout', name: 'Dropout', backdrop: paint.brokenGrid,
     base: [
-      ...rows(6, '..............####..............'),
+      '#'.repeat(COLS), // or one could climb over the wall, above the screen
+      ...rows(5, '..............####..............'),
       ...rows(2, '#######.......####.......#######'),
       ...rows(1, '####..........####..........####'),
-      ...rows(1, '..............####..............'),
-      ...rows(2, EMPTY),
+      ...rows(3, EMPTY),
       ...rows(1, '===..........................==='),
       EMPTY,
       ...rows(1, '..............====..............'),
@@ -166,15 +170,15 @@ export const MAPS: readonly MapDef[] = [
       EMPTY,
       '...........................####.',
       '...........................####.',
-      '.............###............##..',
-      '.............##.................',
+      '............###.............##..',
+      '............##..................',
       '####............................',
       '####............................',
-      '.##......................####...',
-      '..........................##....',
+      '.##.......................####..',
+      '...........................##...',
       ...rows(2, '~'.repeat(COLS)),
     ],
     starts: [at(1, 11), at(3, 4)],
-    goals: [at(29, 7), at(27, 13)],
+    goals: [at(29, 7), at(28, 13)],
   },
 ];
