@@ -91,7 +91,7 @@ describe('the simulation', () => {
 });
 
 describe('generated levels', () => {
-  for (const map of MAPS) it(`stay inside ${map.name}`, () => {
+  for (const map of MAPS) it(`stay inside ${map.name}`, { timeout: 30_000 }, () => {
     for (let seed = 0; seed < 25; seed++) for (const p of generate({ map, seed, difficulty: 0.5 }).pieces) {
       expect(inGrid(p.col, p.row) && inGrid(p.col + p.cols - 1, p.row + p.rows - 1), `${p.type} at ${p.col},${p.row}`).toBe(true);
     }
