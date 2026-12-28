@@ -5,7 +5,7 @@ import { ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { box, param } from '../kit';
-import { centerOf, drawCase, drawChevron, drawEdge, loop, POINTS, turnTo } from './parts';
+import { airColors, brightSky, centerOf, drawCase, drawChevron, drawEdge, loop, POINTS, rim, turnTo } from './parts';
 
 /** How quickly the player takes on the speed of the wind, per second. */
 const CATCH = 12;
@@ -37,6 +37,7 @@ export const fan: PieceDef = {
     const r = pieceRect(p), a = airColumn(p), x = Math.min(r.x, a.x), y = Math.min(r.y, a.y);
     return { x, y, w: Math.max(r.x + r.w, a.x + a.w) - x, h: Math.max(r.y + r.h, a.y + a.h) - y };
   },
+  occupies: p => [pieceRect(p)], // things may stand in the wind
   create: () => ({}),
   colliders: rt => [box(pieceRect(rt.piece), 'solid')],
   force: (rt, player) => {
@@ -57,18 +58,18 @@ export const fan: PieceDef = {
     const p = rt.piece, r = pieceRect(p), long = range(p), time = view.time * (view.calm ? 0.5 : 1);
     drawCase(g, r);
     g.save();
-    const { across, along } = turnTo(g, p), left = -across / 2, mouth = -along / 2;
+    const { across, along } = turnTo(g, p), left = -across / 2, mouth = -along / 2, air = airColors();
 
     // air: a haze that thins out, and streaks as fast as the wind that cool down on the way
     for (let i = 0; i < 6; i++) {
-      ditherRect(g, { x: left, y: mouth - Math.round(((i + 1) * long) / 6), w: across, h: Math.ceil(long / 6) }, COLOR.plum, 0.4 - i * 0.06);
+      ditherRect(g, { x: left, y: mouth - Math.round(((i + 1) * long) / 6), w: across, h: Math.ceil(long / 6) }, air[3], (brightSky() ? 0.3 : 0.4) - i * 0.05);
     }
     for (let x = 1; x < across; x += 3) for (let i = 0; i < 2; i++) {
       const id = p.id * 57 + x * 3 + i;
       const way = loop((time * strength(p) * (0.55 + noise(id) * 0.35)) / long + noise(id, 1));
       const y = Math.round(mouth - way * long), tall = Math.round((6 + noise(id, 2) * 10) * (1 - way * 0.6));
       const bottom = Math.min(y + tall, mouth);
-      g.fillStyle = way < 0.3 ? COLOR.ink : way < 0.6 ? COLOR.gold : way < 0.85 ? COLOR.dim : COLOR.plum;
+      g.fillStyle = air[way < 0.3 ? 0 : way < 0.6 ? 1 : way < 0.85 ? 2 : 3];
       g.fillRect(left + x, y, 1, bottom - y);
     }
 
@@ -82,7 +83,7 @@ export const fan: PieceDef = {
     }
     g.fillStyle = COLOR.ink;
     g.fillRect(-1, mouth + 3, 2, 7);
-    g.fillStyle = COLOR.plum;
+    g.fillStyle = rim();
     for (let x = left + 3; x < -left; x += 5) g.fillRect(x, mouth, 2, 3);
     g.fillRect(left, mouth, across, 1);
     for (let x = left + 8; x < -left; x += 16) drawChevron(g, x, mouth + along - 4, 2, 0, COLOR.gold);

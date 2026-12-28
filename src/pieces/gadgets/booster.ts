@@ -3,7 +3,7 @@ import { STEP } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
 import { COLOR } from '../../design/palette';
 import { box, ownTiles, param } from '../kit';
-import { DIRECTION, direction, drawCase, drawChevron, drawEdge, launchFor, loop } from './parts';
+import { DIRECTION, direction, drawCase, drawChevron, drawEdge, launchFor, loop, rim } from './parts';
 
 const REST = 1;
 
@@ -40,8 +40,11 @@ export const booster: PieceDef<{ t: number }> = {
     drawEdge(g, r);
     // the kicker plate at the back snaps up when it fires
     if (fired && !view.calm) {
+      const x = dir > 0 ? r.x : r.x + r.w - 3;
+      g.fillStyle = rim();
+      g.fillRect(x, r.y - 5, 3, 6);
       g.fillStyle = COLOR.ink;
-      g.fillRect(dir > 0 ? r.x : r.x + r.w - 2, r.y - 3, 2, 5);
+      g.fillRect(x + (dir > 0 ? 0 : 1), r.y - 4, 2, 5);
     }
   },
 };

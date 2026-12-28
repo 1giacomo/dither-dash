@@ -2,8 +2,9 @@ import type { PieceDef } from '../../core/types';
 import { pieceRect } from '../../core/geometry';
 import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, ownTiles, param } from '../kit';
-import { drawChevron, launchFor, loop } from './parts';
+import { drawChevron, launchFor, loop, rim } from './parts';
 
 const REST = 2; // seconds after which nothing moves any more
 
@@ -27,7 +28,7 @@ export const trampoline: PieceDef<{ t: number }> = {
     // body, only below the mat
     for (let x = 0; x < r.w; x++) {
       const y = mat(x);
-      g.fillStyle = x === 0 || x === r.w - 1 ? COLOR.plum : COLOR.panel;
+      g.fillStyle = x === 0 || x === r.w - 1 ? rim() : COLOR.panel;
       g.fillRect(r.x + x, y, 1, floor - y);
     }
     // a coil at every tile's edge, its rings squeezed together as the mat comes down
@@ -46,13 +47,13 @@ export const trampoline: PieceDef<{ t: number }> = {
       if (y <= mat(half) + 4) continue;
       for (let k = 0; k < rt.piece.cols; k++) drawChevron(g, r.x + 3 + (k + 0.5) * gap, y, 2, 0, COLOR.gold);
     }
-    g.fillStyle = COLOR.plum;
+    g.fillStyle = rim();
     g.fillRect(r.x, floor - 3, r.w, 3);
     ditherRect(g, { x: r.x, y: floor - 3, w: r.w, h: 1 }, COLOR.gold, 0.5);
     for (let x = 0; x < r.w; x++) {
-      g.fillStyle = COLOR.gold;
+      g.fillStyle = T.edge;
       g.fillRect(r.x + x, mat(x), 1, 2);
-      g.fillStyle = COLOR.orange;
+      g.fillStyle = COLOR.gold;
       g.fillRect(r.x + x, mat(x) + 2, 1, 1);
     }
   },

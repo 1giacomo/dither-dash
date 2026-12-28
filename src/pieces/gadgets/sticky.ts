@@ -5,7 +5,7 @@ import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { TUNING } from '../../motion/tuning';
 import { box, ownTiles, param } from '../kit';
-import { drawCase, loop } from './parts';
+import { drawCase, drawEdge, loop, rim } from './parts';
 
 const amount = (p: Piece): number => param(p, 'glue', 0.6);
 
@@ -45,8 +45,12 @@ export const sticky: PieceDef = {
       }
     }
     g.fillStyle = COLOR.gold;
-    g.fillRect(r.x, r.y, r.w, 3);
+    g.fillRect(r.x, r.y, r.w, 4);
     g.fillStyle = COLOR.ink;
     for (let x = 3; x < r.w - 3; x += 11) g.fillRect(r.x + x, r.y + 3, 3, 1);
+    drawEdge(g, r);
+    g.fillStyle = rim();
+    g.fillRect(r.x, r.y + 2, 1, r.h - 2);
+    g.fillRect(r.x + r.w - 1, r.y + 2, 1, r.h - 2);
   },
 };

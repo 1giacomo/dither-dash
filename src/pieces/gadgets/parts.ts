@@ -2,7 +2,8 @@ import type { ParamSpec, Piece, PlayerState, Rect, Rot, Vec } from '../../core/t
 import { PLAYER_H, PLAYER_W, TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
 import { ditherRamp } from '../../design/dither';
-import { COLOR } from '../../design/palette';
+import { COLOR, rgb } from '../../design/palette';
+import { T } from '../../design/theme';
 import { TUNING } from '../../motion/tuning';
 
 /** What the gadgets have in common: a few numbers, and how a machine looks. */
@@ -24,18 +25,39 @@ export const loop = (n: number): number => n - Math.floor(n);
 
 // ── Look ──────────────────────────────────────────────────────────────────
 
-/** The dark body of a machine. Its outline keeps it readable in front of the night. */
+// Machines look the same in every world: gold and near-white on a dark body.
+// Only what touches the sky depends on the world, so it can be seen against it.
+
+const bright = new Map<string, boolean>();
+/** Is it day in this world? */
+export function brightSky(): boolean {
+  const sky = T.sky[0];
+  let is = bright.get(sky);
+  if (is === undefined) {
+    const [r, g, b] = rgb(sky);
+    bright.set(sky, is = r * 0.3 + g * 0.59 + b * 0.11 > 120);
+  }
+  return is;
+}
+/** The rim of a machine: dark by day, a little lighter than the body by night. */
+export const rim = (): string => (brightSky() ? T.outline : T.deep);
+
+/** Colors for wind and other things made of air, from strong to faint. */
+export const airColors = (): readonly [string, string, string, string] =>
+  brightSky() ? [T.outline, T.outline, T.deep, T.line] : [COLOR.ink, COLOR.gold, COLOR.dim, T.deep];
+
+/** The dark body of a machine. */
 export function drawCase(g: CanvasRenderingContext2D, r: Rect): void {
   ditherRamp(g, r, [COLOR.line, COLOR.panel, COLOR.night]);
-  g.fillStyle = COLOR.plum;
+  g.fillStyle = rim();
   g.fillRect(r.x, r.y, 1, r.h);
   g.fillRect(r.x + r.w - 1, r.y, 1, r.h);
   g.fillRect(r.x, r.y + r.h - 1, r.w, 1);
 }
 
-/** The gold line that says "you can stand here". */
+/** The line that says "you can stand here", in this world's color. */
 export function drawEdge(g: CanvasRenderingContext2D, r: Rect): void {
-  g.fillStyle = COLOR.gold;
+  g.fillStyle = T.edge;
   g.fillRect(r.x, r.y, r.w, 2);
 }
 
