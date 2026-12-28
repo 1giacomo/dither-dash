@@ -1,5 +1,4 @@
 import type { GenerateOptions, Level } from '../core/types';
-import { MAPS } from '../maps';
 import { evolve, type EvolveOptions } from './evolve';
 import { generate } from './generate';
 import { solve, type Solution, type SolveOptions } from './solve';
@@ -52,8 +51,6 @@ function ask<T>(job: Job, here: () => T): Promise<T> {
 /** Like `generate`, without freezing the picture. */
 export function generateAsync(options: GenerateOptions): Promise<Level> {
   const { map, seed, difficulty } = options;
-  // a map the worker does not know has to be done here
-  if (!MAPS.includes(map)) return Promise.resolve().then(() => generate(options));
   return ask({ do: 'generate', options: { mapId: map.id, seed, difficulty } }, () => generate(options));
 }
 

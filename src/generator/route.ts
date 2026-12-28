@@ -45,6 +45,8 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
   const first = board.spanAt(level.start);
   if (!first) return null;
   const slack = 5 - 3 * difficulty;
+  // a jump from higher up than this leaves the picture
+  const ceiling = Math.min(4, level.start.row, level.goal.row) * TILE;
   const fieldTo = (t: Tile): Field => guide({ goal: t, fixed: board.base, footing: [], needsFooting: false }).from;
   const toGoal = fieldTo(level.goal), goal = goalRect(level.goal);
   const aims = detours(board, rng, o.detours, fieldTo).map(tile => ({ field: fieldTo(tile), near: PER_TILE * 3.5 }));
@@ -81,7 +83,7 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
     if (placed < o.maxPieces) for (let i = 0, valid = 0; i < 80 && valid < 6; i++) {
       const piece = propose(from, theme, rng, difficulty);
       if (!piece || !board.fits(piece)) continue;
-      const known = probe(piece), spans = spread(known.spans).filter(s => s.y > TILE * 1.5);
+      const known = probe(piece), spans = spread(known.spans).filter(s => s.y >= ceiling);
       const gain = (here - valueOf(field, spans)) / PER_TILE;
       if (!spans.length || (gain < 0.8 && !known.bounce)) continue;
       const at = hop(from, spans, ground);
@@ -91,7 +93,7 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
       const flat = Math.abs(from.spans[0]!.y - at.y) < 4;
       const straight = last && Math.sign(last.spans[0]!.y - from.spans[0]!.y) === Math.sign(from.spans[0]!.y - at.y);
       const score = Math.min(gain, 7) - (flat ? 2 : 0) - (straight ? 1 : 0) - same * 1.3
-        + (known.bounce ? 3 : 0) + (kind(pieceDef(piece.type)).inert ? 0 : 1) + rng.range(0, 3.5);
+        + (known.bounce ? 1.5 : 0) + (kind(pieceDef(piece.type)).inert ? 0 : 1) + rng.range(0, 3.5);
       options.push({ spans, piece, at, score });
     }
 

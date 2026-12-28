@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import type { GenerateOptions, InputFrame, Level, Piece, Vec } from '../core/types';
+import type { GenerateOptions, InputFrame, Level, MapDef, Piece, Tile, Vec } from '../core/types';
 import { pieceDef } from '../pieces';
 import { Board } from './board';
 import { probe } from './probe';
@@ -25,26 +25,44 @@ interface Draft { level: Level; board: Board; theme: Theme; run: Run; score: num
 
 /** Builds a level that is proven to be beatable. The same options always build the same level. */
 export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Level {
-  const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(seed);
-  // two ways through, and the more interesting one wins
-  let best: Draft | null = null;
-  for (let attempt = 0, drafts = 0; attempt < 24 && drafts < DRAFTS; attempt++) {
-    const start = rng.pick(map.starts), goal = rng.pick(map.goals);
-    const level: Level = { mapId: map.id, seed, difficulty, start, goal, pieces: [] };
-    const draft = compose(level, new Rng(rng.int(0, 0xffffffff)), attempt);
-    if (!draft) continue;
-    drafts++;
-    if (!best || draft.score > best.score) best = draft;
+  const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(mix(seed, map.id));
+  // a few ways through, and the most interesting one wins
+  const drafts: Draft[] = [];
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const { start, goal } = ends(map, rng);
+    const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt);
+    if (draft) drafts.push(draft);
+    if (drafts.length < DRAFTS) continue;
+    drafts.sort((a, b) => b.score - a.score);
+    const level = finish(drafts.shift()!, rng);
+    if (level) return level;
   }
-  if (!best) return simplest({ map, seed, difficulty }, rng);
+  return (drafts[0] && finish(drafts[0], rng)) ?? simplest({ map, seed, difficulty }, rng);
+}
 
-  const { level, board, theme } = best, margin = safety(difficulty);
+/** The same seed must not mean the same pieces on every map. */
+const mix = (seed: number, text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, seed >>> 0);
+
+/** Any start and goal, but rather far apart than close together. */
+function ends(map: MapDef, rng: Rng): { start: Tile; goal: Tile } {
+  const pairs = [0, 1].map(() => ({ start: rng.pick(map.starts), goal: rng.pick(map.goals) }));
+  const far = ({ start, goal }: (typeof pairs)[number]) => Math.hypot(start.col - goal.col, 1.5 * (start.row - goal.row));
+  return rng.chance(0.7) ? pairs.reduce((a, b) => (far(b) > far(a) ? b : a)) : pairs[0]!;
+}
+
+/** Adds the trouble. Null when the solver cannot find a way without a head start. */
+function finish({ level, board, theme, run: found }: Draft, rng: Rng): Level | null {
+  const { difficulty } = level, margin = safety(difficulty), bare = [...level.pieces];
   // Things the run never touches make a level easier than it looks.
-  const run = rng.chance(difficulty) ? prune(board, best.run, rng, margin) : best.run;
+  const run = rng.chance(difficulty) ? prune(board, found, rng, margin) : found;
   const steps = level.pieces.length;
   addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
-  // So far every proof had a head start. Without one the solver must find a way too, or debug mode would call the level impossible.
-  while (level.pieces.length > steps && !solve(level).solved) level.pieces.pop();
+  // So far every proof had a head start. If the solver needs one, debug mode would call the level impossible.
+  while (!solve(level).solved) {
+    if (level.pieces.length > steps) level.pieces.pop();
+    else if (level.pieces.length < bare.length) board.reset(bare);
+    else return null;
+  }
   return tidy(level);
 }
 
@@ -73,7 +91,7 @@ export function addTrouble(board: Board, theme: Theme, rng: Rng, run: Run, budge
   const { level } = board, { difficulty } = level, margin = safety(difficulty);
   const gadgets = rng.int(0, difficulty < 0.3 ? 1 : 2);
   let placedGadgets = board.pieces.filter(p => pieceDef(p.type).role === 'gadget').length;
-  for (let i = 0, failed = 0; i < 24 && budget > 0.08 && failed < 7; i++) {
+  for (let i = 0, failed = 0; i < 24 && budget > 0.08 && failed < 4; i++) {
     const few = (type: string) => board.pieces.filter(p => p.type === type).length < 3 + Math.round(difficulty);
     const gadget = placedGadgets < gadgets && theme.gadgets.length > 0 && rng.chance(0.5);
     const defs = (gadget ? theme.gadgets : theme.hazards).filter(d => d.danger <= budget + 0.12 && few(d.type));
@@ -81,7 +99,7 @@ export function addTrouble(board: Board, theme: Theme, rng: Rng, run: Run, budge
     const found = placeTrouble(board, defs, rng, { difficulty, ...run, blocking });
     if (!found) { failed++; continue; }
     board.add(found.piece);
-    const next = check(level, run, margin, found.piece);
+    const next = check(board, run, margin, found.piece);
     if (!next) { board.remove(found.piece); failed++; continue; }
     run = next;
     budget -= Math.max(0.1, pieceDef(found.piece.type).danger);
@@ -91,7 +109,9 @@ export function addTrouble(board: Board, theme: Theme, rng: Rng, run: Run, budge
 }
 
 /** Still beatable? First with the run we have, then by searching for another one. `added` is what is new. */
-export function check(level: Level, run: Run, margin: number, added?: Piece): Run | null {
+export function check(board: Board, run: Run, margin: number, added?: Piece): Run | null {
+  const { level } = board;
+  if (!added && board.loose()) return null;
   if ((!added || pieceDef(added.type).role !== 'hazard') && !calmStart(level)) return null;
   const again = replay(level, run.inputs, margin);
   if (again) return { ...run, path: again };
@@ -107,7 +127,7 @@ function prune(board: Board, run: Run, rng: Rng, margin: number): Run {
     if (!left || board.pieces.length <= 3) break;
     if (pieceDef(p.type).role !== 'support') continue;
     board.remove(p);
-    const next = check(board.level, run, margin);
+    const next = check(board, run, margin);
     if (next) { run = next; left--; } else board.pieces.push(p);
   }
   return run;
@@ -137,7 +157,7 @@ export function interest(level: Level, path: readonly Vec[]): number {
     if (path.some(v => v.x + 26 > zone.x && v.x - 16 < zone.x + zone.w && v.y + 30 > zone.y && v.y - 16 < zone.y + zone.h)) touched.add(p.type);
   }
   const lively = [...touched].filter(t => !kind(pieceDef(t)).inert || probe(level.pieces.find(p => p.type === t)!).bounce).length;
-  return Math.min(seconds, 9) * 0.5 + Math.min(turns, 4) * 0.6 + Math.min(high - low, 160) / 50 + touched.size * 0.8 + lively;
+  return Math.min(seconds, 9) * 0.9 + Math.min(turns, 4) * 0.6 + Math.min(high - low, 160) / 50 + touched.size * 0.8 + lively;
 }
 
 /** Plain steps, close together. Boring, but it always works. */
@@ -145,7 +165,7 @@ function simplest({ map, seed, difficulty }: GenerateOptions, rng: Rng): Level {
   for (let i = 0; i < 200; i++) {
     const level: Level = { mapId: map.id, seed, difficulty, start: rng.pick(map.starts), goal: rng.pick(map.goals), pieces: [] };
     const theme = pickTheme(rng, 0), plain = { ...theme, special: theme.plain, gadgets: [] };
-    if (buildRoute(new Board(level), plain, rng, { difficulty: i < 100 ? 0 : 0.5, detours: 0, maxPieces: 14, margin: 1 })) return tidy(level);
+    if (buildRoute(new Board(level), plain, rng, { difficulty: i < 100 ? 0 : 0.5, detours: 0, maxPieces: 14, margin: 1 }) && solve(level).solved) return tidy(level);
   }
   throw new Error(`No way to get from a start to a goal on the map "${map.id}"`);
 }

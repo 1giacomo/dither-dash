@@ -25,6 +25,8 @@ export class Board {
 
   nextId(): number { return this.pieces.reduce((n, p) => Math.max(n, p.id), 0) + 1; }
   add(piece: Piece): Piece { piece.id = this.nextId(); this.pieces.push(piece); return piece; }
+  /** Back to an earlier state. */
+  reset(pieces: readonly Piece[]): void { this.pieces.splice(0, this.pieces.length, ...pieces); }
   remove(piece: Piece): void { this.pieces.splice(this.pieces.indexOf(piece), 1); }
 
   /** Solid things that never change: the base and simple blocks. */
@@ -64,6 +66,9 @@ export class Board {
     }
     return true;
   }
+
+  /** Something that needs a surface has lost it. */
+  loose(): boolean { return this.pieces.some(p => pieceDef(p.type).needsSurface && !this.attached(p)); }
 
   /** Is there something solid along the whole side it rests on? */
   attached(piece: Piece, ignore?: Piece): boolean {

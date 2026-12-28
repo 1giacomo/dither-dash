@@ -39,7 +39,7 @@ export function placeTrouble(board: Board, defs: readonly PieceDef[], rng: Rng, 
   const { path } = o;
   if (!defs.length || path.length < 2) return null;
   let best: { piece: Piece; blocks: boolean; score: number } | null = null;
-  for (let i = 0, seen = 0; i < (o.tries ?? 150) && seen < 6; i++) {
+  for (let i = 0, seen = 0; i < (o.tries ?? 70) && seen < 6; i++) {
     const def = rng.pick(defs), piece = variant(def, rng, o.difficulty), at = rng.pick(path);
     const col = Math.floor((at.x + PLAYER_W / 2) / TILE), row = Math.floor((at.y + PLAYER_H / 2) / TILE);
     // centred on the path for free things, below or beside it for things that need a surface
@@ -50,10 +50,10 @@ export function placeTrouble(board: Board, defs: readonly PieceDef[], rng: Rng, 
     if (!board.fits(piece)) continue;
     const known = probe(piece);
     if (known.hazards.length && spoils(board, piece)) continue;
-    seen++;
     const blocks = known.hazards.some(h => path.some(p => overlaps({ x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }, h)))
       || (def.role !== 'hazard' && !replay({ ...board.level, pieces: [...board.pieces, { ...piece, id: 9999 }] }, o.inputs));
     if (o.blocking && !blocks) continue;
+    seen++;
     const zone = def.reach(piece);
     const distance = path.reduce((n, p) => Math.min(n, Math.hypot(
       Math.max(0, zone.x - p.x - PLAYER_W, p.x - zone.x - zone.w), Math.max(0, zone.y - p.y - PLAYER_H, p.y - zone.y - zone.h))), 999);

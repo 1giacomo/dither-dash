@@ -33,7 +33,7 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   if (direction === 'harder') harder(board, run, rng);
   else easier(board, run, rng, options.deaths ?? []);
   // the last word: a proof that starts from nothing
-  if (!solve(next).solved) next.pieces.splice(0, next.pieces.length, ...before);
+  if (!solve(next).solved) board.reset(before);
   return next;
 }
 
@@ -67,7 +67,7 @@ function harder(board: Board, run: Run, rng: Rng): void {
     const found = placeTrouble(b, few, g, { difficulty, ...r, blocking });
     if (!found) return null;
     b.add(found.piece);
-    const after = check(b.level, r, kept(b.level, r), found.piece);
+    const after = check(b, r, kept(b.level, r), found.piece);
     if (!after) b.remove(found.piece);
     return after;
   };
@@ -94,7 +94,7 @@ const withdrawHelp: Change = (board, run, rng) => {
 function without(board: Board, piece: Piece, run: Run): Run | null {
   const at = board.pieces.indexOf(piece);
   board.pieces.splice(at, 1);
-  const after = check(board.level, run, kept(board.level, run));
+  const after = check(board, run, kept(board.level, run));
   if (!after) board.pieces.splice(at, 0, piece);
   return after;
 }
@@ -116,7 +116,7 @@ const nastier: Change = (board, run, rng) => {
   if (!board.fits(piece, old)) return null;
   const at = board.pieces.indexOf(old);
   board.pieces[at] = piece;
-  const after = check(board.level, run, kept(board.level, run));
+  const after = check(board, run, kept(board.level, run));
   if (!after) board.pieces[at] = old;
   return after;
 };
@@ -193,7 +193,7 @@ function bridge(board: Board, run: Run | null, rng: Rng, at: Vec): Run | null {
     if (!board.fits(piece)) continue;
     if (tries++ > 6) break;
     board.add(piece);
-    const after = run ? check(board.level, run, kept(board.level, run)) : solved(board.level);
+    const after = run ? check(board, run, kept(board.level, run)) : solved(board.level);
     if (after) return after;
     if (run) board.remove(piece); else return null; // when mending, keep it and go on from there
   }
