@@ -4,12 +4,17 @@
  * Two conventions hold for the whole folder:
  *   rot    says where a piece points: 0 up, 1 right, 2 down, 3 left.
  *   range  is how many tiles it reaches beyond its own.
+ *
+ * Danger is red with near-white tips in every world. Only what is harmless
+ * takes the colors of the map: T.edge where one can stand, T.line for tracks,
+ * arms and chains. The dark rim is added around everything by `rimmed`.
  */
 import { STEP, TILE } from '../../core/constants';
-import type { Collider, ParamSpec, Piece, PieceDef, Rect, Rot, Vec } from '../../core/types';
+import type { Collider, ParamSpec, Piece, PieceDef, PieceState, Rect, Rot, Vec, View } from '../../core/types';
 import { bayer } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box } from '../kit';
 
 type G = CanvasRenderingContext2D;
@@ -87,12 +92,57 @@ export function union(a: Rect, b: Rect): Rect {
 
 // ── Drawing ───────────────────────────────────────────────────────────────
 
+/** Two sheets to draw on before it goes on screen. They only ever grow. */
+const sheets: G[] = [];
+function sheet(n: number, w: number, h: number): G {
+  const g = sheets[n] ??= document.createElement('canvas').getContext('2d')!, c = g.canvas;
+  if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+  else g.clearRect(0, 0, w, h);
+  return g;
+}
+
+/** Room around `reach` for the rim, and for pieces that shake. */
+const MARGIN = 3;
+
+/** Draw something with a 1 px dark rim, so that it stands out from any sky. `area` is where it may paint. */
+export function withRim(g: G, area: Rect, draw: (g: G) => void): void {
+  const x = Math.floor(area.x) - MARGIN, y = Math.floor(area.y) - MARGIN;
+  const w = Math.ceil(area.x + area.w) + MARGIN - x, h = Math.ceil(area.y + area.h) + MARGIN - y;
+  const picture = sheet(0, w, h), shape = sheet(1, w, h);
+  picture.save();
+  picture.translate(-x, -y);
+  draw(picture);
+  picture.restore();
+  // the same shape in one dark color
+  shape.save();
+  shape.drawImage(picture.canvas, 0, 0, w, h, 0, 0, w, h);
+  shape.globalCompositeOperation = 'source-in';
+  shape.fillStyle = T.outline;
+  shape.fillRect(0, 0, w, h);
+  shape.restore();
+  g.imageSmoothingEnabled = false;
+  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) g.drawImage(shape.canvas, 0, 0, w, h, x + dx, y + dy, w, h);
+  g.drawImage(picture.canvas, 0, 0, w, h, x, y, w, h);
+}
+
+/** The same piece with a rim around everything it draws. */
+export const rimmed = <S extends PieceState>(def: PieceDef<S>): PieceDef<S> => ({
+  ...def,
+  draw: (g, rt, view) => withRim(g, def.reach(rt.piece), sheet => def.draw(sheet, rt, view)),
+});
+
 /** Danger flickers: near white, dropping to red now and then. Steady when calm. */
-export const hot = (view: { time: number; calm: boolean }, seed: number): string =>
+export const hot = (view: View, seed: number): string =>
   view.calm || noise(Math.floor(view.time * 12), seed) > 0.18 ? COLOR.ink : COLOR.red;
 
 /** On and off a few times per second, for warnings. Always on when calm. */
-export const blink = (view: { time: number; calm: boolean }): boolean => view.calm || view.time * 7 % 1 < 0.6;
+export const blink = (view: View): boolean => view.calm || view.time * 7 % 1 < 0.6;
+
+/**
+ * The edge of a block that is about to turn on you: red, flashing near white.
+ * Steady red when calm: some worlds have a white edge, so white would not be a warning.
+ */
+export const alarm = (view: View): string => (!view.calm && blink(view) ? COLOR.ink : COLOR.red);
 
 export function dot(g: G, x: number, y: number, size: number, color: string): void {
   g.fillStyle = color;
@@ -131,7 +181,7 @@ export const mix = (colors: readonly string[], v: number, x: number, y: number):
  */
 export function drawTeeth(
   g: G, x: number, base: number, long: number, tall: number,
-  view: { time: number; calm: boolean }, { sunk = 0, dull = false } = {},
+  view: View, { sunk = 0, dull = false } = {},
 ): void {
   const wide = TILE / 2;
   for (let n = 0; n < Math.round(long / wide); n++) {
@@ -148,18 +198,18 @@ export function drawTeeth(
   }
 }
 
-/** Links from one point to another. Harmless, so it stays dark. */
+/** Links from one point to another. Harmless, so it has the color of the map. */
 export function drawChain(g: G, a: Vec, b: Vec): void {
   const long = Math.hypot(b.x - a.x, b.y - a.y), links = Math.max(1, Math.round(long / 4));
   for (let i = 0; i <= links; i++) {
-    dot(g, a.x + ((b.x - a.x) * i) / links, a.y + ((b.y - a.y) * i) / links, i % 2 ? 2 : 3, i % 2 ? COLOR.dim : COLOR.plum);
+    dot(g, a.x + ((b.x - a.x) * i) / links, a.y + ((b.y - a.y) * i) / links, i % 2 ? 2 : 3, T.line);
   }
 }
 
 const SPIN_FRAMES = 4;
 
 /** A spinning saw blade. */
-export function drawBlade(g: G, at: Vec, size: number, view: { time: number; calm: boolean }, reverse = false): void {
+export function drawBlade(g: G, at: Vec, size: number, view: View, reverse = false): void {
   const R = size / 2, teeth = Math.max(7, Math.round(size * 0.45));
   // half a tooth per frame at most, so the eye can follow it
   const frame = Math.floor(view.time * (view.calm ? 6 : 24)) % SPIN_FRAMES;
@@ -176,7 +226,7 @@ export function drawBlade(g: G, at: Vec, size: number, view: { time: number; cal
   }), at);
 }
 
-/** A dark machine block with a red frame. The gold edge says you can stand on it. */
+/** A dark machine block with a red frame. The bright edge says you can stand on it. */
 export function drawCasing(g: G, r: Rect, safeOnTop: boolean): void {
   const x = Math.round(r.x), y = Math.round(r.y);
   g.fillStyle = COLOR.crimson;
@@ -184,7 +234,7 @@ export function drawCasing(g: G, r: Rect, safeOnTop: boolean): void {
   g.fillStyle = COLOR.night;
   g.fillRect(x + 1, y + 1, r.w - 2, r.h - 2);
   if (safeOnTop) {
-    g.fillStyle = COLOR.gold;
+    g.fillStyle = T.edge;
     g.fillRect(x, y, r.w, 2);
   }
 }

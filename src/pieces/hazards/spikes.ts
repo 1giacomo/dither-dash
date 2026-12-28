@@ -18,9 +18,7 @@ export const spikes: PieceDef = {
   draw: (g, rt, view) => {
     const r = pieceRect(rt.piece), long = along(r, rt.piece.rot);
     upright(g, r, rt.piece.rot);
-    drawTeeth(g, -long / 2, -1, long, TALL - 1, view);
-    g.fillStyle = COLOR.night;
-    g.fillRect(-long / 2, -1, long, 1);
+    drawTeeth(g, -long / 2, 0, long, TALL, view);
   },
 };
 
