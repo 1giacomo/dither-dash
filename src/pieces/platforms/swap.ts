@@ -5,8 +5,11 @@ import { box, ownTiles, param } from '../kit';
 import { PLANK, plankRect } from './common';
 import { arrow, at, corners, plank, px, track } from './look';
 
-/** `was`: the player was already rising from a jump a tick ago. `t` = seconds since the last change. */
-type State = { there: boolean; was: boolean; t: number };
+/** `was`, `vy`: the player's jump and speed a tick ago. `t` = seconds since the last change. */
+type State = { there: boolean; was: boolean; vy: number; t: number };
+
+/** Going up this much faster from one tick to the next is a new jump off a wall, not a gust of wind. */
+const KICK = 90;
 
 /**
  * Every jump of the player swaps them: the ones that were there vanish and the
@@ -17,12 +20,13 @@ export const swap: PieceDef<State> = {
   size: { cols: 2, rows: 1 }, minSize: { cols: 1, rows: 1 }, maxSize: { cols: 5, rows: 1 },
   params: [{ key: 'first', label: 'There at the start (1 = yes)', min: 0, max: 1, step: 1, default: 1 }],
   reach: ownTiles,
-  create: piece => ({ there: param(piece, 'first', 1) > 0, was: false, t: 9 }),
+  create: piece => ({ there: param(piece, 'first', 1) > 0, was: false, vy: 0, t: 9 }),
   step: ({ state: s }, dt, world) => {
-    const jumping = world.player.jumping;
+    const { jumping, vy } = world.player;
     s.t += dt;
-    if (jumping && !s.was) { s.there = !s.there; s.t = 0; }
+    if (jumping && (!s.was || vy < s.vy - KICK)) { s.there = !s.there; s.t = 0; }
     s.was = jumping;
+    s.vy = vy;
   },
   colliders: ({ piece, state: s }) => s.there ? [box(plankRect(piece), 'oneway')] : [],
   draw: (g, { piece, state: s }, view) => {

@@ -223,6 +223,7 @@ describe('riding', () => {
   /** Ride for a while. Returns how far the ride went. The rider must not slip by more than a pixel. */
   function ride(w: World, seconds: number, part = 0): { x: number; y: number } {
     standOn(w, part);
+    run(w, 0.3); // landing on something that moves may slide a little
     const on = () => solids(w).find(c => c.part === part)!;
     const offset = w.player.x - on().x, xs: number[] = [], ys: number[] = [];
     run(w, seconds, keys(), () => {
@@ -408,6 +409,16 @@ describe('the jump-swap platform', () => {
     run(w, 0.1);
     run(w, 1, keys({ jump: true }));
     expect(there()).toEqual([1, 0]);
+  });
+  it('also changes with a second jump that starts before the first one is over', () => {
+    const w = worldOf(place('platform.swap'));
+    putPlayer(w, 60, 200);
+    Object.assign(w.player, { jumping: true, vy: -290 });
+    run(w, 0.15, keys({ jump: true }));
+    expect(solids(w)).toHaveLength(0);
+    Object.assign(w.player, { jumping: true, vy: -290 }); // off a wall
+    run(w, 0.1, keys({ jump: true }));
+    expect(solids(w)).toHaveLength(1);
   });
 });
 
