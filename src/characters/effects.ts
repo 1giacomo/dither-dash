@@ -5,7 +5,7 @@ import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { frameOf, type Cheer, type Creature, type Shard } from './creature';
 import { INK, MAIN, NIGHT, SHADE } from './frame';
-import type { Pose } from './pose';
+import { GLITCH, type Pose } from './pose';
 
 /** Seconds until nothing is left of a character that died. */
 export const DEATH_TIME = 0.7;
@@ -31,7 +31,7 @@ const burst = (x: number, y: number, a: number, b: number): Shard => {
  * pattern. (x, y) is where the collision box was, age is seconds since then.
  * Calm: the pixels thin out where they are.
  */
-export function drawDeathOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View, glitch = 0.35): void {
+export function drawDeathOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View, glitch = GLITCH): void {
   if (age < 0 || age >= DEATH_TIME) return;
   const left = Math.round(x), top = Math.min(Math.round(y), HEIGHT - PLAYER_H / 2); // fell out: burst at the edge
   const t = age / DEATH_TIME, tearing = !view.calm && age < TEAR_TIME;
@@ -70,7 +70,7 @@ function hop(age: number): Cheer {
 }
 
 /** A jump for joy inside a ring of sparks. Calm: happy face and resting sparks. */
-export function drawWinOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View, glitch = 0.35): void {
+export function drawWinOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View, glitch = GLITCH): void {
   const left = Math.round(x), top = Math.round(y), cx = left + PLAYER_W / 2, cy = top + 2;
   const { up, facing, stretch } = view.calm ? { up: 0, facing: 1 as const, stretch: 0 } : (c.cheer ?? hop)(age);
   // sparks fly outwards behind the character, a third of them in its own colour

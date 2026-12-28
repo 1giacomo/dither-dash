@@ -38,10 +38,22 @@ export function bend(b: Frame, pose: Pose, belly: number, pivot: number, face: r
   b.stamp(face, x + tilt(y - pose.stretch + 1, pivot, pose.lean), y - pose.stretch);
 }
 
+/** Everybody loses a slice now and then. The feet stay where they are. */
+function tear(f: Frame, pose: Pose): void {
+  if (!pose.clock) return;
+  const beat = Math.floor(pose.clock * 10);
+  for (let i = 0; i < 3; i++) {
+    if (noise(beat, 60 + i) > pose.glitch * 0.1) continue;
+    const from = -6 + Math.floor(noise(beat, 70 + i) * 15), tall = Math.floor(noise(beat, 80 + i) * 3);
+    f.slip(from, Math.min(10, from + tall), Math.round((noise(beat, 90 + i) - 0.5) * (4 + 6 * pose.glitch)) || 2);
+  }
+}
+
 export function frameOf(c: Creature, pose: Pose): Frame {
   const f = new Frame();
   c.build(f, pose);
   const inAir = pose.move === 'jump' || pose.move === 'fall' || pose.move === 'slide';
+  tear(f, pose);
   if (!inAir) f.ground();
   f.outline(inAir ? 99 : undefined);
   // the feet kick up dust on the side they slide to

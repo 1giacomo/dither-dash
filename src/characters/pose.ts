@@ -2,6 +2,9 @@ import type { PlayerState, View } from '../core/types';
 
 export type Move = 'idle' | 'walk' | 'run' | 'skid' | 'jump' | 'fall' | 'slide' | 'win' | 'hurt';
 
+/** How broken everybody is, unless told otherwise. Chosen by the user: at least 70 to 80 %. */
+export const GLITCH = 0.75;
+
 /** What PlayerState cannot tell. Everything has a sensible default. */
 export interface Extra {
   /** 0 = whole, 1 = falling to pieces. */
@@ -98,7 +101,7 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
     drag: clamp(Math.round(speed / 45), -3, 3), lift: 0, dust: 0,
     distance: p.facing * Math.round(p.x), speed: clamp(speed / 152, -1, 1), rise: p.grounded ? 0 : clamp(p.vy / 260, -1, 1),
     thud: view.calm || !p.grounded ? 0 : clamp(1 - (extra.landed ?? 9) / 0.25, 0, 1),
-    glitch: view.calm ? 0 : extra.glitch ?? 0.35, age: extra.age ?? 0,
+    glitch: view.calm ? 0 : extra.glitch ?? GLITCH, age: extra.age ?? 0,
     blink: blinkAt < 0.12 || (blinkAt > 0.26 && blinkAt < 0.36),
   };
   switch (move) {
@@ -137,6 +140,10 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
       break;
     }
     case 'slide':
+      pose.drag = 0;
+      pose.lift = 2;
+      pose.feet = [{ x: legs.stand[0] + 3, lift: 0 }, { x: legs.stand[1] + 1, lift: 4 }];
+      break;
     case 'win':
     case 'hurt':
       pose.drag = 0;

@@ -1,8 +1,10 @@
+import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
+import { now, slip } from './animals/kit';
 import { bend, leg, type Creature } from './creature';
-import { Frame, MAIN, SHADE } from './frame';
+import { Frame, INK, MAIN, NIGHT, SHADE } from './frame';
 
-/** A round little receiver: a screen for a face and one antenna that trails behind. */
+/** A round little receiver with very bad reception. */
 const BODY = [
   '...aaaaaa...',
   '.aaaaaaaaaa.',
@@ -44,7 +46,18 @@ export const blip: Creature = {
     const look = pose.move === 'jump' ? -1 : pose.move === 'fall' ? 1 : 0;
     const squeezed = pose.stretch < 0 && pose.move === 'win';
     const face = pose.move === 'win' && !squeezed ? FACE.happy : pose.move === 'hurt' ? FACE.hurt : pose.blink || squeezed ? FACE.shut : FACE.open;
-    bend(b, pose, 9, 10, face, 3, 5 + look);
+    // the picture jumps, rolls and drowns in snow
+    const gone = pose.move !== 'hurt' && now(pose, 3.4 - pose.glitch * 2, 0.1 + pose.glitch * 0.3, 0.8);
+    const roll = pose.glitch > 0.3 && now(pose, 4.7 - pose.glitch * 2, 0.3) ? Math.floor(pose.clock * 16) % 4 : 0;
+    bend(b, pose, 9, 10, gone ? [] : face, 3 + slip(pose, 12, 2), 5 + look + (roll > 1 ? -1 : roll));
+    if (gone) {
+      const beat = Math.floor(pose.clock * 18);
+      b.each((x, y, value) => {
+        if (value === NIGHT) b.set(x, y, noise(x * 3 + beat, y * 7 + beat) < 0.42 ? INK : noise(y, x + beat) < 0.3 ? MAIN : NIGHT);
+      });
+    }
     f.add(b, 0, -pose.bob);
   },
+  // switched off: collapses into a line, like an old screen
+  scatter: (x, y) => ({ wait: 0, vx: (x - 4.5) * 2.6, vy: 6 - y, fall: 0 }),
 };

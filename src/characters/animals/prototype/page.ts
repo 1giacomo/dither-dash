@@ -1,6 +1,6 @@
 import '../../../design/ui.css';
 import './page.css';
-import { ANIMALS } from '..';
+import { ANIMALS as DRAWN } from '..';
 import { PLAYER_H, PLAYER_W, STEP } from '../../../core/constants';
 import type { Collider, InputFrame, PlayerState, View } from '../../../core/types';
 import { bayer, ditherField } from '../../../design/dither';
@@ -9,8 +9,16 @@ import { stepPlayer } from '../../../motion/step-player';
 import { TUNING } from '../../../motion/tuning';
 import { createPlayer } from '../../../sim/world';
 import { facingOf, frameOf, type Creature } from '../../creature';
+import { blip } from '../../blip';
 import { drawDeathOf, drawWinOf } from '../../effects';
-import { poseOf, type Extra } from '../../pose';
+import { hex } from '../../hex';
+import { moss } from '../../moss';
+import { GLITCH, poseOf, type Extra } from '../../pose';
+
+/** The user's favourites first, then what is new, then the rest. */
+const ORDER = ['moss', 'echo', 'clip', 'bug', 'jitter', 'buffer', 'stack', 'drift', 'spike', 'alpha', 'lint', 'heap', 'leak', 'blip', 'hex'];
+const rank = (c: Creature): number => (ORDER.indexOf(c.id) + 99) % 99;
+const ANIMALS = [moss, blip, hex, ...DRAWN].sort((a, b) => rank(a) - rank(b));
 
 /** The prototype for choosing the characters. Throwaway: bundled into one file with bundle.mjs. */
 const WHO: Record<string, string> = {
@@ -23,6 +31,17 @@ const WHO: Record<string, string> = {
   clip: 'Furious crab. Its claws are not always attached.',
   bug: 'Frog at peace. Its eyes have stopped talking.',
   crash: 'Stubborn goat. Never goes around anything.',
+  moss: 'Mop of fur. More eyes in there than it admits.',
+  blip: 'Little receiver. Very bad reception.',
+  hex: 'Cut stone. Not sure about staying in one piece.',
+  buffer: 'New. Snail, still loading. Its shell comes later.',
+  drift: 'New. Dreamy jellyfish. Its arms arrive out of order.',
+  spike: 'New. Pufferfish. Takes everything personally.',
+  alpha: 'New. Chameleon, certain that nobody can see it.',
+  lint: 'New. Dust bunny. Look away and there are more.',
+  heap: 'New. Shy yak with more hair than fits.',
+  leak: 'New. Curious fish on a trip. The water gets out.',
+  stack: 'New. Three in a pile. They can’t agree on the order.',
 };
 const MOVES = { idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', slide: 'Wall slide', win: 'Win', die: 'Die' };
 const TINTS = {
@@ -36,7 +55,7 @@ const COLORS = { mixed: 'Mixed', blue: 'Blue', mint: 'Mint', violet: 'Violet' };
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'mixed', glitch = 0.35, time = 0;
+let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'mixed', glitch = GLITCH, time = 0;
 const viewNow = (): View => ({ time, calm: calm.matches });
 
 const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState, extra: Partial<Extra> = {}): void =>
@@ -77,7 +96,7 @@ showCalm();
 /** After a mouse click the keys move the animal again, instead of pressing the button once more. */
 function giveKeysBack(e: MouseEvent): void { if (e.detail) (e.currentTarget as HTMLElement).blur(); }
 
-// ── All nine ──────────────────────────────────────────────────────────────
+// ── The whole cast ──────────────────────────────────────────────────────────────
 
 const W = 48, H = 42, FLOOR = 36, AT = 22;
 function picture(w: number, h: number, floor: number, sun: [number, number, number]): HTMLCanvasElement {
@@ -183,7 +202,7 @@ function fit(): void {
   trio.forEach(place);
 }
 function place(a: Actor, i: number): void {
-  a.p = createPlayer({ x: Math.round(sw / 2 - 5 + (i - 1) * 44), y: GROUND - PLAYER_H });
+  a.p = createPlayer({ x: Math.round(sw / 2 - 5 + (i - (trio.length - 1) / 2) * Math.min(44, (sw - 60) / trio.length)), y: GROUND - PLAYER_H });
   a.p.grounded = true;
 }
 
@@ -191,13 +210,12 @@ const say = (text: string) => { $('say').innerHTML = text; };
 function toggle(id: string): void {
   const at = trio.findIndex(a => a.id === id);
   if (at >= 0) trio.splice(at, 1);
-  else if (trio.length === 3) { say('You have three already. Click one of them to let it go first.'); return; }
   else {
-    const free = TINT_NAMES.find(name => !trio.some(a => a.tint === name))!;
+    const free = TINT_NAMES[trio.length % 3]!;
     const actor: Actor = { id, tint: free, p: createPlayer({ x: 0, y: 0 }), landedAt: -9 };
     trio.push(actor);
     fit();
-    place(actor, trio.length - 1);
+    trio.forEach(place);
   }
   active = at >= 0 ? Math.min(active, Math.max(0, trio.length - 1)) : trio.length - 1;
   show();
@@ -219,11 +237,10 @@ function show(): void {
   if (trio.length) fit();
   say(trio.length
     ? '<span class="keys">A D or arrows to move, Space to jump, Shift to run. Slide down walls, jump off them.</span>'
-    : 'Pick up to three animals to see them here at game size.');
+    : 'Pick the ones you want to keep, as many as you like. They show up here at game size.');
 }
 $('swap').onclick = e => {
-  const first = trio[0]!.tint;
-  trio.forEach((a, i) => { a.tint = trio[i + 1]?.tint ?? (trio.length === 3 ? first : TINT_NAMES.find(n => !trio.some((o, k) => k !== i && o.tint === n))!); });
+  trio.forEach(a => { a.tint = TINT_NAMES[(TINT_NAMES.indexOf(a.tint) + 1) % 3]!; });
   show();
   giveKeysBack(e);
 };
@@ -292,7 +309,7 @@ function drawStage(): void {
 
 try {
   for (const [id, was] of JSON.parse(localStorage.getItem('dither-characters') ?? '[]') as [string, Tint][]) {
-    if (ANIMALS.some(a => a.id === id) && was in TINTS && trio.length < 3) trio.push({ id, tint: was, p: createPlayer({ x: 0, y: 0 }), landedAt: -9 });
+    if (ANIMALS.some(a => a.id === id) && was in TINTS) trio.push({ id, tint: was, p: createPlayer({ x: 0, y: 0 }), landedAt: -9 });
   }
 } catch { /* start empty */ }
 show();
