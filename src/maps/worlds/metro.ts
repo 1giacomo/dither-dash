@@ -11,6 +11,7 @@ const TUNNEL = { top: 178, rail: 250 };
 
 export function backdrop(g: G): void {
   const [black, dim, tile, frame, steel, lamp, green, orange] = T.sky as readonly string[] as [string, string, string, string, string, string, string, string];
+  px(g, black, 0, 0, 512, 288);
   // tiled walls, brighter under the lamps
   paint(g, [black, dim, tile, frame], (x, y) => {
     const floor = y < 72 ? 16 : 82, row = Math.floor(y / 8), ix = (x + (row & 1) * 8) % 16;
@@ -106,9 +107,17 @@ const car = once(() => sprite(CAR, 64, g => {
   px(g, black, 0, 6, 1, 50);
 }));
 
+const BEAMS = 8;
+/** Its headlight in the dusty tunnel, reaching further in each frame. */
+const beams = once(() => Array.from({ length: BEAMS }, (_, f) => sprite(400, 78, g =>
+  paint(g, [null, T.sky[5]!], (x, y) => {
+    const reach = 90 + f * 42, half = 9 + x * 0.09, off = Math.abs(y - 40);
+    return (0.12 + f * 0.05) * ease(reach, 0, x) * ease(half, half * 0.3, off);
+  }, { x: 0, y: 0, w: 400, h: 78 }))));
+
 /** The last train. It doesn't stop, and the picture hardly survives it. */
 export function scene(g: G, { time, calm }: View): void {
-  const y = 187, every = 11, dark = T.sky[0], lamp = T.sky[5]!;
+  const y = 187, every = 11, dark = T.sky[0];
   if (calm) { // it waits at the platform
     for (let i = 0; i < 4; i++) g.drawImage(car(), -30 + i * CAR, y);
     columns(g);
@@ -116,8 +125,7 @@ export function scene(g: G, { time, calm }: View): void {
   }
   const at = time % every, PASS = 2.4;
   if (at > every - 0.9) { // its light comes first
-    const near = ease(every - 0.9, every, at);
-    for (let i = 0; i < 6; i++) dots(g, lamp, 0.06 + near * 0.1, 0, 196 + i * 4, (40 + near * 130) * (1 - i * 0.12), 44 - i * 8);
+    g.drawImage(beams()[Math.floor(ease(every - 0.9, every, at) * (BEAMS - 0.01))]!, 0, 178);
     columns(g);
   }
   if (at < PASS) {

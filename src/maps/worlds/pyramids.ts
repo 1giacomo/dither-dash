@@ -66,7 +66,7 @@ const CAMEL = [
 export function scene(g: G, { time, calm }: View): void {
   const dark = T.sky[5]!, sand = T.sky[6]!;
   for (let i = 0; i < 4; i++) {
-    const x = wrap((calm ? 0 : time * 5) + 60 - i * 19, 560) - 24;
+    const x = wrap((calm ? 0 : time * 5) + 170 - i * 19, 560) - 24;
     const step = calm ? 0 : Math.floor(time * 3 + i) % 2;
     stamp(g, CAMEL, x, crest(x + 6) - 16 - step, { '#': dark });
   }

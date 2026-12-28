@@ -18,7 +18,7 @@ export function backdrop(g: G): void {
     const depth = (y - HORIZON) / 82;
     if (depth < 0.04) return null;
     const lane = Math.abs(wrap((x - 256) / (0.12 + depth) + 32, 64) - 32), across = Math.log(depth + 0.05) * 5;
-    const line = lane < 0.7 / (0.1 + depth) || wrap(across, 1) < 0.1 + 0.05 / (depth + 0.1) * 0.4;
+    const line = depth > 0.17 && lane < 0.7 / (0.1 + depth) || wrap(across, 1) < 0.1 + 0.05 / (depth + 0.1) * 0.4;
     return line ? 0.75 + 0.35 * (1 - depth) : null;
   }, { x: 0, y: HORIZON, w: 512, h: 82 });
   px(g, magenta, 0, HORIZON, 512, 1);
