@@ -1,11 +1,11 @@
 import type { PieceDef } from '../../core/types';
 import { pieceRect } from '../../core/geometry';
-import { ditherRect } from '../../design/dither';
-import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, ownTiles, param } from '../kit';
+import { absent, cracks, dissolves, strain } from './breaking';
 import { WARNING, isFree } from './common';
-import { at, blinkOn, block, debris, px, shake, trace } from './look';
+import { at, boxShape, shake, solid, warning, type Edge } from './look';
+import { look } from './material';
 
 const WHOLE = 0, BREAKING = 1, GONE = 2;
 /**
@@ -13,6 +13,20 @@ const WHOLE = 0, BREAKING = 1, GONE = 2;
  * this tick and the one before. `air`: the player was in the air when the tick began.
  */
 type State = { phase: number; t: number; hits: number; on: boolean; was: boolean; air: boolean };
+
+const darker = (color: string): string => color === T.light ? T.mid : color === T.mid ? T.dark : T.deep;
+
+/** A cross in a frame, filled with whatever the world is made of. Soft things only get the cross. */
+const frame = (w: number, h: number) => (x: number, y: number, color: string): string => {
+  const { soft } = look(), side = Math.min(x, w - 1 - x, h - 1 - y, y - 2);
+  // how far from the two diagonals of what is inside the frame
+  const across = ((x - 4.5) / (w - 10)) * (h - 12) + 6.5;
+  const off = Math.min(Math.abs(y - across), Math.abs(y - (h + 1 - across)));
+  if (soft) return side < 3 || off >= 2.2 ? color : off < 1.1 ? T.deep : T.light;
+  if (side < 2) return side === 0 && (y === h - 1 || x === w - 1) ? T.mid : T.light;
+  if (side === 2) return T.deep;
+  return off < 1.1 ? T.light : off < 2.2 ? T.deep : darker(color);
+};
 
 /** Walking over it does nothing. Landing on it does. */
 export const crate: PieceDef<State> = {
@@ -43,37 +57,19 @@ export const crate: PieceDef<State> = {
     s.on = true;
   },
   draw: (g, { piece, state: s }, view) => {
-    const r = pieceRect(piece), back = param(piece, 'back', 5);
+    const r = pieceRect(piece), seed = piece.id, back = param(piece, 'back', 5);
+    const body = (dress: { edge?: Edge; wear?: number }) => at(g, r.x, r.y, () =>
+      solid(g, 'crate', r.h, boxShape(r.w, r.h), 'courses', { seed, ...dress }, frame(r.w, r.h)));
     if (s.phase === GONE) {
-      if (back > 0) trace(g, r, 1 - (back - s.t) / WARNING);
-      if (s.t < 0.7) debris(g, r, s.t, piece.id, view);
+      absent(g, r, s.t, back > 0 ? back - s.t : Infinity, seed, view, body);
       return;
     }
-    const breaking = s.phase === BREAKING;
-    at(g, r.x + (breaking ? shake(view, piece.id) : 0), r.y, () => {
-      block(g, r.w, r.h);
-      // a frame and a cross: the only wooden thing around
-      for (let y = 5; y < r.h - 3; y += 4) px(g, COLOR.crimson, 3, y, r.w - 6);
-      const inner = r.h - 7;
-      for (let y = 0; y < inner; y++) {
-        const x = 3 + Math.round((y / (inner - 1)) * (r.w - 8));
-        for (const at of [x, r.w - 2 - x]) { px(g, COLOR.night, at - 1, y + 4, 4); px(g, COLOR.gold, at, y + 4, 2); }
-      }
-      px(g, COLOR.night, 2, 3, r.w - 4);
-      px(g, COLOR.night, 2, r.h - 3, r.w - 4);
-      px(g, COLOR.night, 2, 3, 1, r.h - 5);
-      px(g, COLOR.night, r.w - 3, 3, 1, r.h - 5);
-      if (breaking && blinkOn(view)) px(g, COLOR.ink, 0, 0, r.w, 2);
-      // one more crack for every landing
-      for (let i = 0; i < s.hits * 2 * piece.cols; i++) {
-        let x = 2 + noise(piece.id, i) * (r.w - 4);
-        const long = (0.35 + 0.65 * noise(i, piece.id)) * r.h * (breaking ? 1 : 0.7);
-        for (let y = 0; y < long; y++) {
-          px(g, COLOR.night, x, y, breaking ? 2 : 1);
-          x = Math.max(1, Math.min(r.w - 3, x + Math.round((noise(i + 7, y) - 0.5) * 2.4)));
-        }
-      }
-      if (breaking) ditherRect(g, { x: 0, y: 0, w: r.w, h: r.h }, COLOR.night, 0.15 + 0.35 * (s.t / WARNING));
+    const breaking = s.phase === BREAKING, broken = breaking ? s.t / WARNING : 0, hurt = s.hits / param(piece, 'hits', 2);
+    if (breaking) strain(g, r, broken, seed, view);
+    at(g, breaking ? shake(view, seed) : 0, 0, () => {
+      body({ edge: breaking ? warning(view) : 'edge', wear: dissolves() ? hurt * 0.35 + broken * 0.3 : broken * 0.35 });
+      // more cracks after every landing
+      if (s.hits) at(g, r.x, r.y, () => cracks(g, r.w, r.h, breaking ? 1 : 0.35 + hurt * 0.4, seed, 6));
     });
   },
 };

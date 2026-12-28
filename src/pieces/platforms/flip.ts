@@ -1,11 +1,11 @@
 import type { Piece, PieceDef, Rect, Vec } from '../../core/types';
 import { TILE } from '../../core/constants';
-import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box, param } from '../kit';
-import { barBoxes, drawBar } from './bar';
+import { drawBar } from './bar';
 import { PHASE, TURN, WARNING, ease, into, isFree, turnOf } from './common';
-import { at, block, blinkOn, corners, hub, px, shake } from './look';
+import { at, block, blinkOn, corners, hub, px, shake, warning } from './look';
 
 /** `solid` turns true after a turn, as soon as the player is out of the way. */
 type State = { t: number; solid: boolean };
@@ -54,22 +54,22 @@ export const flip: PieceDef<State> = {
   },
   draw: (g, { piece, state: s }, view) => {
     const c = middle(piece), { quarters, left, place } = clock(piece, s.t), warns = left > 0 && left < WARNING;
-    if (place) {
-      const next = place.w > place.h ? wall(piece) : floor(piece);
-      corners(g, next, warns && blinkOn(view) ? COLOR.ink : COLOR.dim);
-      at(g, place.x + (warns ? shake(view, piece.id) : 0), place.y, () => {
-        block(g, place.w, place.h);
-        // studs along the middle: heavier than a plank
-        for (let o = 8; o < long(piece); o += 8) px(g, COLOR.night, place.w > place.h ? o - 1 : 3, place.w > place.h ? 4 : o - 1, 2, 2);
-        if (warns && blinkOn(view)) px(g, COLOR.ink, 0, 0, place.w, 2);
-        if (!s.solid) ditherRect(g, { x: 0, y: 0, w: place.w, h: place.h }, COLOR.night, 0.6); // waits for you to step out
-      });
-    } else {
-      const angle = (turnOf(piece) * quarters * Math.PI) / 2;
-      drawBar(g, barBoxes(c.x, c.y, long(piece), THICK, angle), () => false); // nothing to stand on while it turns
+    if (!place) {
+      drawBar(g, c, long(piece), THICK, (turnOf(piece) * quarters * Math.PI) / 2, () => false); // nothing to stand on while it turns
+      hub(g, c.x, c.y);
+      return;
     }
-    hub(g, c.x, c.y, warns && blinkOn(view) ? COLOR.ink : COLOR.gold);
-    if (place === null || place.w < place.h) return;
-    px(g, warns && blinkOn(view) ? COLOR.ink : COLOR.gold, c.x - 4, place.y, 8, 2); // the edge runs on across the hub
+    const flat = place.w > place.h, light = warns && blinkOn(view) ? COLOR.ink : COLOR.gold;
+    corners(g, flat ? wall(piece) : floor(piece), warns && blinkOn(view) ? COLOR.ink : T.line);
+    if (!flat) hub(g, c.x, c.y);
+    at(g, place.x + (warns ? shake(view, piece.id) : 0), place.y, () => {
+      // full of holes until you step out of the way
+      block(g, place.w, place.h, 'courses', { seed: piece.id, edge: !s.solid ? 'ghost' : warns ? warning(view) : 'edge', wear: s.solid ? 0 : 0.6 });
+      // studs along the middle: heavier than a plank
+      for (let o = 8; o < long(piece); o += 8) if (o !== long(piece) / 2) px(g, COLOR.panel, flat ? o - 1 : 3, flat ? 4 : o - 1, 2, 2);
+      const x = place.w / 2, y = place.h / 2;
+      px(g, COLOR.panel, x - 3, flat ? 2 : y - 3, 6, flat ? 5 : 6);
+      px(g, light, x - 1, y - (flat ? 0 : 1), 2, 2);
+    });
   },
 };

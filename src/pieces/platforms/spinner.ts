@@ -2,9 +2,9 @@ import type { Collider, Piece, PieceDef, Vec } from '../../core/types';
 import { STEP, TILE } from '../../core/constants';
 import { COLOR } from '../../design/palette';
 import { param } from '../kit';
-import { barBoxes, barSpots, drawBar, holding } from './bar';
+import { barSpots, drawBar, holding } from './bar';
 import { PHASE, PLANK, TURN, WARNING, ease, into, turnOf } from './common';
-import { arrow, blinkOn, hub, px } from './look';
+import { at, blinkOn, hub, plank, px, ring, sign, warning } from './look';
 
 type State = { t: number };
 
@@ -52,20 +52,20 @@ export const spinner: PieceDef<State> = {
   },
   draw: (g, { piece, state: s }, view) => {
     const c = middle(piece), { angle, untilTurn } = clock(piece, s.t), half = long(piece) / 2;
-    // the circle its tips draw
-    const dots = Math.round(half / 1.6);
-    for (let i = 0; i < dots; i++) {
-      const a = (i / dots) * 2 * Math.PI;
-      px(g, COLOR.dim, c.x + Math.cos(a) * (half - 1), c.y + Math.sin(a) * (half - 1));
+    ring(g, c, half - 1, half - 1);
+    if (untilTurn <= 0) {
+      drawBar(g, c, long(piece), PLANK, angle, holding(barSpots(long(piece), PLANK).length, angle));
+      hub(g, c.x, c.y + 1);
+      return;
     }
-    const bar = barBoxes(c.x, c.y, long(piece), PLANK, angle);
-    drawBar(g, bar, holding(bar.length, angle));
-    const warns = untilTurn > 0 && untilTurn < WARNING;
-    hub(g, c.x, c.y + 1, warns && blinkOn(view) ? COLOR.ink : warns ? COLOR.crimson : COLOR.gold);
-    if (untilTurn > 0) px(g, COLOR.gold, c.x - 4, c.y - 3, 8, 2);
-    // a mark on each arm shows which way it goes
-    if (untilTurn > 0) for (const side of [-1, 1]) {
-      arrow(g, side === turnOf(piece) ? 'down' : 'up', c.x + side * (half - 9), c.y + 1, warns && blinkOn(view) ? COLOR.ink : COLOR.night);
-    }
+    const warns = untilTurn < WARNING, edge = warns ? warning(view) : 'edge', light = warns && blinkOn(view) ? COLOR.ink : COLOR.gold;
+    hub(g, c.x, c.y + 1);
+    at(g, c.x - half, c.y - PLANK / 2, () => {
+      plank(g, long(piece), { edge });
+      px(g, COLOR.panel, half - 3, 2, 6, 4); // the hub's face, below the edge
+      px(g, light, half - 1, 3, 2, 2);
+      // a mark on each arm shows which way it goes
+      for (const side of [-1, 1]) sign(g, half + side * (half - 9), [side === turnOf(piece) ? 'down' : 'up'], light);
+    });
   },
 };
