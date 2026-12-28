@@ -10,6 +10,8 @@ import { drawWorld } from './render';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
 
+type Draw = (g: CanvasRenderingContext2D, view: View) => void;
+
 export class Game implements GameApi {
   level!: Level;
   world!: World;
@@ -19,7 +21,8 @@ export class Game implements GameApi {
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
   private g: CanvasRenderingContext2D;
-  private overlays = new Set<(g: CanvasRenderingContext2D, view: View) => void>();
+  private underlays = new Set<Draw>();
+  private overlays = new Set<Draw>();
   private listeners = new Map<keyof GameEvents, Set<(value: any) => void>>();
   private last = 0;
   private owed = 0;
@@ -75,7 +78,11 @@ export class Game implements GameApi {
     const r = this.canvas.getBoundingClientRect();
     return { x: ((clientX - r.left) / r.width) * WIDTH, y: ((clientY - r.top) / r.height) * HEIGHT };
   }
-  overlay(draw: (g: CanvasRenderingContext2D, view: View) => void) {
+  underlay(draw: Draw) {
+    this.underlays.add(draw);
+    return () => void this.underlays.delete(draw);
+  }
+  overlay(draw: Draw) {
     this.overlays.add(draw);
     return () => void this.overlays.delete(draw);
   }
@@ -118,7 +125,7 @@ export class Game implements GameApi {
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
     const view: View = { time: this.time, calm: this.calm.matches };
-    drawWorld(this.g, this.world, this.character, view);
+    drawWorld(this.g, this.world, this.character, view, this.underlays);
     if (!view.calm) glitch(this.g, this.tear, this.time);
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };

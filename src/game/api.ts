@@ -34,6 +34,8 @@ export interface GameApi {
   stepOnce(): void;
   /** Mouse position → level pixels. */
   toLevel(clientX: number, clientY: number): Vec;
+  /** Draw between the scenery and the level, every frame. Returns a function that removes it. */
+  underlay(draw: (g: CanvasRenderingContext2D, view: View) => void): () => void;
   /** Draw on top of the level, every frame. Returns a function that removes it. */
   overlay(draw: (g: CanvasRenderingContext2D, view: View) => void): () => void;
   on<K extends keyof GameEvents>(type: K, listener: (value: GameEvents[K]) => void): () => void;

@@ -2,6 +2,7 @@ import { COLS, HEIGHT, PLAYER_H, PLAYER_W, ROWS, TILE, WIDTH } from '../core/con
 import { goalRect, pieceRect } from '../core/geometry';
 import type { Collider, Piece, Rect, View } from '../core/types';
 import { ditherRect } from '../design/dither';
+import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
 import { T, type Theme } from '../design/theme';
@@ -51,16 +52,29 @@ function tag(g: G, text: string, r: Rect, color: string, plate: string): void {
   drawText(g, text, x + 3, y + 2, color);
 }
 
+/** Tiles along one side of a block of the grid. */
+const BLOCK = 4;
 let grid: { theme: Theme; picture: HTMLCanvasElement } | null = null;
-/** Light and dark dots in turn along the edges of the tiles. */
-function drawGrid(g: G): void {
+
+/**
+ * Squared paper behind the level: a solid line around every block of 4 × 4
+ * tiles, dashes around the tiles inside. In `T.line`, which shows on every sky.
+ */
+export function drawGrid(g: G): void {
   if (grid?.theme !== T) {
     const picture = document.createElement('canvas');
     picture.width = WIDTH; picture.height = HEIGHT;
     const p = picture.getContext('2d')!;
-    const dot = (x: number, y: number, along: number) => { p.fillStyle = along % 8 ? T.outline : COLOR.dim; p.fillRect(x, y, 1, 1); };
-    for (let col = 1; col < COLS; col++) for (let y = 0; y < HEIGHT; y += 4) dot(col * TILE, y, y);
-    for (let row = 1; row < ROWS; row++) for (let x = 0; x < WIDTH; x += 4) dot(x, row * TILE, x);
+    p.fillStyle = T.line;
+    const line = (index: number, length: number, seed: number, plot: (along: number, slip: number) => void) => {
+      for (let i = 0; i < length; i++) {
+        // drawn by hand: now and then the pen slips to the other side of the tile's edge
+        const slip = noise(Math.floor(i / 26 + noise(index, seed)), index + seed) < 0.4 ? 1 : 0;
+        if (index % BLOCK === 0 || i % 4 < 2) plot(i, slip);
+      }
+    };
+    for (let col = 1; col < COLS; col++) line(col, HEIGHT, 50, (y, slip) => p.fillRect(col * TILE - slip, y, 1, 1));
+    for (let row = 1; row < ROWS; row++) line(row, WIDTH, 90, (x, slip) => p.fillRect(x, row * TILE - slip, 1, 1));
     grid = { theme: T, picture };
   }
   g.drawImage(grid.picture, 0, 0);
@@ -160,7 +174,6 @@ function drawRoute(g: G, ed: Editor, view: View): void {
 
 export function drawOverlay(g: G, ed: Editor, view: View): void {
   const editing = ed.game.mode === 'edit';
-  if (editing) drawGrid(g);
   if (ed.showColliders) {
     if (editing) ditherRect(g, { x: 0, y: 0, w: WIDTH, h: HEIGHT }, T.outline, 0.75); // so the lines stand out
     drawColliders(g, worldColliders(ed.game.world).colliders);
