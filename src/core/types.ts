@@ -44,6 +44,14 @@ export interface PlayerState {
   wallCoyote: number;
   /** Seconds in which steering back after a wall jump is weaker. Negative = the wall was on the left. */
   kick: number;
+  /** Speed of a leap from one wall across to another, which carries the player over by itself. 0 = no leap. */
+  leap: number;
+  /** Seconds left for it, or to still turn a wall jump into one. Negative = to the left. */
+  leapTime: number;
+  /** The direction key still held from before the wall jump, which does not count during a leap. */
+  stale: -1 | 0 | 1;
+  /** Seconds for which the wall at the end of a leap holds the player without a key. Negative = it is on the left. */
+  cling: number;
   /** Speed of the moving ground or wall touched last, and seconds for which it outlives their stopping. */
   liftX: number; liftY: number; lift: number;
   /** Upward speed the last jump added: letting go early takes back no more than that. */

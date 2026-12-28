@@ -556,6 +556,153 @@ describe('wall jumps', () => {
   });
 });
 
+// ── From wall to wall ─────────────────────────────────────────────────────
+
+/** Two tall walls, `tiles` apart. The left one ends at x = 200. */
+const LEFT_WALL = 200;
+const shaft = (tiles: number, ...more: Thing[]) =>
+  [still(LEFT_WALL - 40, -4000, 40, 6000), still(LEFT_WALL + tiles * TILE, -4000, 40, 6000), ...more];
+/** Sliding down the right one, with → held. */
+const inShaft = (tiles: number, ...more: Thing[]) =>
+  new Scene(shaft(tiles, ...more), LEFT_WALL + tiles * TILE - W, 100, { vy: 40 }).step('right', 4);
+const atWall = (s: Scene, tiles: number) => s.player.x < LEFT_WALL + 0.1 ? -1 : s.player.x > LEFT_WALL + tiles * TILE - W - 0.1 ? 1 : 0;
+
+describe('jumping between two walls', () => {
+  /**
+   * Climbs with jump, 4 ticks after reaching each wall. `keys` says what is held `ticks` after
+   * the last jump, which went from the wall `side`. Returns the tiles won per jump.
+   */
+  const zigzag = (tiles: number, hold: number, keys: (ticks: number, side: number) => string): number => {
+    const s = inShaft(tiles), heights: number[] = [];
+    let side = 1, since = 0, ticks = 99;
+    for (let i = 0; i < 600 && heights.length < 9; i++) {
+      since = atWall(s, tiles) === side ? since + 1 : 0;
+      if (since > 4 && ticks > hold) { heights.push(s.player.y); ticks = 0; side = -side; }
+      s.step(keys(ticks, -side) + (ticks < hold ? ' jump' : ''));
+      ticks++;
+    }
+    expect(heights, `${tiles} tiles: gets across every time`).toHaveLength(9);
+    return (heights[2]! - heights[8]!) / 6 / TILE;
+  };
+  const towards = (side: number) => (side > 0 ? 'right' : 'left');
+
+  it('needs nothing but jump, up to 6 tiles apart, walking or running', () => {
+    for (const tiles of [1.5, 2, 3, 4, 5, 6]) for (const run of ['', ' run']) {
+      const won = zigzag(tiles, 14, () => run);
+      expect(won, `${tiles} tiles${run}`).toBeGreaterThan(1.3);
+      expect(won, `${tiles} tiles${run}`).toBeLessThan(2.2);
+    }
+  });
+  it('works whenever the direction key changes, early or late', () => {
+    for (const tiles of [2, 3, 4, 5]) for (const late of [0, 3, 6, 9, 12]) {
+      const won = zigzag(tiles, 14, (ticks, side) => towards(ticks < late ? side : -side));
+      expect(won, `${tiles} tiles, ${late} ticks late`).toBeGreaterThan(1.3);
+    }
+  });
+  it('works with quick taps', () => {
+    for (const tiles of [2, 3, 4]) expect(zigzag(tiles, 4, () => ''), `${tiles} tiles`).toBeGreaterThan(0.9);
+  });
+  it('takes about the same time across any width, and arrives near the top of the arc', () => {
+    for (const tiles of [2, 3, 4, 5, 6]) {
+      const s = inShaft(tiles).step('jump'), ticks = 1 + s.until('jump', () => atWall(s, tiles) === -1);
+      expect(ticks, `${tiles} tiles`).toBeGreaterThanOrEqual(12);
+      expect(ticks, `${tiles} tiles`).toBeLessThanOrEqual(24);
+      expect(Math.abs(s.player.vy), `${tiles} tiles`).toBeLessThan(120);
+    }
+  });
+  it('remembers a jump pressed while still on the way', () => {
+    const s = inShaft(4).step('jump', 5).step('', 4).step('jump', 16); // 0.15 s too early
+    expect(s.all.filter(e => e === 'walljump')).toHaveLength(2);
+  });
+  it('understands turning back just before the wall, together with jump', () => {
+    const s = inShaft(4).step('left jump', 14), left = () => s.player.x - LEFT_WALL;
+    s.until('left', () => left() < 12);
+    s.step('right', 2).step('right jump', 14);
+    expect(s.all.filter(e => e === 'walljump')).toHaveLength(2);
+    expect(s.player.x).toBeGreaterThan(LEFT_WALL + 20);
+  });
+  it('still turns round at once when a key is pressed anew on the way', () => {
+    const s = inShaft(5).step('jump', 8), vx = s.player.vx;
+    s.step('right jump', 2);
+    expect(s.player.vx).toBeGreaterThan(vx + 40);
+    s.until('right', () => atWall(s, 5) === 1);
+  });
+  it('leaves climbing one of the two walls alone', () => {
+    const one = new Scene([still(LEFT_WALL + 48, -4000, 40, 6000)], LEFT_WALL + 48 - W, 100, { vy: 40 }).step('right', 4), two = inShaft(3);
+    for (let i = 0; i < 240; i++) {
+      const held = `right${i % 30 < 14 ? ' jump' : ''}`;
+      one.step(held); two.step(held);
+      expect([two.player.x, two.player.y], `tick ${i}`).toEqual([one.player.x, one.player.y]);
+    }
+    expect(two.player.y).toBeLessThan(50);
+  });
+  it('lets the other wall catch the player without any key', () => {
+    const s = inShaft(3).step('jump', 10);
+    s.until('', () => s.player.sliding);
+    s.step('', 60);
+    expect([s.player.sliding, s.player.wall]).toEqual([true, -1]);
+    expect(s.player.vy).toBeCloseTo(T.wallSlide, 6);
+  });
+  it('lets go of that wall soon when the old key still pulls away, and at once for a new press', () => {
+    /** Leaps to the left wall with → held all the way, after coming from there. */
+    const arrive = () => {
+      const s = inShaft(3).step('jump', 10); // to the left wall
+      s.until('', () => s.player.sliding);
+      s.step('left jump', 10);               // and back, with ← still held
+      s.until('left', () => atWall(s, 3) === 1);
+      return s;
+    };
+    const s = arrive(), ticks = s.until('left', () => atWall(s, 3) !== 1);
+    expect(ticks * STEP).toBeGreaterThan(T.cling - 0.02);
+    expect(ticks * STEP).toBeLessThan(T.cling + 0.05);
+    const fresh = arrive().step('').step('left', 2);
+    expect(atWall(fresh, 3)).toBe(0);
+  });
+  it('is an ordinary wall jump when there is nothing to hold on to on the other side', () => {
+    const plain = beside(0, { vy: 40 }).step('right', 4).step('jump').player.vx;
+    const from = (...things: Thing[]) => beside(0, { vy: 40 }, wall(), ...things).step('right', 4).step('jump').player.vx;
+    expect(from(still(WALL - 64 - 16, 60, 16, 16)), 'a single block').toBe(plain);
+    expect(from(still(WALL - 64 - 6, -2000, 6, 4000, { kind: 'oneway' })), 'one-way platforms').toBe(plain);
+    expect(from(still(WALL - 8 * TILE - 40, -2000, 40, 4000)), 'too far').toBe(plain);
+    expect(from(still(WALL - 5 * TILE - 40, -2000, 40, 4000)), 'a real wall').not.toBe(plain);
+  });
+  it('does not carry anybody into something deadly', () => {
+    const spikes = still(LEFT_WALL, 40, 8, 48, { kind: 'hazard' });
+    expect(inShaft(5).step('jump').player.leap).toBeLessThan(0);
+    expect(inShaft(5, spikes).step('jump').player.leap).toBe(0);
+  });
+  it('reaches a wall that moves', () => {
+    for (const vx of [-50, 50]) {
+      const s = new Scene([wall(), gliding({ x: WALL - 80 - 40, y: -2000, w: 40, h: 4000 }, vx, 0)], WALL - W, 100, { vy: 40 }).step('right', 4).step('jump', 10);
+      expect(s.until('', () => s.player.wall === -1 && s.player.sliding, 60), `${vx}`).toBeLessThan(40);
+    }
+  });
+});
+
+describe('holding jump on a wall', () => {
+  /** Reaches the wall falling, with these keys. */
+  const slide = (keys: string, then = keys) => { const s = beside(6, { vy: 60, jumpHeld: true }).step(`right ${keys}`, 25); s.step(`right ${then}`, 10); return s; };
+  it('slows the slide down while the key from the last jump stays down', () => {
+    expect(slide('').player.vy).toBeCloseTo(T.wallSlide, 6);
+    expect(slide('jump').player.vy).toBeCloseTo(T.wallSlideHeld, 6);
+    expect(T.wallSlideHeld).toBeLessThan(T.wallSlide / 3);
+    expect(slide('jump').all, 'no jump').toEqual([]);
+  });
+  it('slides on normally after letting go, and the next press jumps', () => {
+    const s = slide('jump', '');
+    expect(s.player.vy).toBeCloseTo(T.wallSlide, 6);
+    expect(s.step('right jump').events[0]).toMatchObject({ type: 'walljump' });
+  });
+  it('still goes down fast with down', () => {
+    expect(slide('jump down').player.vy).toBeCloseTo(T.wallSlideFast, 6);
+  });
+  it('works on the wall a leap ends at', () => {
+    const s = inShaft(3).step('jump', 60);
+    expect([s.player.sliding, s.player.wall]).toEqual([true, -1]);
+    expect(s.player.vy).toBeCloseTo(T.wallSlideHeld, 6);
+  });
+});
+
 // ── One-way platforms ─────────────────────────────────────────────────────
 
 describe('one-way platforms', () => {

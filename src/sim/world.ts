@@ -11,7 +11,7 @@ export function createPlayer(at: Vec): PlayerState {
     grounded: false, groundPiece: -1, groundPart: 0,
     coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false,
     wall: 0, sliding: false, landed: 1000,
-    wallCoyote: 0, kick: 0, liftX: 0, liftY: 0, lift: 0, boost: 0, bump: 0, bumpTime: 0,
+    wallCoyote: 0, kick: 0, leap: 0, leapTime: 0, stale: 0, cling: 0, liftX: 0, liftY: 0, lift: 0, boost: 0, bump: 0, bumpTime: 0,
     dead: false, finished: false,
   };
 }
