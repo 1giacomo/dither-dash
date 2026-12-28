@@ -3,6 +3,8 @@
  * against this file, so changing something here affects everybody.
  */
 
+import type { Theme } from '../design/theme';
+
 export interface Vec { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Tile coordinates: column and row, from the top left. */
@@ -34,6 +36,21 @@ export interface PlayerState {
   wall: -1 | 0 | 1;
   /** Slowed down by pressing against that wall while falling. */
   sliding: boolean;
+  /** Seconds since the last landing, still growing in the air. Large when there was none yet. For drawing only. */
+  landed: number;
+
+  // Memory of the movement code. Nothing else needs to read these.
+  /** Seconds in which a wall just left still counts for a jump. Negative = it was on the left. */
+  wallCoyote: number;
+  /** Seconds in which steering back after a wall jump is weaker. Negative = the wall was on the left. */
+  kick: number;
+  /** Speed of the moving ground or wall touched last, and seconds for which it outlives their stopping. */
+  liftX: number; liftY: number; lift: number;
+  /** Upward speed the last jump added: letting go early takes back no more than that. */
+  boost: number;
+  /** Speed lost at a wall, and seconds in which it comes back if the wall ends. */
+  bump: number; bumpTime: number;
+
   dead: boolean;
   finished: boolean;
 }
@@ -121,8 +138,14 @@ export interface PieceDef<S extends PieceState = PieceState> {
   params?: ParamSpec[];
   /** Must rest against something solid on the side its rotation points away from (spikes). */
   needsSurface?: boolean;
-  /** Every pixel it can ever reach, moving parts included. Keeps pieces from overlapping. */
+  /** Every pixel it can ever reach, moving parts and its effect on the player included. */
   reach(piece: Piece): Rect;
+  /**
+   * Where its solid and deadly parts can get to. Keeps pieces from overlapping.
+   * Only needed when that is much less than reach(): a black hole pulls from far
+   * away, a portal has two ends with nothing in between. Default: [reach(piece)].
+   */
+  occupies?(piece: Piece): Rect[];
   create(piece: Piece): S;
   /** Advance by dt. Change rt.state only. */
   step?(rt: PieceRuntime<S>, dt: number, world: World): void;
@@ -157,8 +180,16 @@ export interface MapDef {
   /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
   starts: Tile[];
   goals: Tile[];
+  /** Its colors and material. */
+  theme: Theme;
   /** Painted once into a WIDTH × HEIGHT canvas behind everything. */
   backdrop(g: CanvasRenderingContext2D): void;
+  /**
+   * Things that move behind the level: a train, clouds, leaves. Drawn every frame
+   * on top of the backdrop, so keep it cheap. Must not look like something to
+   * stand on or to fear. When view.calm is true, nothing rushes or flashes.
+   */
+  scene?(g: CanvasRenderingContext2D, view: View): void;
 }
 
 /** One complete, playable scenario. Plain data, safe to JSON.stringify. */

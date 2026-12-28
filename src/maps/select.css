@@ -1,0 +1,8 @@
+/* The map menu. Buttons and colours come from ../design/ui.css. */
+.map-select { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; }
+.map-select .button {
+  display: grid; gap: 6px; align-content: start; justify-items: start;
+  padding: 8px; text-align: left;
+}
+/* Shown at its own size, so every pixel of the pattern stays a whole pixel. */
+.map-select canvas { display: block; width: 128px; height: 72px; image-rendering: pixelated; background: var(--night); }

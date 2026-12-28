@@ -12,7 +12,7 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 | Folder | Owns |
 |---|---|
 | `src/core` | Contracts, constants, seeded random numbers, geometry |
-| `src/design` | Palette, dither, glitch, pixel text, UI styles, `/design.html` |
+| `src/design` | Palette, themes, dither, glitch, pixel text, UI styles, `/design.html` |
 | `src/sim` | The world: creating, copying and stepping it |
 | `src/motion` | Keyboard and how the player moves |
 | `src/pieces` | Components: `platforms`, `hazards`, `gadgets` |
@@ -28,5 +28,5 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 - The simulation is deterministic. No `Math.random`, `Date` or drawing state in `step`, `colliders` or `force`: only state, params, `dt` and `world.time`. The solver depends on it.
 - A piece's state is a flat object of numbers and booleans.
 - `src/sim`, `src/motion`, `src/pieces/**` logic and `src/generator` must run without a browser. Only `draw` functions touch the canvas.
-- Drawing follows `docs/design-system.md`. Never blend, blur or use alpha: dither.
+- Drawing follows `docs/design-system.md`. Never blend, blur or use alpha: dither. World colors come from `T` in `src/design/theme.ts`, read while drawing.
 - New pieces, maps and characters go into their folder's list. `/design.html` and the tests pick them up from there.

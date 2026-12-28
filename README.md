@@ -21,5 +21,6 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | R | Start again |
 | N | New scenario |
 | Tab | Debug mode |
+| Esc | Menu and pause |
 
 `npm run check` runs the type checker and the tests.
