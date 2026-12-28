@@ -6,7 +6,7 @@ import { generate } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
-import { drawWorld } from './render';
+import { drawWorld, type Ended } from './render';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
 
@@ -28,6 +28,7 @@ export class Game implements GameApi {
   private owed = 0;
   /** Seconds of play, for drawing. Stands still while paused. */
   time = 0;
+  private ended: Ended | null = null;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,6 +70,7 @@ export class Game implements GameApi {
   restart(): void {
     this.world = createWorld(this.level);
     this.world.god = this._god;
+    this.ended = null;
     this.owed = 0;
     this.setStatus('playing');
   }
@@ -108,6 +110,7 @@ export class Game implements GameApi {
     if (!events.length) return;
     this.emit('sim', events);
     for (const e of events) {
+      if (e.type === 'die' || e.type === 'finish') this.ended = { won: e.type === 'finish', x: e.x, y: e.y, at: this.time };
       if (e.type === 'die') { this.tear = 1; this.setStatus('dead'); }
       if (e.type === 'finish') this.setStatus('won');
     }
@@ -125,7 +128,7 @@ export class Game implements GameApi {
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
     const view: View = { time: this.time, calm: this.calm.matches };
-    drawWorld(this.g, this.world, this.character, view, this.underlays);
+    drawWorld(this.g, this.world, this.character, view, { underlays: this.underlays, ended: this.ended });
     if (!view.calm) glitch(this.g, this.tear, this.time);
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };

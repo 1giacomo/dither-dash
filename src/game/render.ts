@@ -1,3 +1,4 @@
+import { drawDeath, drawWin } from '../characters';
 import { HEIGHT, PLAYER_H, TILE, WIDTH } from '../core/constants';
 import type { CharacterDef, MapDef, Tile, View, World } from '../core/types';
 import { ditherRect } from '../design/dither';
@@ -49,10 +50,17 @@ function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
   }
 }
 
+/** How the player's run ended: where, and at what `view.time`. */
+export interface Ended { won: boolean; x: number; y: number; at: number }
+interface Extras {
+  /** Drawn on the scenery, behind everything one can touch. */
+  underlays?: Iterable<(g: CanvasRenderingContext2D, view: View) => void>;
+  ended?: Ended | null;
+}
+
 export function drawWorld(
   g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View,
-  /** Drawn on the scenery, behind everything one can touch. */
-  underlays: Iterable<(g: CanvasRenderingContext2D, view: View) => void> = [],
+  { underlays = [], ended = null }: Extras = {},
 ): void {
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
   const map = mapById(world.level.mapId);
@@ -65,5 +73,10 @@ export function drawWorld(
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);
   for (const rt of world.pieces) isolated(() => rt.def.draw(g, rt, view));
-  if (!world.player.dead && world.player.y < HEIGHT + PLAYER_H) isolated(() => character.draw(g, world.player, view));
+  if (ended) isolated(() => {
+    // whoever fell into the void is already below the picture: show it at the edge
+    const y = Math.min(ended.y, HEIGHT - PLAYER_H);
+    (ended.won ? drawWin : drawDeath)(g, character, ended.x, y, view.time - ended.at, view);
+  });
+  else if (world.player.y < HEIGHT + PLAYER_H) isolated(() => character.draw(g, world.player, view));
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Level, Piece } from '../core/types';
 import { MAPS } from '../maps';
 import { makePiece } from '../pieces';
-import { changes, describeChange, isEdited, Rounds, WINS_PER_SCENARIO } from './rounds';
+import { changes, describeChange, isEdited, Rounds } from './rounds';
 
 const level = (...pieces: Piece[]): Level =>
   ({ mapId: MAPS[0]!.id, seed: 1, difficulty: 0.2, start: { col: 0, row: 0 }, goal: { col: 9, row: 0 }, pieces });
@@ -11,9 +11,11 @@ const plain = makePiece('platform.plain', 1, 4, 9), spikes = makePiece('hazard.s
 describe('rounds', () => {
   it('get harder with every win and then move to another scenario', () => {
     const r = new Rounds(), start = r.difficulty, seen: string[] = [];
-    for (let i = 0; i < WINS_PER_SCENARIO + 1; i++) seen.push(r.won(20).level);
-    expect(seen).toEqual([...Array(WINS_PER_SCENARIO - 1).fill('harder'), 'new', 'harder']);
-    expect(r.round).toBe(WINS_PER_SCENARIO + 2);
+    for (let i = 0; i < 12; i++) seen.push(r.won(20).level);
+    const first = seen.indexOf('new');
+    expect(first).toBeGreaterThan(1);
+    expect(seen.slice(0, first + 2)).toEqual([...Array(first).fill('harder'), 'new', 'harder']);
+    expect(r.round).toBe(13);
     expect(r.difficulty).toBeGreaterThan(start);
   });
   it('bring help sooner or later when the player keeps dying', () => {
@@ -21,7 +23,9 @@ describe('rounds', () => {
     expect(seen[0]).toBe('same');
     expect(seen).toContain('easier');
     expect(r.deaths).toBe(12);
-    expect(r.deathSpots).toHaveLength(12);
+    expect(r.deathSpots.at(-1)).toEqual({ x: 11, y: 0 });
+    r.changed();
+    expect([r.deaths, r.deathSpots.length]).toEqual([12, 0]);
   });
   it('count deaths per round and in total', () => {
     const r = new Rounds();

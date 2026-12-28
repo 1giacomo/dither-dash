@@ -1,6 +1,6 @@
 import { randomSeed } from '../core/rng';
 import type { Level, SimEvent } from '../core/types';
-import { evolve, generate } from '../generator';
+import { evolveAsync, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
@@ -63,26 +63,29 @@ export class Flow {
   private async after(ms: number, prepare: () => Promise<Level> | null, direction: 'harder' | 'easier' = 'harder'): Promise<void> {
     const turn = ++this.turn;
     const pause = new Promise(done => setTimeout(done, ms));
-    const before = this.game.level, level = await prepare();
+    const before = this.game.level;
+    // without a next level, the same one again is better than being stuck
+    const level = await prepare()?.catch(error => { console.error(error); return null; });
     await pause;
     if (turn !== this.turn) return;
     if (!level) return this.game.restart();
     this.show(level, before, direction);
   }
 
-  private async change(direction: 'harder' | 'easier', difficulty: number): Promise<Level> {
-    return { ...evolve(this.game.level, direction, randomSeed()), difficulty };
+  private change(direction: 'harder' | 'easier', difficulty: number): Promise<Level> {
+    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty });
   }
-  private async fresh(difficulty: number): Promise<Level> {
+  private fresh(difficulty: number): Promise<Level> {
     const others = MAPS.filter(m => m.id !== this.game.level.mapId);
     const map = this.mapId ? mapById(this.mapId) : others[Math.floor(Math.random() * others.length)] ?? MAPS[0]!;
-    return generate({ map, seed: randomSeed(), difficulty });
+    return generateAsync({ map, seed: randomSeed(), difficulty });
   }
 
   private show(level: Level, before: Level, direction: 'harder' | 'easier'): void {
     this.own = true;
     this.game.setLevel(level);
     this.own = false;
+    this.rounds.changed();
     const now = this.game.time;
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && added.length < Math.max(3, level.pieces.length / 2);

@@ -48,7 +48,6 @@ export class Effects {
       if (e.type === 'land') this.burst(6, x, feet - 1, now, { speed: 35, up: 14, colors: [T.edge, T.light, T.line], life: 0.35, weight: 120 });
       if (e.type === 'bounce') this.burst(10, x, feet, now, { speed: 60, up: 30, colors: [COLOR.gold, COLOR.ink], life: 0.45, weight: 160 });
       if (e.type === 'finish') this.burst(46, x, e.y, now, { speed: 130, up: 70, colors: [COLOR.gold, COLOR.ink, COLOR.orange, character.color], life: 1.1, weight: 220 });
-      if (e.type === 'die') this.burst(22, x, Math.min(e.y + PLAYER_H / 2, HEIGHT - 4), now, { speed: 120, up: 50, colors: [character.color, character.shade, COLOR.ink], life: 0.7, weight: 260 });
     }
   }
 

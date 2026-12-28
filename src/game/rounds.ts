@@ -1,9 +1,6 @@
-import type { Level, Piece } from '../core/types';
+import type { Level, Piece, Vec } from '../core/types';
 import { Director } from '../generator/director';
 import { pieceDef } from '../pieces';
-
-/** After this many wins in one scenario it has given what it had: move on to another. */
-export const WINS_PER_SCENARIO = 4;
 
 export interface Next {
   /** same: once more. harder / easier: change this scenario. new: a different one. */
@@ -17,45 +14,37 @@ export class Rounds {
   /** Deaths in this round, and since the beginning. */
   deaths = 0;
   totalDeaths = 0;
-  /** Where the player died in this round, so help can be put in the right place. */
-  deathSpots: { x: number; y: number }[] = [];
-  private winsHere = 0;
 
   constructor(private director = new Director()) {}
 
   get difficulty(): number { return this.director.difficulty; }
+  /** Where the player died on this level, so help can be put in the right place. */
+  get deathSpots(): readonly Vec[] { return this.director.deaths; }
 
   /** @param edited Levels changed by hand stay as they are: the player is testing something. */
   won(seconds: number, edited = false): Next {
     if (edited) return { level: 'same', difficulty: this.difficulty };
-    const { difficulty } = this.director.won(seconds);
+    const { difficulty, fresh } = this.director.won(seconds);
     this.round++;
-    this.clearDeaths();
-    this.winsHere++;
-    if (this.winsHere < WINS_PER_SCENARIO) return { level: 'harder', difficulty };
-    this.winsHere = 0;
-    return { level: 'new', difficulty };
+    this.deaths = 0;
+    return { level: fresh ? 'new' : 'harder', difficulty };
   }
 
-  died(at: { x: number; y: number }, edited = false): Next {
+  died(at: Vec, edited = false): Next {
     this.deaths++;
     this.totalDeaths++;
-    this.deathSpots.push(at);
     if (edited) return { level: 'same', difficulty: this.difficulty };
-    const { difficulty, next } = this.director.died();
+    const { difficulty, next } = this.director.died(at);
     return { level: next === 'easier' ? 'easier' : 'same', difficulty };
   }
 
   /** The player asked for another scenario. */
   skipped(): void {
-    this.winsHere = 0;
-    this.clearDeaths();
-  }
-
-  private clearDeaths(): void {
     this.deaths = 0;
-    this.deathSpots = [];
+    this.director.restart();
   }
+  /** The level looks different now. */
+  changed(): void { this.director.changed(); }
 }
 
 export const isEdited = (level: Level): boolean => level.pieces.some(p => p.origin === 'edited');

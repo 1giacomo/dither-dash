@@ -1,6 +1,7 @@
 import '../design/ui.css';
 import './game.css';
 import { CHARACTERS } from '../characters';
+import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
 import { MAPS } from '../maps';
 import { mountMapSelect } from '../maps/select';
@@ -18,30 +19,19 @@ const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 mountEditor(game, $('#editor'));
 
-/** Plain buttons to choose from, until src/characters has its own picker. */
-function choices<T>(root: HTMLElement, items: [string, T][], current: T, onPick: (value: T) => void) {
-  const row = document.createElement('div');
-  row.className = 'choices';
-  for (const [label, value] of items) {
-    const b = document.createElement('button');
-    b.className = 'button'; b.textContent = label;
-    b.setAttribute('aria-pressed', String(value === current));
-    b.onclick = () => { row.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', String(o === b))); onPick(value); };
-    row.append(b);
-  }
-  root.append(row);
-  return { destroy: () => row.remove() };
-}
-
 let started = false, mapChanged = false;
-const begin = () => {
-  if (!started || mapChanged) void flow.skip();
+const begin = async () => {
+  const fresh = !started || mapChanged;
   started = true; mapChanged = false;
-  game.paused = false;
   canvas.focus();
+  if (fresh) await flow.skip(); // the picture stands still until the level is ready
+  if (!menu.open) game.paused = false;
 };
 const menu = new Menu($('#menu'), {
-  characters: root => choices(root, CHARACTERS.map(c => [c.name, c]), game.character, c => { game.character = c; save({ character: c.id }); }),
+  characters: root => mountCharacterSelect(root, {
+    current: game.character.id,
+    onPick: c => { game.character = c; save({ character: c.id }); },
+  }),
   maps: root => mountMapSelect(root, {
     current: flow.mapId,
     onPick: id => {
@@ -50,14 +40,14 @@ const menu = new Menu($('#menu'), {
       save({ map: id });
     },
   }),
-  onPlay: () => { game.mode = 'play'; begin(); },
-  onDebug: () => { begin(); game.mode = 'edit'; },
+  onPlay: () => { game.mode = 'play'; void begin(); },
+  onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
 });
 const openMenu = () => { game.paused = true; menu.show(started); };
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (menu.open) { if (e.code === 'Escape' && started) { menu.hide(); begin(); } return; }
+  if (menu.open) { if (e.code === 'Escape' && started) { menu.hide(); void begin(); } return; }
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
   if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
