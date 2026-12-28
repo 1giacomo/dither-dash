@@ -1,0 +1,13 @@
+/* Three portraits side by side. Colours and the button itself come from design/ui.css. */
+.character-select { container-type: inline-size; }
+.character-cast { display: grid; grid-template-columns: repeat(3, max-content); justify-content: center; gap: 12px; }
+.character-card { display: grid; grid-template-columns: 1fr auto; row-gap: 10px; align-items: center; padding: 10px; text-align: left; }
+.character-card canvas { grid-column: 1 / -1; width: 176px; height: 160px; image-rendering: pixelated; }
+.character-card kbd { min-width: 22px; padding: 1px 6px; font: inherit; font-size: 12px; text-align: center; color: var(--dim); border: 1px solid var(--line); }
+.character-select .hint { margin-top: 12px; text-align: center; }
+.character-keys { display: block; }
+
+/* whole steps only, so the pixels stay square */
+@container (max-width: 620px) { .character-card canvas { width: 132px; height: 120px; } }
+@container (max-width: 480px) { .character-cast { gap: 8px; } .character-card { padding: 6px; } .character-card canvas { width: 88px; height: 80px; } }
+@media (hover: none) { .character-card kbd, .character-keys { display: none; } }

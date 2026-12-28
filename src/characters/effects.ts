@@ -1,0 +1,91 @@
+import { HEIGHT, PLAYER_H, PLAYER_W } from '../core/constants';
+import type { View } from '../core/types';
+import { bayer } from '../design/dither';
+import { noise } from '../design/glitch';
+import { COLOR } from '../design/palette';
+import { frameOf, type Creature } from './creature';
+import { INK, MAIN, NIGHT, SHADE } from './frame';
+import type { Pose } from './pose';
+
+/** Seconds until nothing is left of a character that died. */
+export const DEATH_TIME = 0.7;
+/** Seconds the celebration takes. Afterwards the character stands there, happy. */
+export const WIN_TIME = 0.9;
+
+/** At first the picture tears, as glitches do in this game. */
+const TEAR_TIME = 0.07;
+const SPARKS = 12;
+
+const still = (c: Creature, move: Pose['move'], over: Partial<Pose> = {}): Pose => ({
+  move, feet: [{ x: c.legs.stand[0], lift: 0 }, { x: c.legs.stand[1], lift: 0 }],
+  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, clock: 0, ...over,
+});
+
+/**
+ * The character breaks into pixels that fly apart and thin out in the dither
+ * pattern. (x, y) is where the collision box was, age is seconds since then.
+ * Calm: the pixels thin out where they are.
+ */
+export function drawDeathOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View): void {
+  if (age < 0 || age >= DEATH_TIME) return;
+  const left = Math.round(x), top = Math.min(Math.round(y), HEIGHT - PLAYER_H / 2); // fell out: burst at the edge
+  const t = age / DEATH_TIME, tearing = !view.calm && age < TEAR_TIME;
+  const paints: Record<number, string> = { [MAIN]: c.color, [SHADE]: c.shade, [INK]: COLOR.ink };
+  frameOf(c, still(c, 'hurt')).each((dx, dy, value) => {
+    // the same threshold as every other dither, so it thins out evenly
+    if (value === NIGHT || bayer(dx & 7, dy & 7) < (t - 0.15) / 0.85) return;
+    let px = left + dx, py = top + dy, size = 1;
+    if (tearing) {
+      // strips jump sideways for a moment before everything bursts
+      px += Math.round((noise((dy + 40) >> 1, Math.floor(age * 40)) - 0.5) * 10);
+    } else if (!view.calm) {
+      const a = noise(dx + 40, dy + 40), b = noise(dy + 90, dx + 90);
+      const fly = age - TEAR_TIME, slow = 1 - Math.exp(-fly * 5);
+      const angle = Math.atan2(dy - 6, dx - 4.5) + (a - 0.5) * 0.9, speed = 5 + b * 16;
+      px += Math.round(Math.cos(angle) * speed * slow);
+      py += Math.round(Math.sin(angle) * speed * slow - 14 * slow + 70 * fly * fly);
+      size = b > 0.8 && t < 0.6 ? 2 : 1;
+    }
+    g.fillStyle = tearing ? COLOR.ink : paints[value]!;
+    g.fillRect(px, py, size, size);
+  });
+}
+
+/** One jump with a spin in it, then a small hop. How far up, and which way it looks. */
+function hop(age: number): { up: number; facing: 1 | -1; stretch: number } {
+  if (age < 0.1) return { up: 0, facing: 1, stretch: -2 };
+  if (age < 0.52) {
+    const t = (age - 0.1) / 0.42;
+    return { up: Math.round(Math.sin(t * Math.PI) * 14), facing: Math.floor(t * 6) % 2 ? -1 : 1, stretch: t < 0.8 ? 1 : 0 };
+  }
+  if (age < 0.6) return { up: 0, facing: 1, stretch: -1 };
+  if (age < 0.8) return { up: Math.round(Math.sin(((age - 0.6) / 0.2) * Math.PI) * 4), facing: 1, stretch: 0 };
+  return { up: 0, facing: 1, stretch: 0 };
+}
+
+/** A jump for joy inside a ring of sparks. Calm: happy face and resting sparks. */
+export function drawWinOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View): void {
+  const left = Math.round(x), top = Math.round(y), cx = left + PLAYER_W / 2, cy = top + 2;
+  const { up, facing, stretch } = view.calm ? { up: 0, facing: 1 as const, stretch: 0 } : hop(age);
+  // sparks fly outwards behind the character, a third of them in its own colour
+  const burst = view.calm ? 0.45 : (age - 0.16) / (WIN_TIME - 0.16);
+  if (burst > 0 && burst < 1) {
+    const reach = 10 + 16 * (1 - (1 - burst) ** 3);
+    for (let i = 0; i < SPARKS; i++) {
+      if (noise(i, 5) < burst * 1.4 - 0.4) continue;
+      const angle = (i / SPARKS) * Math.PI * 2 + 0.26, far = reach * (i % 2 ? 1 : 0.7);
+      const sx = Math.round(cx + Math.cos(angle) * far), sy = Math.round(cy + Math.sin(angle) * far * 0.9);
+      g.fillStyle = [COLOR.gold, c.color, COLOR.ink][i % 3]!;
+      if (i % 2 && burst < 0.6) {
+        g.fillRect(sx - 1, sy, 3, 1);
+        g.fillRect(sx, sy - 1, 1, 3);
+      } else {
+        const size = burst < 0.4 ? 2 : 1;
+        g.fillRect(sx, sy, size, size);
+      }
+    }
+  }
+  const pose = still(c, 'win', { stretch, clock: view.calm ? 0 : age, lift: up > 6 ? -1 : up > 0 ? 1 : 0 });
+  if (up > 1) pose.feet = [{ x: c.legs.stand[0] - 2, lift: 1 }, { x: c.legs.stand[1] + 2, lift: 2 }];
+  frameOf(c, pose).paint(g, left, top - up, facing, c);
+}

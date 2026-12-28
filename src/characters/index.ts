@@ -1,24 +1,22 @@
-import { PLAYER_H, PLAYER_W } from '../core/constants';
-import type { CharacterDef } from '../core/types';
-import { COLOR } from '../design/palette';
+import type { CharacterDef, View } from '../core/types';
+import { blip } from './blip';
+import { character, type Creature } from './creature';
+import { drawDeathOf, drawWinOf } from './effects';
+import { hex } from './hex';
+import { moss } from './moss';
 
-/** Placeholder look: a box with eyes. */
-const boxy = (id: string, name: string, color: string, shade: string): CharacterDef => ({
-  id, name, color, shade,
-  draw(g, p) {
-    const x = Math.round(p.x), y = Math.round(p.y);
-    g.fillStyle = shade;
-    g.fillRect(x, y, PLAYER_W, PLAYER_H);
-    g.fillStyle = color;
-    g.fillRect(x, y, PLAYER_W, PLAYER_H - 3);
-    g.fillStyle = COLOR.night;
-    g.fillRect(x + (p.facing > 0 ? 5 : 1), y + 4, 1, 3);
-    g.fillRect(x + (p.facing > 0 ? 8 : 4), y + 4, 1, 3);
-  },
-});
+export { DEATH_TIME, WIN_TIME } from './effects';
 
-export const CHARACTERS: readonly CharacterDef[] = [
-  boxy('blip', 'Blip', COLOR.blue, COLOR.blueShade),
-  boxy('moss', 'Moss', COLOR.mint, COLOR.mintShade),
-  boxy('hex', 'Hex', COLOR.violet, COLOR.violetShade),
-];
+export const CREATURES: readonly Creature[] = [blip, moss, hex];
+export const CHARACTERS: readonly CharacterDef[] = CREATURES.map(character);
+
+type Effect = (g: CanvasRenderingContext2D, character: CharacterDef, x: number, y: number, age: number, view: View) => void;
+const effect = (draw: typeof drawDeathOf): Effect => (g, { id }, x, y, age, view) => {
+  const creature = CREATURES.find(c => c.id === id);
+  if (creature) draw(g, creature, x, y, age, view);
+};
+
+/** The character breaks into pixels. (x, y) as in PlayerState, age in seconds. Nothing is left after DEATH_TIME. */
+export const drawDeath = effect(drawDeathOf);
+/** A jump for joy. Draw it instead of the character, for as long as you like: after WIN_TIME it just looks happy. */
+export const drawWin = effect(drawWinOf);
