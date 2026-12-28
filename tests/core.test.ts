@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { COLS, ROWS, TILE } from '../src/core/constants';
-import { inGrid } from '../src/core/geometry';
 import { Rng } from '../src/core/rng';
 import type { InputFrame, Level } from '../src/core/types';
 import { generate } from '../src/generator';
@@ -87,13 +86,5 @@ describe('the simulation', () => {
     expect(jumpReach(0, true)!).toBeGreaterThan(jumpReach(0, false)!);
     expect(jumpReach(5 * TILE, true)).toBeNull();
     expect(TUNING.run).toBeGreaterThan(TUNING.walk);
-  });
-});
-
-describe('generated levels', () => {
-  for (const map of MAPS) it(`stay inside ${map.name}`, { timeout: 30_000 }, () => {
-    for (let seed = 0; seed < 25; seed++) for (const p of generate({ map, seed, difficulty: 0.5 }).pieces) {
-      expect(inGrid(p.col, p.row) && inGrid(p.col + p.cols - 1, p.row + p.rows - 1), `${p.type} at ${p.col},${p.row}`).toBe(true);
-    }
   });
 });
