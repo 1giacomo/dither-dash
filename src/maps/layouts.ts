@@ -1,5 +1,6 @@
 import { COLS } from '../core/constants';
 import type { MapDef, Tile } from '../core/types';
+import { SUNSET } from '../design/theme';
 import * as paint from './backdrops';
 
 const at = (col: number, row: number): Tile => ({ col, row });
@@ -21,7 +22,7 @@ const EMPTY = '.'.repeat(COLS);
 export const MAPS: readonly MapDef[] = [
   // left to right over one wide gap
   {
-    id: 'first-light', name: 'First light', backdrop: paint.sunrise,
+    id: 'first-light', name: 'First light', theme: SUNSET, backdrop: paint.sunrise,
     base: [
       ...rows(13, EMPTY),
       ...rows(4, '######....................######'),
@@ -32,7 +33,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // right to left, and the second island is higher
   {
-    id: 'twin-islands', name: 'Twin islands', backdrop: paint.twinSuns,
+    id: 'twin-islands', name: 'Twin islands', theme: SUNSET, backdrop: paint.twinSuns,
     base: [
       ...rows(8, EMPTY),
       '..########......................',
@@ -51,7 +52,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // right to left: up the face of the tower, then down into the alley or across it
   {
-    id: 'rooftops', name: 'Rooftops', backdrop: paint.skyline,
+    id: 'rooftops', name: 'Rooftops', theme: SUNSET, backdrop: paint.skyline,
     base: [
       ...rows(5, EMPTY),
       ...rows(2, '............####................'),
@@ -65,7 +66,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // right to left: up the pillar, around the rim of its head and down the other side
   {
-    id: 'old-pillar', name: 'Old pillar', backdrop: paint.eclipse,
+    id: 'old-pillar', name: 'Old pillar', theme: SUNSET, backdrop: paint.eclipse,
     base: [
       ...rows(5, EMPTY),
       ...rows(2, '.............######.............'),
@@ -78,7 +79,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // bottom to top through a hanging flue, bouncing from side to side. Falling only costs time
   {
-    id: 'chimney', name: 'Chimney', backdrop: paint.lightShaft,
+    id: 'chimney', name: 'Chimney', theme: SUNSET, backdrop: paint.lightShaft,
     base: [
       ...rows(4, EMPTY),
       ...rows(1, '...........###...###............'),
@@ -93,7 +94,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // top right to bottom left, along a cliff one can slide down
   {
-    id: 'long-way-down', name: 'Long way down', backdrop: paint.dunes,
+    id: 'long-way-down', name: 'Long way down', theme: SUNSET, backdrop: paint.dunes,
     base: [
       ...rows(4, EMPTY),
       ...rows(2, '........................########'),
@@ -109,7 +110,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // left to right through a cave
   {
-    id: 'hollow', name: 'Hollow', backdrop: paint.echoes,
+    id: 'hollow', name: 'Hollow', theme: SUNSET, backdrop: paint.echoes,
     base: [
       ...rows(2, '#'.repeat(COLS)),
       '######....##........###....#####',
@@ -128,7 +129,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // bottom to top, changing direction on every floor
   {
-    id: 'switchback', name: 'Switchback', backdrop: paint.storm,
+    id: 'switchback', name: 'Switchback', theme: SUNSET, backdrop: paint.storm,
     base: [
       ...rows(4, EMPTY),
       '############...##########.......',
@@ -143,7 +144,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // left to right: slide down the wall, pass under it and climb its other side
   {
-    id: 'dropout', name: 'Dropout', backdrop: paint.brokenGrid,
+    id: 'dropout', name: 'Dropout', theme: SUNSET, backdrop: paint.brokenGrid,
     base: [
       '#'.repeat(COLS), // or one could climb over the wall, above the screen
       ...rows(5, '..............####..............'),
@@ -161,7 +162,7 @@ export const MAPS: readonly MapDef[] = [
   },
   // left to right over nothing at all
   {
-    id: 'last-fragments', name: 'Last fragments', backdrop: paint.whirl,
+    id: 'last-fragments', name: 'Last fragments', theme: SUNSET, backdrop: paint.whirl,
     base: [
       ...rows(4, EMPTY),
       '..................===...........',

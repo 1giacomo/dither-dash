@@ -8,7 +8,7 @@ import type { Collider, Level, MapDef, Piece, PieceDef } from '../core/types';
  * components in the game can't break these tests.
  */
 const PARTS = vi.hoisted(() => [] as PieceDef[]);
-const MAP = vi.hoisted(() => ({ id: 'test', name: 'Test', starts: [], goals: [], base: [] as string[], backdrop: () => {} }) as MapDef);
+const MAP = vi.hoisted(() => ({ id: 'test', name: 'Test', starts: [], goals: [], base: [] as string[], theme: {} as MapDef['theme'], backdrop: () => {} }) as MapDef);
 vi.mock('../pieces', () => {
   const pieceDef = (type: string) => { const d = PARTS.find(p => p.type === type); if (!d) throw new Error(type); return d; };
   return {

@@ -4,6 +4,7 @@ import type { CharacterDef, Piece, SimEvent, View } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
+import { T } from '../design/theme';
 import { drawText, textWidth } from '../design/text';
 
 interface Spark { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; color: string; weight: number }
@@ -40,9 +41,9 @@ export class Effects {
   sim(events: SimEvent[], character: CharacterDef, now: number): void {
     for (const e of events) {
       const x = e.x + PLAYER_W / 2, feet = e.y + PLAYER_H;
-      if (e.type === 'jump') this.burst(4, x, feet, now, { speed: 25, up: 6, colors: [COLOR.gold, COLOR.dim], life: 0.3, weight: 60 });
-      if (e.type === 'walljump') this.burst(8, e.wall < 0 ? e.x : e.x + PLAYER_W, e.y + PLAYER_H / 2, now, { speed: 45, up: 4, colors: [COLOR.gold, COLOR.orange, COLOR.dim], life: 0.35, weight: 90 });
-      if (e.type === 'land') this.burst(6, x, feet - 1, now, { speed: 35, up: 14, colors: [COLOR.gold, COLOR.orange, COLOR.dim], life: 0.35, weight: 120 });
+      if (e.type === 'jump') this.burst(4, x, feet, now, { speed: 25, up: 6, colors: [T.edge, T.line], life: 0.3, weight: 60 });
+      if (e.type === 'walljump') this.burst(8, e.wall < 0 ? e.x : e.x + PLAYER_W, e.y + PLAYER_H / 2, now, { speed: 45, up: 4, colors: [T.edge, T.light, T.line], life: 0.35, weight: 90 });
+      if (e.type === 'land') this.burst(6, x, feet - 1, now, { speed: 35, up: 14, colors: [T.edge, T.light, T.line], life: 0.35, weight: 120 });
       if (e.type === 'bounce') this.burst(10, x, feet, now, { speed: 60, up: 30, colors: [COLOR.gold, COLOR.ink], life: 0.45, weight: 160 });
       if (e.type === 'finish') this.burst(46, x, e.y, now, { speed: 130, up: 70, colors: [COLOR.gold, COLOR.ink, COLOR.orange, character.color], life: 1.1, weight: 220 });
       if (e.type === 'die') this.burst(22, x, Math.min(e.y + PLAYER_H / 2, HEIGHT - 4), now, { speed: 120, up: 50, colors: [character.color, character.shade, COLOR.ink], life: 0.7, weight: 260 });

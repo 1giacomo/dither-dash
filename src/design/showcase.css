@@ -10,3 +10,7 @@
 .card canvas, .wide canvas { display: block; width: 100%; image-rendering: pixelated; background: var(--night); }
 .swatch { height: 48px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.theme { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.theme[aria-pressed=true] { border-color: var(--gold); }
+.theme .bars { display: flex; height: 48px; }
+.theme .bars i { flex: 1; }

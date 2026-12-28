@@ -1,30 +1,32 @@
 import { HEIGHT, PLAYER_H, TILE, WIDTH } from '../core/constants';
-import type { CharacterDef, Tile, View, World } from '../core/types';
+import type { CharacterDef, MapDef, Tile, View, World } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
+import { setTheme, T } from '../design/theme';
 import { drawBase, mapById } from '../maps';
 
-const still = new Map<string, HTMLCanvasElement>();
+interface Still { backdrop: HTMLCanvasElement; base: HTMLCanvasElement }
+const stills = new Map<string, Still>();
+
+const picture = (paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH; canvas.height = HEIGHT;
+  paint(canvas.getContext('2d')!);
+  return canvas;
+};
 
 /** Backdrop and ground never change, so they are painted once per map. */
-function mapPicture(mapId: string): HTMLCanvasElement {
-  let canvas = still.get(mapId);
-  if (!canvas) {
-    canvas = document.createElement('canvas');
-    canvas.width = WIDTH; canvas.height = HEIGHT;
-    const g = canvas.getContext('2d')!, map = mapById(mapId);
-    map.backdrop(g);
-    drawBase(g, map);
-    still.set(mapId, canvas);
-  }
-  return canvas;
+function still(map: MapDef): Still {
+  let done = stills.get(map.id);
+  if (!done) stills.set(map.id, done = { backdrop: picture(g => map.backdrop(g)), base: picture(g => drawBase(g, map)) });
+  return done;
 }
 
 function drawStart(g: CanvasRenderingContext2D, t: Tile): void {
   const x = t.col * TILE, y = (t.row + 1) * TILE;
-  g.fillStyle = COLOR.dim;
+  g.fillStyle = T.line;
   g.fillRect(x + 2, y - 2, TILE - 4, 2);
-  ditherRect(g, { x: x + 3, y: y - 8, w: TILE - 6, h: 6 }, COLOR.dim, 0.25);
+  ditherRect(g, { x: x + 3, y: y - 8, w: TILE - 6, h: 6 }, T.line, 0.25);
 }
 
 /** A flag with light pouring off it, so it is the first thing you look for. */
@@ -34,6 +36,10 @@ function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
   for (let i = 3; i > 0; i--) {
     ditherRect(g, { x: x - i * 5, y: y - 24 - i * 5, w: i * 10, h: 24 + i * 5 }, COLOR.gold, 0.06 + pulse * 0.05);
   }
+  // a dark rim, so that it stands out from bright skies too
+  g.fillStyle = T.outline;
+  g.fillRect(x - 2, y - 29, 4, 29);
+  g.fillRect(x + 1, y - 29, 11, 11);
   g.fillStyle = COLOR.ink;
   g.fillRect(x - 1, y - 28, 2, 28);
   for (let row = 0; row < 9; row++) {
@@ -45,7 +51,12 @@ function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
 
 export function drawWorld(g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View): void {
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
-  g.drawImage(mapPicture(world.level.mapId), 0, 0);
+  const map = mapById(world.level.mapId);
+  setTheme(map.theme);
+  const { backdrop, base } = still(map);
+  g.drawImage(backdrop, 0, 0);
+  if (map.scene) isolated(() => map.scene!(g, view));
+  g.drawImage(base, 0, 0);
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);
   for (const rt of world.pieces) isolated(() => rt.def.draw(g, rt, view));

@@ -2,18 +2,34 @@
 
 See it live at `/design.html`. The style comes from the dithered sunset: hard pixels, few colors, 8×8 ordered dithering.
 
-**The one rule: the world is warm, danger is red and flickers, and only you are cool.**
+**The one rule: every world has its own colors, and what matters for playing looks the same in all of them.**
 
-## Color (`src/design/palette.ts`)
+## The same everywhere (`src/design/palette.ts`)
 
-| Use | Colors |
+| What | How it looks |
 |---|---|
-| Background | `night`, `plum`. Keep it dark and quiet: the level has to stand out. |
-| Ground and platforms | `orange` into `red` and `crimson`, always with a 2 px `gold` top edge. Gold edge = you can stand here. |
-| Hazards | `red` and `crimson` with `ink` (near white) tips or sparks. No gold edge. |
-| Gadgets | `gold` and `ink` shapes on a dark body, so they read as machines. |
-| Goal | `gold` and `ink`, with light around it. |
-| Characters | `blue`, `mint`, `violet` and their shades. Nothing else in a level may be cool. |
+| Danger | `red` and `crimson` with near-white `ink` tips or sparks. No world uses this red for its ground, except the sunset. |
+| The goal | `gold` and `ink`, with light around it. |
+| You | `blue`, `mint` or `violet`, bright, with a dark outline. No world uses these three colors next to the player. |
+| Machines | Gadgets: `gold` and `ink` shapes on a dark body. |
+
+## Different in every world (`src/design/theme.ts`)
+
+A map has a theme: sky, ground, material. While drawing, read it from `T`:
+
+| Color | Use |
+|---|---|
+| `T.sky` | The backdrop. May be bright. Keep it calm: the level has to stand out. |
+| `T.edge` | 2 px on top of everything you can stand on, and nowhere else. |
+| `T.light`, `T.mid`, `T.dark`, `T.deep` | The body below it, from lit to shadow. |
+| `T.line` | Tracks, chains, wires. |
+| `T.outline` | Dark rim around pieces and characters. Needed on bright skies. |
+| `T.void`, `T.voidSpark` | The deadly void. |
+
+`T.material` is what things are made of: rock, sandstone, tile, wood, cloud, brick, metal. It changes the texture of ground, platforms and blocks, never their shape.
+
+Read `T` inside drawing functions only, never at the top of a file: it changes with the map.
+Check every new piece in a dark world and in a bright one: `/design.html?theme=clouds`.
 
 ## Dither (`src/design/dither.ts`)
 

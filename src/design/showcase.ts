@@ -10,11 +10,16 @@ import { ditherRamp, ditherRect } from './dither';
 import { glitch } from './glitch';
 import { COLOR } from './palette';
 import { drawText } from './text';
+import { setTheme, SUNSET, withTheme } from './theme';
+import { THEMES } from '../maps/themes';
 
 /** A live page with everything the game is drawn with. New pieces, maps and characters show up by themselves. */
 const page = document.querySelector('#page')!;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const loops: ((time: number) => void)[] = [];
+/** The world that characters and components are shown in. /design.html?theme=forest opens with another one. */
+let world = THEMES.find(t => t.id === new URLSearchParams(location.search).get('theme')) ?? SUNSET;
+const sky = (g: CanvasRenderingContext2D) => { g.fillStyle = world.sky[0]; g.fillRect(0, 0, g.canvas.width, g.canvas.height); };
 
 const el = (html: string): HTMLElement => {
   const t = document.createElement('template');
@@ -66,6 +71,17 @@ section('Controls', 'Square corners, one gold primary action per panel. Classes:
     <div class="row"><button class="button primary">Shuffle</button><button class="button" aria-pressed="true">Selected</button><button class="button">Restart</button></div>
   </div>`));
 
+// Themes
+const looks = section('Themes', 'Every map has its own colors and material. Red hazards, the golden goal and the dark rim around the player stay the same everywhere. Pick one to see characters and components in it.');
+const picker = el('<div class="grid"></div>');
+for (const theme of THEMES) {
+  const colors = [...theme.sky, theme.edge, theme.light, theme.mid, theme.dark, theme.deep, theme.line, theme.outline];
+  const card = el(`<button class="card theme" aria-pressed="${theme === world}"><div class="bars">${colors.map(c => `<i style="background:${c}"></i>`).join('')}</div><strong>${theme.id}</strong><span>${theme.material}</span></button>`);
+  card.onclick = () => { world = theme; picker.querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', String(c === card))); };
+  picker.append(card);
+}
+looks.append(picker);
+
 // Characters
 const people = section('Characters', 'Standing and running.');
 const cast = el('<div class="grid"></div>');
@@ -74,7 +90,7 @@ for (const c of CHARACTERS) {
   card.prepend(g.canvas);
   cast.append(card);
   loops.push(time => {
-    g.clearRect(0, 0, 64, 32);
+    sky(g);
     const p = createPlayer({ x: 10, y: 14 });
     p.grounded = true;
     for (const [x, vx] of [[10, 0], [42, 150]] as const) {
@@ -96,10 +112,10 @@ for (const def of PIECES) {
   card.prepend(g.canvas);
   shelf.append(card);
   const rt = { piece, def, state: def.create(piece) };
-  const world = { time: 0, tick: 0, pieces: [rt], base: [], god: false, player: createPlayer({ x: -999, y: -999 }) } as unknown as World;
+  const sim = { time: 0, tick: 0, pieces: [rt], base: [], god: false, player: createPlayer({ x: -999, y: -999 }) } as unknown as World;
   loops.push(time => {
-    while (world.time < time) { world.time += STEP; world.tick++; def.step?.(rt, STEP, world); }
-    g.clearRect(0, 0, w, h);
+    while (sim.time < time) { sim.time += STEP; sim.tick++; def.step?.(rt, STEP, sim); }
+    sky(g);
     g.save();
     g.translate(Math.round((w - reach.w) / 2 - reach.x), Math.round((h - reach.h) / 2 - reach.y));
     def.draw(g, rt, { time, calm: calm.matches });
@@ -109,12 +125,18 @@ for (const def of PIECES) {
 parts.append(shelf);
 
 // Maps
-const atlas = section('Maps', 'The fixed part of every level..');
+const atlas = section('Maps', 'The fixed part of every level.');
 const places = el('<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>');
 for (const map of MAPS) {
   const g = canvas(512, 288), card = el(`<div class="card"><strong>${map.name}</strong><span>${map.starts.length} starts · ${map.goals.length} goals</span></div>`);
-  map.backdrop(g);
-  drawBase(g, map);
+  const still = canvas(512, 288);
+  loops.push(time => withTheme(map.theme, () => {
+    g.drawImage(still.canvas, 0, 0);
+    g.save(); map.scene?.(g, { time, calm: calm.matches }); g.restore();
+    g.drawImage(ground.canvas, 0, 0);
+  }));
+  const ground = canvas(512, 288);
+  withTheme(map.theme, () => { map.backdrop(still); drawBase(ground, map); });
   card.prepend(g.canvas);
   places.append(card);
 }
@@ -136,5 +158,6 @@ const started = performance.now();
   requestAnimationFrame(frame);
   // never more than a second at once, so a tab left in the background catches up gently
   const time = (performance.now() - started) / 1000;
+  setTheme(world);
   for (const loop of loops) loop(time);
 })();

@@ -6,7 +6,7 @@ import type { InputFrame, Level } from '../src/core/types';
 import { generate } from '../src/generator';
 import { baseAt, MAPS, mapColliders } from '../src/maps';
 import { jumpReach, TUNING } from '../src/motion/tuning';
-import { makePiece, PIECES } from '../src/pieces';
+import { makePiece, occupied, PIECES } from '../src/pieces';
 import { cloneWorld, createWorld, stepWorld } from '../src/sim/world';
 
 const keys = (over: Partial<InputFrame> = {}): InputFrame =>
@@ -41,7 +41,7 @@ describe('every piece', () => {
   for (const def of PIECES) for (const rot of def.rotations ?? [0]) it(`${def.type} at rotation ${rot} keeps the contract`, () => {
     const piece = { ...makePiece(def.type, 1, 12, 8, rot) };
     if (rot % 2) [piece.cols, piece.rows] = [piece.rows, piece.cols];
-    const world = createWorld(level([piece])), rt = world.pieces[0]!, reach = def.reach(piece);
+    const world = createWorld(level([piece])), rt = world.pieces[0]!, reach = def.reach(piece), places = occupied(piece);
     for (let i = 0; i < 600; i++) {
       stepWorld(world, keys());
       for (const c of def.colliders(rt)) {
@@ -50,6 +50,8 @@ describe('every piece', () => {
         expect(c.y).toBeGreaterThanOrEqual(reach.y - 0.01);
         expect(c.x + c.w).toBeLessThanOrEqual(reach.x + reach.w + 0.01);
         expect(c.y + c.h).toBeLessThanOrEqual(reach.y + reach.h + 0.01);
+        expect(places.some(r => c.x >= r.x - 0.01 && c.y >= r.y - 0.01 && c.x + c.w <= r.x + r.w + 0.01 && c.y + c.h <= r.y + r.h + 0.01),
+          'every collider stays in one of the places it occupies').toBe(true);
       }
     }
     for (const v of Object.values(rt.state)) expect(['number', 'boolean']).toContain(typeof v);

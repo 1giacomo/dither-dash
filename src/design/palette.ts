@@ -1,6 +1,6 @@
 /**
- * The sunset palette. Rule that keeps the game readable at a glance:
- *   the world is warm, danger is red and flickers, and only YOU are cool.
+ * The colors that mean the same in every world: danger, goal, machines, the
+ * three characters, and the panels. The world's own colors are in theme.ts.
  */
 export const COLOR = {
   night: '#12080f',     // the void, and the base of every background
