@@ -3,6 +3,7 @@ import './game.css';
 import { CHARACTERS } from '../characters';
 import { mountEditor } from '../editor';
 import { MAPS } from '../maps';
+import { mountMapSelect } from '../maps/select';
 import { Keyboard } from '../motion/keyboard';
 import { Flow } from './flow';
 import { Game } from './game';
@@ -17,7 +18,7 @@ const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 mountEditor(game, $('#editor'));
 
-/** Plain buttons to choose from. Replaced by the picture pickers of src/characters and src/maps. */
+/** Plain buttons to choose from, until src/characters has its own picker. */
 function choices<T>(root: HTMLElement, items: [string, T][], current: T, onPick: (value: T) => void) {
   const row = document.createElement('div');
   row.className = 'choices';
@@ -41,10 +42,13 @@ const begin = () => {
 };
 const menu = new Menu($('#menu'), {
   characters: root => choices(root, CHARACTERS.map(c => [c.name, c]), game.character, c => { game.character = c; save({ character: c.id }); }),
-  maps: root => choices<string | null>(root, [['Surprise me', null], ...MAPS.map(m => [m.name, m.id] as [string, string])], flow.mapId, id => {
-    mapChanged ||= id !== flow.mapId && id !== null && id !== game.level.mapId;
-    flow.mapId = id;
-    save({ map: id });
+  maps: root => mountMapSelect(root, {
+    current: flow.mapId,
+    onPick: id => {
+      mapChanged = id !== null && id !== game.level.mapId;
+      flow.mapId = id;
+      save({ map: id });
+    },
   }),
   onPlay: () => { game.mode = 'play'; begin(); },
   onDebug: () => { begin(); game.mode = 'edit'; },
