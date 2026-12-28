@@ -53,6 +53,9 @@ function preview(map: MapDef): HTMLCanvasElement {
       const box = { x, y, w: CELL, h: CELL }, under = row > 1 && baseAt(map, col, row - 2) !== '#';
       ditherRect(g, box, open ? COLOR.orange : under ? COLOR.red : COLOR.crimson, 1);
       if (!open) ditherRect(g, box, under ? COLOR.crimson : COLOR.plum, under ? 0.4 : 0.55);
+      g.fillStyle = COLOR.orange;
+      if (col > 0 && baseAt(map, col - 1, row) !== '#') g.fillRect(x, y, 1, CELL);
+      if (col < COLS - 1 && baseAt(map, col + 1, row) !== '#') g.fillRect(x + CELL - 1, y, 1, CELL);
     }
     g.fillStyle = COLOR.gold;
     if (open) g.fillRect(x, y, CELL, 1);

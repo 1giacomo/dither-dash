@@ -8,9 +8,9 @@ import { baseAt } from './base';
 type Rgb = readonly [number, number, number];
 
 const NIGHT = rgb(COLOR.night), PLUM = rgb(COLOR.plum), CRIMSON = rgb(COLOR.crimson);
-const RED = rgb(COLOR.red), GOLD = rgb(COLOR.gold), INK = rgb(COLOR.ink);
+const RED = rgb(COLOR.red), ORANGE = rgb(COLOR.orange), GOLD = rgb(COLOR.gold), INK = rgb(COLOR.ink);
 /** From the darkest inside of a rock to its sunlit skin. */
-const EARTH: readonly Rgb[] = [NIGHT, PLUM, CRIMSON, RED, rgb(COLOR.orange)];
+const EARTH: readonly Rgb[] = [NIGHT, PLUM, CRIMSON, RED, ORANGE];
 /** How far darkness creeps up out of the void, in px. */
 const DREAD = 26;
 
@@ -76,16 +76,19 @@ function ground(map: MapDef, x: number, y: number): Rgb {
   if (depth > 5 && y % 8 === 3 && inCell > 2 && inCell < 4 + seed * 13 && seed > 0.45) level -= 0.75;
   else if (depth > 9 && seed < 0.09 && inCell < 4 && y % 8 > 4) level += 0.55;
 
-  // a lit line just inside every side and underside, with shade behind it
+  // Sides can be held on to: a bright edge with notches, like the holds on a climbing wall.
+  // Orange and not gold, because nobody can stand there. Undersides only get a dark rim.
   const side = Math.min(rock(map, col - 1, row) ? 99 : px, rock(map, col + 1, row) ? 99 : 15 - px);
   const under = rock(map, col, row + 1) ? 99 : 15 - py;
   const corner = [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([dx, dy]) =>
     rock(map, col + dx!, row) && rock(map, col, row + dy!) && !rock(map, col + dx!, row + dy!)
     && (dx! < 0 ? px : 15 - px) === 0 && (dy! < 0 ? py : 15 - py) === 0);
-  if (under === 0) return CRIMSON;
+  if (side === 0) return ORANGE;
+  const notch = noise(y >> 3, col + (px < 8 ? 70 : 90)), from = 1 + Math.floor(notch * 5);
+  if (side < 2 + ((notch * 37) % 1) * 3 && y % 8 >= from && y % 8 < from + 2) return y % 8 === from ? ORANGE : RED;
+  if (under === 0 || corner) return CRIMSON;
   if (under < 4) level = Math.min(level, 1 + under * 0.25);
-  if (side === 0 || corner) return level > 2.8 ? RED : CRIMSON;
-  if (side < 3) level -= 0.5;
+  if (side < 5) level -= side < 3 ? 1 : 0.5;
   return earth(Math.max(level, 1), x, y);
 }
 
