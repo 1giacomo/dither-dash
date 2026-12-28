@@ -1,24 +1,22 @@
 import type { PieceDef } from '../../core/types';
-import { box, drawSlab, ownTiles } from '../kit';
-import { pieceRect } from '../../core/geometry';
+import { blink } from './blink';
+import { single, steps, wall } from './blocks';
+import { crate } from './crate';
+import { crumble } from './crumble';
+import { falling } from './falling';
+import { flip } from './flip';
+import { lift } from './lift';
+import { moving } from './moving';
+import { plain } from './plain';
+import { spinner } from './spinner';
+import { swap } from './swap';
+import { swing } from './swing';
+import { wheel } from './wheel';
 
-const block: PieceDef = {
-  type: 'block.single', name: 'Block', role: 'support', danger: 0,
-  size: { cols: 1, rows: 1 }, minSize: { cols: 1, rows: 1 }, maxSize: { cols: 4, rows: 4 },
-  reach: ownTiles,
-  create: () => ({}),
-  colliders: rt => [box(pieceRect(rt.piece), 'solid')],
-  draw: (g, rt) => drawSlab(g, pieceRect(rt.piece)),
-};
-
-/** Thin, and you can jump up through it. */
-const platform: PieceDef = {
-  type: 'platform.plain', name: 'Platform', role: 'support', danger: 0,
-  size: { cols: 3, rows: 1 }, minSize: { cols: 2, rows: 1 }, maxSize: { cols: 6, rows: 1 },
-  reach: ownTiles,
-  create: () => ({}),
-  colliders: rt => [box({ ...pieceRect(rt.piece), h: 6 }, 'oneway')],
-  draw: (g, rt) => drawSlab(g, { ...pieceRect(rt.piece), h: 6 }),
-};
-
-export const PLATFORMS: PieceDef<any>[] = [platform, block];
+/** Everything you can stand on. */
+export const PLATFORMS: PieceDef<any>[] = [
+  plain, single, wall, steps,
+  crate, crumble, falling,
+  moving, lift, swing, wheel, spinner,
+  flip, blink, swap,
+];

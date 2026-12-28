@@ -1,4 +1,4 @@
-import type { Piece, PieceDef, Rot } from '../core/types';
+import type { Piece, PieceDef, Rect, Rot } from '../core/types';
 import { GADGETS } from './gadgets';
 import { HAZARDS } from './hazards';
 import { PLATFORMS } from './platforms';
@@ -13,6 +13,11 @@ export function pieceDef(type: string): PieceDef<any> {
   if (!def) throw new Error(`There is no piece of type "${type}"`);
   return def;
 }
+/** Where a piece's solid and deadly parts can get to. Two pieces must not share any of it. */
+export const occupied = (piece: Piece): Rect[] => {
+  const def = pieceDef(piece.type);
+  return def.occupies?.(piece) ?? [def.reach(piece)];
+};
 export const hasPiece = (type: string): boolean => byType.has(type);
 
 /** A piece with its default size and settings. */
