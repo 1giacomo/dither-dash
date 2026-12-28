@@ -1,5 +1,6 @@
 import type { CharacterDef } from '../core/types';
-import { Frame, tilt, type Tint } from './frame';
+import { noise } from '../design/glitch';
+import { DUST, Frame, tilt, type Tint } from './frame';
 import { poseOf, type Foot, type Legs, type Pose } from './pose';
 
 /** How one character is put together. All three move the same way, only the drawing differs. */
@@ -34,6 +35,10 @@ export function frameOf(c: Creature, pose: Pose): Frame {
   const f = new Frame();
   c.build(f, pose);
   f.outline();
+  // the feet kick up dust on the side they slide to
+  if (pose.dust) for (let i = 0; i < 5; i++) {
+    f.set(pose.feet[0].x - 1 - Math.floor(noise(pose.dust, i) * 4), 13 - Math.floor(noise(i, pose.dust) * 4), DUST);
+  }
   return f;
 }
 

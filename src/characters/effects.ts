@@ -18,7 +18,7 @@ const SPARKS = 12;
 
 const still = (c: Creature, move: Pose['move'], over: Partial<Pose> = {}): Pose => ({
   move, feet: [{ x: c.legs.stand[0], lift: 0 }, { x: c.legs.stand[1], lift: 0 }],
-  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, clock: 0, ...over,
+  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, dust: 0, clock: 0, ...over,
 });
 
 /**

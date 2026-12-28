@@ -17,8 +17,8 @@ const BODY = [
 const SOLE = ['aaa', 'aaa'], FAR_SOLE = ['eee', 'eee'];
 const FACE = {
   open: ['.w..w..', '.w..w..', '.w..w..'],
-  shut: ['.......', '.......', '.w..w..'],
-  happy: ['.w...w.', 'w.w.w.w', '.......'],
+  shut: ['.......', '.w..w..', '.......'],
+  happy: ['.w...w.', '.......', '.w...w.', '..www..'],
   hurt: ['w.w.w.w', '.w...w.', 'w.w.w.w'],
 };
 
@@ -42,7 +42,8 @@ export const blip: Creature = {
     b.stamp(BODY, -1, 2);
 
     const look = pose.move === 'jump' ? -1 : pose.move === 'fall' ? 1 : 0;
-    const face = pose.move === 'win' ? FACE.happy : pose.move === 'hurt' ? FACE.hurt : pose.blink ? FACE.shut : FACE.open;
+    const squeezed = pose.stretch < 0 && pose.move === 'win';
+    const face = pose.move === 'win' && !squeezed ? FACE.happy : pose.move === 'hurt' ? FACE.hurt : pose.blink || squeezed ? FACE.shut : FACE.open;
     bend(b, pose, 9, 10, face, 3, 5 + look);
     f.add(b, 0, -pose.bob);
   },

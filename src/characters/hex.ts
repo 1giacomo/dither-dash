@@ -22,7 +22,7 @@ const SOLE = ['aaa'], FAR_SOLE = ['eee'];
 const FACE = {
   open: ['.wn.wn.', '.wn.wn.', '.wn.wn.'],
   shut: ['.......', '.nn.nn.', '.......'],
-  happy: ['.n...n.', 'n.n.n.n', '.......'],
+  happy: ['.wn.wn.', '.wn.wn.', '.......', '..nnn..', '...n...'],
   hurt: ['n.n.n.n', '.n...n.', 'n.n.n.n'],
 };
 

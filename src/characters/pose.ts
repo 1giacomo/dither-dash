@@ -21,6 +21,8 @@ export interface Pose {
   /** … and get blown up (+) or pressed down (-) in the air. */
   lift: number;
   blink: boolean;
+  /** Skidding: a number that changes on the way, to scatter the dust with. 0 = no dust. */
+  dust: number;
   /** Seconds for decoration. Stands still in calm mode. */
   clock: number;
 }
@@ -72,7 +74,7 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
     move, clock,
     feet: [{ x: legs.stand[0], lift: 0 }, { x: legs.stand[1], lift: 0 }],
     bob: 0, stretch: 0, lean: 0,
-    drag: clamp(Math.round(speed / 45), -3, 3), lift: 0,
+    drag: clamp(Math.round(speed / 45), -3, 3), lift: 0, dust: 0,
     blink: blinkAt < 0.12 || (blinkAt > 0.26 && blinkAt < 0.36),
   };
   switch (move) {
@@ -96,6 +98,7 @@ export function poseOf(p: Readonly<PlayerState>, view: View, legs: Legs, offset 
       pose.feet = [{ x: legs.stand[0] - 3, lift: 0 }, { x: legs.stand[1] - 2, lift: 0 }];
       pose.stretch = -1;
       pose.lean = 3;
+      pose.dust = view.calm ? 0 : 1 + Math.abs(Math.round(p.x));
       break;
     case 'jump':
       pose.feet = [{ x: legs.stand[0] - 1, lift: 0 }, { x: legs.stand[1] + 1, lift: 2 }];

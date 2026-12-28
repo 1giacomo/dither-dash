@@ -29,7 +29,7 @@ const SOLE = ['aaa', 'aba'], FAR_SOLE = ['eee', 'eee'];
 const FACE = {
   open: ['wn...wn', 'nn...nn', 'nn.e.nn'],
   shut: ['.......', 'nn...nn', '...e...'],
-  happy: ['.n...n.', 'n.n.n.n', '...e...'],
+  happy: ['wn...wn', 'nn...nn', '..nnn..', '...n...'],
   hurt: ['n.n.n.n', '.n...n.', 'n.n.n.n'],
 };
 

@@ -99,9 +99,12 @@ for (const c of CHARACTERS) describe(c.name, () => {
     expect(Math.max(...p.ys()) - Math.min(...p.ys()) + 1).toBeLessThanOrEqual(19);
   });
 
-  it('uses only its own two colours, ink and night', () => {
+  it('uses only its own two colours, ink and night, and dust when it skids', () => {
     const allowed = [c.color, c.shade, COLOR.ink, COLOR.night];
-    for (const state of Object.values(MOVES)) for (const used of draw(state).pixels.values()) expect(allowed).toContain(used);
+    for (const [move, state] of Object.entries(MOVES)) {
+      for (const used of draw(state).pixels.values()) expect(move === 'skid' ? [...allowed, COLOR.dim] : allowed).toContain(used);
+    }
+    expect([...draw(MOVES.skid!).pixels.values()]).toContain(COLOR.dim);
   });
 
   it('is mirrored when it looks left', () => {
