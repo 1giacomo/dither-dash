@@ -1,8 +1,8 @@
-import { noise } from '../design/glitch';
-import { COLOR } from '../design/palette';
-import { now, slip } from './animals/kit';
-import { bend, leg, type Creature } from './creature';
-import { Frame, INK, MAIN, NIGHT, SHADE } from './frame';
+import { noise } from '../../design/glitch';
+import { COLOR } from '../../design/palette';
+import { now, slip } from './kit';
+import { bend, leg, type Creature } from '../creature';
+import { Frame, INK, MAIN, NIGHT, SHADE } from '../frame';
 
 /** A round little receiver with very bad reception. */
 const BODY = [
@@ -25,8 +25,8 @@ const FACE = {
 };
 
 export const blip: Creature = {
-  id: 'blip', name: 'Blip', color: COLOR.blue, shade: COLOR.blueShade,
-  offset: 0,
+  id: 'blip', name: 'Blip', color: COLOR.aqua, shade: COLOR.aquaShade,
+  offset: 0, back: 1, onWall: 1,
   legs: {
     walk: { stride: 16, stance: 8, lift: 2 },
     run: { stride: 28, stance: 9, lift: 3 },

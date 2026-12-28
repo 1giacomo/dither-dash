@@ -1,7 +1,7 @@
-import { COLOR } from '../design/palette';
-import { slip, wave } from './animals/kit';
-import { bend, leg, type Creature } from './creature';
-import { Frame, MAIN, SHADE } from './frame';
+import { COLOR } from '../../design/palette';
+import { slip, wave } from './kit';
+import { bend, leg, type Creature } from '../creature';
+import { Frame, MAIN, SHADE } from '../frame';
 
 /** A cut stone on long legs that is not sure it wants to stay one piece. */
 const STONE = [
@@ -28,12 +28,12 @@ const FACE = {
 };
 
 export const hex: Creature = {
-  id: 'hex', name: 'Hex', color: COLOR.violet, shade: COLOR.violetShade,
-  offset: 2.9,
+  id: 'hex', name: 'Hex', color: COLOR.indigo, shade: COLOR.indigoShade,
+  offset: 2.9, back: 0,
   legs: {
     walk: { stride: 20, stance: 10, lift: 2 },
     run: { stride: 36, stance: 11, lift: 4 },
-    front: 8, stand: [1, 5],
+    front: 7, stand: [1, 5],
   },
   build(f, pose) {
     leg(f, 4, 7, pose.feet[0], FAR_SOLE, 0, SHADE);
@@ -51,11 +51,11 @@ export const hex: Creature = {
       b.each((x, y, value) => split.set(x < 4 + Math.round((pose.lean * (8 - y)) / 14) ? x - apart : x, y + (x < 4 ? Math.floor(apart / 2) : 0), value));
       f.add(split, 0, -pose.bob);
     } else f.add(b, 0, -pose.bob);
-    // chips circle around it, trailing when it runs
+    // chips circle behind and above it, trailing when it runs
     const chips = 1 + Math.round(pose.glitch * 3);
     for (let i = 0; i < chips; i++) {
       const a = pose.clock * 2.2 + (i / chips) * Math.PI * 2 + 2.5;
-      const x = Math.round(4 + Math.cos(a) * (6 + (i % 2))) - pose.drag, y = Math.round(-1 + Math.sin(a) * 4) - pose.lift;
+      const x = Math.round(2 + Math.cos(a) * (6 + (i % 2))) - pose.drag, y = Math.round(-1 + Math.sin(a) * 4) - pose.lift;
       if (Math.sin(a) > -0.3 || !f.get(x, y)) f.stamp(i % 2 ? ['ae'] : ['.a', 'ae'], x, y);
     }
   },

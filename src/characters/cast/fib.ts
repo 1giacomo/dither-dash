@@ -22,7 +22,7 @@ const SOCK = ['eee', 'eee'];
 const TAIL = [1, 1.7, 2.4, 2.9, 3, 2.7, 2, 1.1];
 
 export const fib: Creature = {
-  id: 'fib', name: 'Fib', color: COLOR.blue, shade: COLOR.blueShade, offset: 0.4,
+  id: 'fib', name: 'Fib', color: COLOR.blue, shade: COLOR.blueShade, offset: 0.4, back: 2, onWall: 3,
   legs: { walk: { stride: 20, stance: 10, lift: 2 }, run: { stride: 32, stance: 10, lift: 3 }, front: 8, stand: [2, 6] },
   build(out, pose) {
     const sliding = pose.move === 'slide', f = sliding ? new Frame() : out;

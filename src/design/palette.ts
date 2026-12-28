@@ -1,6 +1,6 @@
 /**
  * The colors that mean the same in every world: danger, goal, machines, the
- * three characters, and the panels. The world's own colors are in theme.ts.
+ * characters, and the panels. The world's own colors are in theme.ts.
  */
 export const COLOR = {
   night: '#12080f',     // the void, and the base of every background
@@ -13,10 +13,15 @@ export const COLOR = {
   dim: '#c9a99f',       // quiet text
   panel: '#1f111b',     // panels
   line: '#4a2b3c',      // hairlines
-  // cool colours are reserved for the three characters
-  blue: '#5b8cff', blueShade: '#2743b8',
-  mint: '#3df0c0', mintShade: '#14806e',
-  violet: '#c69bff', violetShade: '#6a3fc4',
+  // Only for characters. Measured on all twelve maps: each one keeps its distance from
+  // the skies, the ground, danger red and goal gold. Yellow, orange and warm pink cannot.
+  blue: '#3d78ff', blueShade: '#2340b0',
+  mint: '#20f4bb', mintShade: '#12806c',
+  violet: '#b274ff', violetShade: '#7d4bd8',
+  pink: '#e135f0', pinkShade: '#8c1c9e',
+  green: '#35dc4a', greenShade: '#14803a',
+  aqua: '#19e2ff', aquaShade: '#0f7ea6',
+  indigo: '#6a3dff', indigoShade: '#4a2ad0',
 } as const;
 export type ColorName = keyof typeof COLOR;
 

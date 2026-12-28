@@ -4,6 +4,7 @@ import { PLAYER_H, PLAYER_W } from '../core/constants';
 import type { CharacterDef, PlayerState, View } from '../core/types';
 import { bayer, ditherField } from '../design/dither';
 import { COLOR } from '../design/palette';
+import { createPlayer } from '../sim/world';
 import { CHARACTERS, drawWin } from '.';
 
 /** One portrait in level pixels. The page shows it 2, 3 or 4 times as big. */
@@ -12,10 +13,7 @@ const SPEED = 130;
 /** How long a picked character celebrates, in seconds. */
 const CHEER = 1.6;
 
-const STANDING: PlayerState = {
-  x: 0, y: TOP, vx: 0, vy: 0, facing: 1, grounded: true, groundPiece: 0, groundPart: 0,
-  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, wall: 0, sliding: false, dead: false, finished: false,
-};
+const STANDING: PlayerState = { ...createPlayer({ x: 0, y: TOP }), grounded: true };
 
 /** A small sunset for everyone to stand in front of. */
 function backdrop(): HTMLCanvasElement {

@@ -5,7 +5,7 @@ import { eye, now, slip, wave, type Mood } from './kit';
 
 /** A pufferfish that takes everything personally. Its size is a wrong number half of the time. */
 export const spike: Creature = {
-  id: 'spike', name: 'Spike', color: COLOR.blue, shade: COLOR.blueShade, offset: 17.3,
+  id: 'spike', name: 'Spike', color: COLOR.blue, shade: COLOR.blueShade, offset: 17.3, back: 4, onWall: 3,
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 6, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide';

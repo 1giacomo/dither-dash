@@ -1,24 +1,21 @@
 import '../../../design/ui.css';
 import './page.css';
-import { ANIMALS as DRAWN } from '..';
-import { PLAYER_H, PLAYER_W, STEP } from '../../../core/constants';
-import type { Collider, InputFrame, PlayerState, View } from '../../../core/types';
-import { bayer, ditherField } from '../../../design/dither';
-import { COLOR } from '../../../design/palette';
-import { stepPlayer } from '../../../motion/step-player';
-import { TUNING } from '../../../motion/tuning';
-import { createPlayer } from '../../../sim/world';
-import { facingOf, frameOf, type Creature } from '../../creature';
-import { blip } from '../../blip';
-import { drawDeathOf, drawWinOf } from '../../effects';
-import { hex } from '../../hex';
-import { moss } from '../../moss';
-import { GLITCH, poseOf, type Extra } from '../../pose';
+import * as cast from '../cast';
+import { PLAYER_H, PLAYER_W, STEP } from '../../core/constants';
+import type { Collider, InputFrame, PlayerState, View } from '../../core/types';
+import { bayer, ditherField } from '../../design/dither';
+import { COLOR } from '../../design/palette';
+import { stepPlayer } from '../../motion/step-player';
+import { TUNING } from '../../motion/tuning';
+import { createPlayer } from '../../sim/world';
+import { facingOf, frameOf, type Creature } from '../creature';
+import { drawDeathOf, drawWinOf } from '../effects';
+import { GLITCH, poseOf } from '../pose';
 
 /** The user's favourites first, then what is new, then the rest. */
 const ORDER = ['moss', 'echo', 'clip', 'bug', 'jitter', 'buffer', 'stack', 'drift', 'spike', 'alpha', 'lint', 'heap', 'leak', 'blip', 'hex'];
 const rank = (c: Creature): number => (ORDER.indexOf(c.id) + 99) % 99;
-const ANIMALS = [moss, blip, hex, ...DRAWN].sort((a, b) => rank(a) - rank(b));
+const ANIMALS: Creature[] = Object.values(cast).sort((a, b) => rank(a) - rank(b));
 
 /** The prototype for choosing the characters. Throwaway: bundled into one file with bundle.mjs. */
 const WHO: Record<string, string> = {
@@ -58,8 +55,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'mixed', glitch = GLITCH, time = 0;
 const viewNow = (): View => ({ time, calm: calm.matches });
 
-const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState, extra: Partial<Extra> = {}): void =>
-  frameOf(c, poseOf(p, viewNow(), c.legs, c.offset, { glitch, ...extra })).paint(g, Math.round(p.x), Math.round(p.y), facingOf(p), c);
+const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState): void =>
+  frameOf(c, poseOf(p, viewNow(), c.legs, c.offset, { glitch })).paint(g, Math.round(p.x), Math.round(p.y), facingOf(p), c);
 
 // ── Controls ──────────────────────────────────────────────────────────────
 
@@ -137,7 +134,6 @@ function drawCard(card: (typeof cards)[number], passed: number): void {
   card.travelled += speed * passed;
   const x = Math.round(card.travelled);
   g.drawImage(sky, 0, 0);
-  const extra: Partial<Extra> = {};
   if (doing === 'slide') {
     const down = Math.round(t * 34);
     block(g, AT + PLAYER_W, 0, W - AT - PLAYER_W, H, 0, down);
@@ -157,18 +153,18 @@ function drawCard(card: (typeof cards)[number], passed: number): void {
   if (doing === 'jump') {
     const at = (t % 1.5) / 0.8;
     if (at < 1) Object.assign(p, { grounded: false, y: p.y - Math.sin(at * Math.PI) * 11, vy: -Math.cos(at * Math.PI) * 260, vx: 40 });
-    else extra.landed = (at - 1) * 0.8;
+    else p.landed = (at - 1) * 0.8;
   }
   if (speed) Object.assign(p, { x, vx: speed, running: doing === 'run' });
   g.save();
   g.translate(AT - Math.round(p.x), 0);
-  paint(g, c, p, extra);
+  paint(g, c, p);
   g.restore();
 }
 
 // ── The three on the ground ───────────────────────────────────────────────
 
-interface Actor { id: string; tint: Tint; p: PlayerState; landedAt: number }
+interface Actor { id: string; tint: Tint; p: PlayerState }
 const trio: Actor[] = [];
 let active = 0;
 const stage = $<HTMLCanvasElement>('stage'), sg = stage.getContext('2d')!;
@@ -212,7 +208,7 @@ function toggle(id: string): void {
   if (at >= 0) trio.splice(at, 1);
   else {
     const free = TINT_NAMES[trio.length % 3]!;
-    const actor: Actor = { id, tint: free, p: createPlayer({ x: 0, y: 0 }), landedAt: -9 };
+    const actor: Actor = { id, tint: free, p: createPlayer({ x: 0, y: 0 }) };
     trio.push(actor);
     fit();
     trio.forEach(place);
@@ -274,30 +270,15 @@ function input(): InputFrame {
 }
 
 const NOTHING: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
-/** The game's first movement code plus a stand-in for walls. The real wall jump is being built elsewhere. */
 function move(a: Actor, keys: InputFrame): void {
-  const { p } = a, pressed = keys.jump && !p.jumpHeld, wall = p.wall;
-  if (pressed && wall && !p.grounded && p.coyote <= 0) {
-    p.vy = -TUNING.jump * 0.92; p.vx = -wall * TUNING.run; p.facing = -wall as 1 | -1;
-    p.jumping = true; p.jumpHeld = true; p.sliding = false; p.wall = 0;
-    away = 0.16;
-  }
-  away = Math.max(0, away - STEP);
-  const steer = away > 0 && a === trio[active] ? { ...keys, left: p.vx < 0, right: p.vx > 0, run: true } : keys;
-  const { events } = stepPlayer(p, steer, solids, solids.map(() => 0), { x: 0, y: 0 }, STEP);
-  if (events.some(e => e.type === 'land')) a.landedAt = time;
-  const beside = (x: number): boolean => solids.some(c => c.kind === 'solid' && x < c.x + c.w && x + PLAYER_W > c.x && p.y < c.y + c.h && p.y + PLAYER_H > c.y + 4);
-  p.wall = p.grounded ? 0 : beside(p.x + 1) ? 1 : beside(p.x - 1) ? -1 : 0;
-  p.sliding = p.wall !== 0 && p.vy > 0 && (p.wall > 0 ? keys.right : keys.left);
-  if (p.sliding) p.vy = Math.min(p.vy, 56);
+  stepPlayer(a.p, keys, solids, solids.map(() => 0), { x: 0, y: 0 }, STEP);
 }
-let away = 0;
 
 function drawStage(): void {
   sg.drawImage(backdrop, 0, 0);
   trio.forEach((a, i) => {
     const c = { ...ANIMALS.find(x => x.id === a.id)!, ...TINTS[a.tint] };
-    paint(sg, c, a.p, { landed: time - a.landedAt });
+    paint(sg, c, a.p);
     if (i !== active || trio.length < 2) return;
     const x = Math.round(a.p.x) + 5, y = Math.round(a.p.y) - 17;
     sg.fillStyle = COLOR.gold;
@@ -309,7 +290,7 @@ function drawStage(): void {
 
 try {
   for (const [id, was] of JSON.parse(localStorage.getItem('dither-characters') ?? '[]') as [string, Tint][]) {
-    if (ANIMALS.some(a => a.id === id) && was in TINTS) trio.push({ id, tint: was, p: createPlayer({ x: 0, y: 0 }), landedAt: -9 });
+    if (ANIMALS.some(a => a.id === id) && was in TINTS) trio.push({ id, tint: was, p: createPlayer({ x: 0, y: 0 }) });
   }
 } catch { /* start empty */ }
 show();

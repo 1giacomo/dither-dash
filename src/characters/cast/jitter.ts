@@ -12,12 +12,12 @@ const TOE = ['aaa'], FAR = ['eee'];
 const WALK: Gait = { stride: 22, stance: 11, lift: 3 }, RUN: Gait = { stride: 40, stance: 12, lift: 5 };
 
 export const jitter: Creature = {
-  id: 'jitter', name: 'Jitter', color: COLOR.mint, shade: COLOR.mintShade, offset: 13.6,
-  legs: { walk: WALK, run: RUN, front: 8, stand: [1, 5] },
+  id: 'jitter', name: 'Jitter', color: COLOR.blue, shade: COLOR.blueShade, offset: 13.6, back: 2,
+  legs: { walk: WALK, run: RUN, front: 7, stand: [1, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', scared = air || move === 'slide' || move === 'hurt';
     const shiver = pose.clock && move !== 'win' ? Math.floor(pose.clock * 16) % 2 : 0;
-    // nobody can see it if it cannot see them
+    // nobody can see it if it cannot see them: the head goes into its own feathers
     const hiding = move === 'idle' && now(pose, 6, 1.7, 0.7);
     const [back, front] = pose.feet;
     if (scared && move !== 'hurt') {
@@ -40,12 +40,12 @@ export const jitter: Creature = {
 
     // the neck: each piece is told a little later than the one below
     const n = 7, neck: [number, number][] = [];
-    const ahead = move === 'run' ? 6 : move === 'walk' ? 2 + (pose.bob ? 1 : 0) : move === 'slide' ? -5 : 1, tall = (move === 'run' ? 6 : 9) + Math.round(pose.rise * 2);
+    const ahead = move === 'run' ? 4 : move === 'walk' ? 2 + (pose.bob ? 1 : 0) : move === 'slide' ? -5 : 1, tall = (move === 'run' ? 6 : 9) + Math.round(pose.rise * 2);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const beat = Math.floor(pose.clock * 9 - i * 0.6), off = pose.clock ? Math.round((noise(beat, 3) - 0.5) * 5 * pose.glitch * (i > 0 && i < n ? 1 : 0.4)) : 0;
       neck.push(hiding
-        ? [6 + Math.sin(t * Math.PI * 0.9) * 5 + t * 3, top + 1 - Math.sin(t * Math.PI) * 3 + t * t * (12 - top)]
+        ? [6 + Math.sin(t * Math.PI) * 2 - t * t * 8, top + 1 - Math.sin(t * Math.PI) * 6]
         : [5 + ahead * t * t + off, top + 1 - tall * t]);
     }
     if (hiding) b.path(neck, 2, 'b');
@@ -64,7 +64,7 @@ export const jitter: Creature = {
     }
     f.add(b, shiver && (move === 'idle' || scared) ? 1 : 0, -lift);
   },
-  cheer: age => ({ up: Math.round(Math.abs(Math.sin(age * 14)) * (age < 1 ? 4 : 0)), facing: Math.floor(age * 5) % 2 && age < 1 ? -1 : 1, stretch: 0 }),
+  cheer: age => ({ up: Math.round(Math.abs(Math.sin(age * 14)) * (age < 0.88 ? 4 : 0)), facing: Math.floor(age * 5) % 2 && age < 0.88 ? -1 : 1, stretch: 0 }),
   // goes off like a confetti cannon
   scatter: (_x, _y, a, b) => ({ wait: 0, vx: (a - 0.5) * 60, vy: -30 * b - 4, fall: 50 }),
 };

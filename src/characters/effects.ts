@@ -3,6 +3,7 @@ import type { View } from '../core/types';
 import { bayer } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
+import { T } from '../design/theme';
 import { frameOf, type Cheer, type Creature, type Shard } from './creature';
 import { INK, MAIN, NIGHT, SHADE } from './frame';
 import { GLITCH, type Pose } from './pose';
@@ -18,7 +19,7 @@ const SPARKS = 12;
 
 const still = (c: Creature, move: Pose['move'], over: Partial<Pose> = {}): Pose => ({
   move, feet: [{ x: c.legs.stand[0], lift: 0 }, { x: c.legs.stand[1], lift: 0 }],
-  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, dust: 0, clock: 0, distance: 0, speed: 0, rise: 0, thud: 0, glitch: 0, age: 0, ...over,
+  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, dust: 0, clock: 0, distance: 0, speed: 0, rise: 0, thud: 0, leap: 0, glitch: 0, age: 0, ...over,
 });
 
 const burst = (x: number, y: number, a: number, b: number): Shard => {
@@ -33,13 +34,14 @@ const burst = (x: number, y: number, a: number, b: number): Shard => {
  */
 export function drawDeathOf(g: CanvasRenderingContext2D, c: Creature, x: number, y: number, age: number, view: View, glitch = GLITCH): void {
   if (age < 0 || age >= DEATH_TIME) return;
-  const left = Math.round(x), top = Math.min(Math.round(y), HEIGHT - PLAYER_H / 2); // fell out: burst at the edge
+  const left = Math.round(x), top = Math.min(Math.round(y), HEIGHT - PLAYER_H); // fell out: burst at the edge
   const t = age / DEATH_TIME, tearing = !view.calm && age < TEAR_TIME;
-  const paints: Record<number, string> = { [MAIN]: c.color, [SHADE]: c.shade, [INK]: COLOR.ink };
+  // the dark rim flies along: it is what shows in front of a bright sky
+  const paints: Record<number, string> = { [MAIN]: c.color, [SHADE]: c.shade, [INK]: COLOR.ink, [NIGHT]: T.outline };
   const stay = (dx: number, dy: number): number => c.scatter?.(dx, dy, 0.5, 0.5).stay ?? 0;
   frameOf(c, still(c, 'hurt', { age, glitch: view.calm ? 0 : glitch })).each((dx, dy, value) => {
     // the same threshold as every other dither, so it thins out evenly
-    if (value === NIGHT || bayer(dx & 7, dy & 7) < (t - 0.15 - stay(dx, dy)) / (0.85 - stay(dx, dy))) return;
+    if (bayer(dx & 7, dy & 7) < (t - 0.15 - stay(dx, dy)) / (0.85 - stay(dx, dy))) return;
     let px = left + dx, py = top + dy, size = 1;
     if (tearing) {
       // strips jump sideways for a moment before everything bursts
@@ -52,7 +54,7 @@ export function drawDeathOf(g: CanvasRenderingContext2D, c: Creature, x: number,
       py += Math.round(shard.vy * slow + shard.fall * fly * fly);
       size = b > 0.8 && t < 0.6 ? 2 : 1;
     }
-    g.fillStyle = tearing ? COLOR.ink : paints[value]!;
+    g.fillStyle = tearing && value !== NIGHT ? COLOR.ink : paints[value]!;
     g.fillRect(px, py, size, size);
   });
 }
@@ -81,13 +83,18 @@ export function drawWinOf(g: CanvasRenderingContext2D, c: Creature, x: number, y
       if (noise(i, 5) < burst * 1.4 - 0.4) continue;
       const angle = (i / SPARKS) * Math.PI * 2 + 0.26, far = reach * (i % 2 ? 1 : 0.7);
       const sx = Math.round(cx + Math.cos(angle) * far), sy = Math.round(cy + Math.sin(angle) * far * 0.9);
-      g.fillStyle = [COLOR.gold, c.color, COLOR.ink][i % 3]!;
-      if (i % 2 && burst < 0.6) {
-        g.fillRect(sx - 1, sy, 3, 1);
-        g.fillRect(sx, sy - 1, 1, 3);
-      } else {
-        const size = burst < 0.4 ? 2 : 1;
-        g.fillRect(sx, sy, size, size);
+      const star = i % 2 && burst < 0.6, size = burst < 0.4 ? 2 : 1;
+      // first the rim, then the spark
+      for (const rim of [1, 0]) {
+        g.fillStyle = rim ? T.outline : [COLOR.gold, c.color, COLOR.ink][i % 3]!;
+        if (star) {
+          g.fillRect(sx - 1 - rim, sy, 3 + 2 * rim, 1);
+          g.fillRect(sx, sy - 1 - rim, 1, 3 + 2 * rim);
+          if (rim) g.fillRect(sx - 1, sy - 1, 3, 3);
+        } else {
+          g.fillRect(sx - rim, sy, size + 2 * rim, size);
+          g.fillRect(sx, sy - rim, size, size + 2 * rim);
+        }
       }
     }
   }

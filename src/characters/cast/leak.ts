@@ -15,7 +15,7 @@ const FISH = [
 ];
 
 export const leak: Creature = {
-  id: 'leak', name: 'Leak', color: COLOR.blue, shade: COLOR.blueShade, offset: 25.8,
+  id: 'leak', name: 'Leak', color: COLOR.blue, shade: COLOR.blueShade, offset: 25.8, back: 3,
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 9, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', r = 6.6;

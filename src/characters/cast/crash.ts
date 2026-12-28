@@ -20,7 +20,7 @@ const HOOF = ['aa', 'ee'], FAR = ['ee', 'ee'];
 const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 28, stance: 9, lift: 3 };
 
 export const crash: Creature = {
-  id: 'crash', name: 'Crash', color: COLOR.blue, shade: COLOR.blueShade, offset: 9.1,
+  id: 'crash', name: 'Crash', color: COLOR.blue, shade: COLOR.blueShade, offset: 9.1, back: 6,
   legs: { walk: WALK, run: RUN, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), charging = pose.move === 'run', air = pose.move === 'jump' ? 1 : pose.move === 'fall' ? -1 : 0;

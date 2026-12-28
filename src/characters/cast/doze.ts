@@ -27,7 +27,7 @@ const BODY = [
 const CLAW = ['a.a'];
 
 export const doze: Creature = {
-  id: 'doze', name: 'Doze', color: COLOR.blue, shade: COLOR.blueShade, offset: 5.2,
+  id: 'doze', name: 'Doze', color: COLOR.blue, shade: COLOR.blueShade, offset: 5.2, back: 3, onWall: 3,
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 20, stance: 7, lift: 2 }, front: 6, stand: [1, 6] },
   build(out, pose) {
     const sliding = pose.move === 'slide', f = sliding ? new Frame() : out;
@@ -40,7 +40,8 @@ export const doze: Creature = {
     // wings: folded, trailing, or beating for dear life
     if (air || pose.move === 'win') {
       const beat = pose.clock ? Math.sin(pose.clock * (pose.move === 'win' ? 34 : 40)) * 0.7 : 0.2;
-      for (const side of [-1, 1]) for (const [i, [x, y]] of chain(side < 0 ? -2 : 11, 8, 5, 1.6, () => (side < 0 ? beat : Math.PI - beat)).entries()) b.disc(x, y + i * 0.3, 2.2 - i * 0.2, 'c', 'e');
+      // in the air both wings are behind, one up when the other is down
+      for (const side of [-1, 1]) for (const [i, [x, y]] of chain(side < 0 || air ? -2 : 11, side < 0 || !air ? 8 : 6, 5, 1.6, () => (side < 0 ? beat : air ? 0.6 - beat : Math.PI - beat)).entries()) b.disc(x, y + i * 0.3, 2.2 - i * 0.2, 'c', 'e');
     } else if (pose.move === 'run') b.path([[-2, 7], [-5, 9 + Math.round(wave(pose, 5) * 0.8)]], 3, 'e');
 
     // the head sinks, sinks … and jerks up again

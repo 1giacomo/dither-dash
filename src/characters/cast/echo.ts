@@ -29,8 +29,19 @@ const WING = [
   'e...ee.eee....',
 ];
 
+const FAR_WING = [
+  'ee...........',
+  'aeee.........',
+  '.aeeee.......',
+  '..aeeeee.....',
+  '..aeeeeeee...',
+  '...aeeeeeeee.',
+  '....e.eeeeeee',
+  '........eeeee',
+];
+
 export const echo: Creature = {
-  id: 'echo', name: 'Echo', color: COLOR.violet, shade: COLOR.violetShade, offset: 6.4,
+  id: 'echo', name: 'Echo', color: COLOR.violet, shade: COLOR.violetShade, offset: 6.4, back: 1, onWall: 1,
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 3 }, front: 6, stand: [2, 5] },
   build(out, pose) {
     const hanging = pose.move === 'slide', f = new Frame(), air = pose.move === 'jump' || pose.move === 'fall';
@@ -40,10 +51,12 @@ export const echo: Creature = {
     const b = new Frame();
     if (spread) {
       const flap = pose.move === 'jump' ? 2 : pose.move === 'fall' ? -3 : Math.round(wave(pose, 3));
-      const right = new Frame();
-      right.stamp(WING, -11, 2 + flap);
-      b.add(right);
-      right.each((x, y, value) => b.set(9 - x, y, value));
+      const wing = new Frame();
+      wing.stamp(WING, -11, 2 + flap);
+      if (pose.move === 'win') wing.each((x, y, value) => b.set(9 - x, y, value));
+      // the far wing beats against the near one, so both stay behind
+      else b.stamp(FAR_WING, -10, air ? -2 - flap : -5 + flap);
+      b.add(wing);
       b.stamp(['..aaaaa..', '.aaaaaaa.', '.baaaaab.', '..baaab..', '...ccc...'], 0, 5);
     } else if (pose.move === 'run') {
       // the cape streams out behind

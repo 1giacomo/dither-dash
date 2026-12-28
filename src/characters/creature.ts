@@ -1,15 +1,20 @@
+import { PLAYER_W } from '../core/constants';
 import type { CharacterDef, PlayerState } from '../core/types';
 import { noise } from '../design/glitch';
 import { DUST, Frame, tilt, type Tint } from './frame';
 import { poseOf, type Foot, type Legs, type Pose } from './pose';
 
-/** How one character is put together. All three move the same way, only the drawing differs. */
+/** How one character is put together. They all move the same way, only the drawing differs. */
 export interface Creature extends Tint {
   id: string;
   name: string;
   legs: Legs;
   /** Keeps blinking and breathing out of step with the others. */
   offset: number;
+  /** Stand this far back, so that the front of the drawing is the front of the collision box. */
+  back?: number;
+  /** The same while sliding, when the front is a wall. */
+  onWall?: number;
   /** Draw the pose into an empty frame. The rim is added afterwards. */
   build(f: Frame, pose: Pose): void;
   /** How it celebrates, by seconds since winning. Default: one jump with a spin, then a hop. */
@@ -38,27 +43,46 @@ export function bend(b: Frame, pose: Pose, belly: number, pivot: number, face: r
   b.stamp(face, x + tilt(y - pose.stretch + 1, pivot, pose.lean), y - pose.stretch);
 }
 
-/** Everybody loses a slice now and then. The feet stay where they are. */
+/** Everybody loses a slice now and then, backwards. The feet stay where they are. */
 function tear(f: Frame, pose: Pose): void {
   if (!pose.clock) return;
   const beat = Math.floor(pose.clock * 10);
   for (let i = 0; i < 3; i++) {
     if (noise(beat, 60 + i) > pose.glitch * 0.1) continue;
     const from = -6 + Math.floor(noise(beat, 70 + i) * 15), tall = Math.floor(noise(beat, 80 + i) * 3);
-    f.slip(from, Math.min(10, from + tall), Math.round((noise(beat, 90 + i) - 0.5) * (4 + 6 * pose.glitch)) || 2);
+    f.slip(from, Math.min(10, from + tall), -1 - Math.round(noise(beat, 90 + i) * (1 + 4 * pose.glitch)));
   }
 }
 
+/**
+ * Last column that may be drawn, beside the collision box and above its top. Whatever is wider
+ * than the box sticks out behind or above it, so what touches a spike is what the player sees.
+ * The dark rim comes on top of this.
+ */
+export const FRONT = PLAYER_W - 1, FRONT_ABOVE = PLAYER_W + 2;
+
+/** Whoever leans needs one more pixel. */
+const backOf = (c: Creature, pose: Pose): number => (pose.move === 'slide' ? c.onWall ?? 0 : (c.back ?? 0) + (pose.lean > 2 ? 1 : 0));
+
+/** The body before anything is cut off or outlined. */
+export function bodyOf(c: Creature, pose: Pose): Frame {
+  const drawn = new Frame(), f = new Frame();
+  c.build(drawn, pose);
+  f.add(drawn, -backOf(c, pose));
+  return f;
+}
+
 export function frameOf(c: Creature, pose: Pose): Frame {
-  const f = new Frame();
-  c.build(f, pose);
+  const f = bodyOf(c, pose);
   const inAir = pose.move === 'jump' || pose.move === 'fall' || pose.move === 'slide';
   tear(f, pose);
+  // nobody gets hurt any more after winning or dying, so there they may spread out
+  if (pose.move !== 'win' && pose.move !== 'hurt') f.cut(FRONT, FRONT_ABOVE);
   if (!inAir) f.ground();
   f.outline(inAir ? 99 : undefined);
-  // the feet kick up dust on the side they slide to
+  // the feet kick up dust where they push
   if (pose.dust) for (let i = 0; i < 5; i++) {
-    f.set(pose.feet[0].x - 1 - Math.floor(noise(pose.dust, i) * 4), 13 - Math.floor(noise(i, pose.dust) * 4), DUST);
+    f.set(pose.feet[0].x - backOf(c, pose) - 1 - Math.floor(noise(pose.dust, i) * 4), 13 - Math.floor(noise(i, pose.dust) * 4), DUST);
   }
   return f;
 }

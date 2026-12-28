@@ -11,7 +11,7 @@ const SHAPES = [
 ] as const;
 
 export const stack: Creature = {
-  id: 'stack', name: 'Stack', color: COLOR.mint, shade: COLOR.mintShade, offset: 11.2,
+  id: 'stack', name: 'Stack', color: COLOR.mint, shade: COLOR.mintShade, offset: 11.2, back: 2, onWall: 3,
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 3 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, hurt = move === 'hurt', win = move === 'win';

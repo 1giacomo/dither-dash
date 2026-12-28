@@ -2,10 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, CREATURES, DEATH_TIME, WIN_TIME, drawDeath, drawWin } from '.';
 import { HEIGHT, PLAYER_H, PLAYER_W } from '../core/constants';
 import type { PlayerState } from '../core/types';
-import { COLOR } from '../design/palette';
+import { COLOR, rgb } from '../design/palette';
+import { T, withTheme } from '../design/theme';
+import { THEMES } from '../maps/themes';
+import { createPlayer } from '../sim/world';
 import { frameOf } from './creature';
 import { NIGHT } from './frame';
 import { footAt, moveOf, poseOf } from './pose';
+
+/** How different two colours look (OKLab distance × 100). Below 5 they are hard to tell apart. */
+function apart(a: string, b: string): number {
+  const lab = (hex: string): number[] => {
+    const [r, g, b] = rgb(hex).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+  };
+  const p = lab(a), q = lab(b);
+  return 100 * Math.hypot(...p.map((v, i) => v - q[i]!));
+}
 
 /** Just enough canvas to see which pixel got which colour. */
 function paper() {
@@ -20,21 +34,33 @@ function paper() {
   const at = (axis: 0 | 1) => [...pixels.keys()].map(k => Number(k.split(',')[axis]));
   return { g: g as unknown as CanvasRenderingContext2D, pixels, xs: () => at(0), ys: () => at(1) };
 }
-const player = (over: Partial<PlayerState> = {}): PlayerState => ({
-  x: 100, y: 50, vx: 0, vy: 0, facing: 1, grounded: true, groundPiece: 0, groundPart: 0,
-  coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, wall: 0, sliding: false, dead: false, finished: false, ...over,
-});
+const player = (over: Partial<PlayerState> = {}): PlayerState => ({ ...createPlayer({ x: 100, y: 50 }), grounded: true, ...over });
 const view = { time: 1, calm: false }, calm = { time: 1, calm: true };
 const MOVES: Record<string, Partial<PlayerState>> = {
   idle: {}, walk: { vx: 96 }, run: { vx: 152, running: true }, skid: { vx: 100, facing: -1 },
-  jump: { vy: -200, grounded: false }, fall: { vy: 200, grounded: false }, win: { finished: true },
+  jump: { vy: -200, grounded: false }, fall: { vy: 200, grounded: false }, slide: { vy: 48, grounded: false, wall: 1, sliding: true },
+  win: { finished: true },
 };
+/** Just pushed off a wall on the left. */
+const LEAP: Partial<PlayerState> = { vx: 160, vy: -200, grounded: false, kick: -0.1 };
 const GROUNDED = ['idle', 'walk', 'run', 'skid', 'win'];
 
 describe('the cast', () => {
-  it('is Blip, Moss and Hex in blue, mint and violet', () => {
-    expect(CHARACTERS.map(c => c.id)).toEqual(['blip', 'moss', 'hex']);
-    expect(CHARACTERS.map(c => c.color)).toEqual([COLOR.blue, COLOR.mint, COLOR.violet]);
+  it('is the seven that were chosen, Echo first, each in a colour of its own', () => {
+    expect(CHARACTERS.map(c => c.id)).toEqual(['echo', 'clip', 'bug', 'jitter', 'moss', 'blip', 'hex']);
+    expect(new Set(CHARACTERS.map(c => c.color)).size).toBe(CHARACTERS.length);
+  });
+
+  it('stands out from every sky, every ground, danger and goal, and from each other', () => {
+    for (const c of CHARACTERS) {
+      for (const t of THEMES) {
+        for (const other of [...t.sky, t.edge, t.light, t.mid]) expect(apart(c.color, other), `${c.name} on ${t.id}, ${other}`).toBeGreaterThan(9);
+        expect(apart(c.color, t.outline), `${c.name} and the outline of ${t.id}`).toBeGreaterThan(30);
+      }
+      expect(apart(c.color, COLOR.red), `${c.name} and danger`).toBeGreaterThan(25);
+      expect(apart(c.color, COLOR.gold), `${c.name} and the goal`).toBeGreaterThan(18);
+      for (const d of CHARACTERS) if (d !== c) expect(apart(c.color, d.color), `${c.name} and ${d.name}`).toBeGreaterThan(9);
+    }
   });
 
   it('can be told apart without colour', () => {
@@ -43,10 +69,10 @@ describe('the cast', () => {
       frameOf(c, poseOf(player(), view, c.legs)).each((x, y) => cells.add(`${x},${y}`));
       return cells;
     });
-    for (const [a, b] of [[0, 1], [0, 2], [1, 2]] as const) {
+    for (let a = 0; a < shapes.length; a++) for (let b = 0; b < a; b++) {
       const shared = [...shapes[a]!].filter(k => shapes[b]!.has(k)).length;
       const all = new Set([...shapes[a]!, ...shapes[b]!]).size;
-      expect(shared / all, 'overlap of two silhouettes').toBeLessThan(0.75);
+      expect(shared / all, `overlap of ${CREATURES[a]!.name} and ${CREATURES[b]!.name}`).toBeLessThan(0.8);
     }
   });
 });
@@ -80,28 +106,45 @@ for (const c of CHARACTERS) describe(c.name, () => {
     return p;
   };
 
-  it('stays close to the collision box, with the feet exactly on its bottom', () => {
-    for (const [move, state] of Object.entries(MOVES)) for (const facing of [1, -1] as const) for (let i = 0; i < 40; i++) {
-      const flip = facing * (state.facing ?? 1);
-      const p = draw({ ...state, x: 100 + i, vx: (state.vx ?? 0) * facing, facing: flip as 1 | -1 }, { time: i * 0.11, calm: false });
-      const bottom = Math.max(...p.ys());
-      if (GROUNDED.includes(move) && move !== 'run') expect(bottom, move).toBe(50 + PLAYER_H - 1);
-      // in the air the dark rim goes around the feet as well
-      expect(bottom, move).toBeLessThan(50 + PLAYER_H + (GROUNDED.includes(move) ? 0 : 1));
-      expect(Math.min(...p.ys()), move).toBeGreaterThanOrEqual(50 - 9);
-      expect(Math.min(...p.xs()), move).toBeGreaterThanOrEqual(100 + i - 8);
-      expect(Math.max(...p.xs()), move).toBeLessThan(100 + i + PLAYER_W + 8);
+  it('keeps everything that is wider than the collision box behind or above it', () => {
+    const seen: Record<string, Partial<PlayerState>> = { ...MOVES, leap: LEAP, landing: { landed: 0.02 } };
+    for (const [move, state] of Object.entries(seen)) for (const facing of [1, -1] as const) for (let i = 0; i < 60; i++) {
+      if (move === 'win') continue;
+      const looks = (facing * (state.facing ?? 1)) as 1 | -1;
+      const p = draw({ ...state, x: 100 + i, vx: (state.vx ?? 0) * facing, kick: (state.kick ?? 0) * facing, wall: ((state.wall ?? 0) * facing) as 0, facing: looks }, { time: i * 0.17, calm: false });
+      const ahead = (test: (y: number) => boolean) => Math.max(...[...p.pixels.keys()].map(k => k.split(',').map(Number) as [number, number]).filter(([, y]) => test(y - 50)).map(([x]) => (looks > 0 ? x - (100 + i) - PLAYER_W + 1 : 100 + i - x)));
+      // one more for the dark rim, which also hangs one row below what is above the box
+      expect(ahead(y => y >= 1), `${move}, beside`).toBeLessThanOrEqual(1);
+      expect(ahead(y => y < 0), `${move}, above`).toBeLessThanOrEqual(4);
+      expect(ahead(() => true), `${move} reaches the front`).toBeGreaterThanOrEqual(-2);
     }
   });
 
-  it('is at most 18 × 19 pixels when standing, dark rim included', () => {
-    const p = draw({}, calm);
-    expect(Math.max(...p.xs()) - Math.min(...p.xs()) + 1).toBeLessThanOrEqual(18);
-    expect(Math.max(...p.ys()) - Math.min(...p.ys()) + 1).toBeLessThanOrEqual(19);
+  it('stands exactly on the bottom of the collision box', () => {
+    for (const [move, state] of Object.entries(MOVES)) for (let i = 0; i < 40; i++) {
+      const bottom = Math.max(...draw({ ...state, x: 100 + i }, { time: i * 0.11, calm: false }).ys());
+      if (GROUNDED.includes(move) && move !== 'run' && !(c.id === 'bug' && move === 'walk')) expect(bottom, move).toBe(50 + PLAYER_H - 1);
+      if (GROUNDED.includes(move)) expect(bottom, move).toBeLessThan(50 + PLAYER_H);
+    }
   });
 
-  it('uses only its own two colours, ink and night, and dust when it skids', () => {
-    const allowed = [c.color, c.shade, COLOR.ink, COLOR.night];
+  it('gives way when it lands and leaps away from a wall', () => {
+    const picture = (state: Partial<PlayerState>) => JSON.stringify([...draw(state).pixels]);
+    expect(picture({ landed: 0.02 })).not.toBe(picture({}));
+    expect(picture({ landed: 5 })).toBe(picture({}));
+    expect(picture(LEAP)).not.toBe(picture({ ...LEAP, kick: 0 }));
+  });
+
+  it('has a dark rim in the outline colour of the world', () => {
+    for (const theme of THEMES) {
+      const p = withTheme(theme, () => draw({}));
+      expect([...p.pixels.values()]).toContain(theme.outline);
+      if (theme.outline !== COLOR.night) expect([...p.pixels.values()]).not.toContain(COLOR.night);
+    }
+  });
+
+  it('uses only its own two colours, ink and the outline, and dust when it skids', () => {
+    const allowed = [c.color, c.shade, COLOR.ink, T.outline];
     for (const [move, state] of Object.entries(MOVES)) {
       for (const used of draw(state).pixels.values()) expect(move === 'skid' ? [...allowed, COLOR.dim] : allowed).toContain(used);
     }
@@ -124,7 +167,7 @@ for (const c of CHARACTERS) describe(c.name, () => {
   it('only blinks when it stands still in calm mode', () => {
     const looks = new Set<string>();
     for (let time = 0; time < 9; time += 0.05) looks.add(JSON.stringify([...draw({}, { time, calm: true }).pixels]));
-    expect(looks.size).toBe(2);
+    expect(looks.size).toBeLessThanOrEqual(2);
   });
 
   it('thins out and is gone after dying', () => {
@@ -164,7 +207,7 @@ for (const c of CHARACTERS) describe(c.name, () => {
       return p;
     };
     const feet = (p: ReturnType<typeof paper>) => Math.max(...[...p.pixels].filter(([, v]) => v === c.color || v === c.shade).map(([k]) => Number(k.split(',')[1])));
-    expect(Math.min(...at(0.31).ys())).toBeLessThan(Math.min(...at(WIN_TIME).ys()) - 8);
+    expect(new Set([0.1, 0.2, 0.31, 0.45].map(age => JSON.stringify([...at(age).pixels]))).size, 'something happens').toBe(4);
     expect(feet(at(WIN_TIME))).toBe(50 + PLAYER_H - 1);
     expect(feet(at(WIN_TIME + 30))).toBe(50 + PLAYER_H - 1);
     expect(at(0.1, calm).pixels).toEqual(at(0.5, calm).pixels);

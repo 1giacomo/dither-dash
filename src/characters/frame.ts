@@ -1,8 +1,9 @@
 import { PLAYER_H, PLAYER_W } from '../core/constants';
 import { bayer } from '../design/dither';
 import { COLOR } from '../design/palette';
+import { T } from '../design/theme';
 
-/** What a pixel can be. DUST is the only warm one and never part of the body. */
+/** What a pixel can be. NIGHT is the dark outline of the world. DUST is the only warm one and never part of the body. */
 export const CLEAR = 0, MAIN = 1, SHADE = 2, INK = 3, NIGHT = 4, DUST = 5;
 
 /** The two colours that differ between characters. */
@@ -149,9 +150,13 @@ export class Frame {
       }
     }
   }
+  /** Nothing further ahead than column `beside` next to the collision box, or `above` over it. */
+  cut(beside: number, above: number): void {
+    for (let row = 0; row < H; row++) this.cells.fill(CLEAR, row * W + (row + TOP < 0 ? above : beside) + 1 - LEFT, (row + 1) * W);
+  }
   /** Nothing shows below the ground. */
   ground(): void { this.cells.fill(CLEAR, (PLAYER_H - TOP) * W); }
-  /** A dark rim keeps the character readable in front of orange and gold. Never below `floor`, the feet. */
+  /** A dark rim keeps the character readable in front of every sky. Never below `floor`, the feet. */
   outline(floor = PLAYER_H): void {
     const rim: [number, number][] = [];
     for (let y = TOP; y < floor; y++) for (let x = LEFT; x < LEFT + W; x++) {
@@ -162,7 +167,7 @@ export class Frame {
 
   /** Draw with the collision box at (x, y), which must be whole pixels. */
   paint(g: CanvasRenderingContext2D, x: number, y: number, facing: 1 | -1, tint: Tint): void {
-    const paints = [, tint.color, tint.shade, COLOR.ink, COLOR.night, COLOR.dim];
+    const paints = [, tint.color, tint.shade, COLOR.ink, T.outline, COLOR.dim];
     for (let row = 0; row < H; row++) for (let col = 0; col < W; col++) {
       const value = this.cells[row * W + col]!;
       if (!value) continue;

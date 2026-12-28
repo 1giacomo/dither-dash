@@ -1,8 +1,8 @@
-import { noise } from '../design/glitch';
-import { COLOR } from '../design/palette';
-import { now, slip, wave } from './animals/kit';
-import { bend, leg, type Creature } from './creature';
-import { Frame, MAIN, SHADE } from './frame';
+import { noise } from '../../design/glitch';
+import { COLOR } from '../../design/palette';
+import { now, slip, wave } from './kit';
+import { bend, leg, type Creature } from '../creature';
+import { Frame, MAIN, SHADE } from '../frame';
 
 /** A mop of fur with eyes. Nobody has seen what is underneath, or how many. */
 const FUR = [
@@ -39,7 +39,7 @@ const FACE = {
 
 export const moss: Creature = {
   id: 'moss', name: 'Moss', color: COLOR.mint, shade: COLOR.mintShade,
-  offset: 1.3,
+  offset: 1.3, back: 2, onWall: 2,
   legs: {
     walk: { stride: 12, stance: 6, lift: 1 },
     run: { stride: 24, stance: 8, lift: 2 },
