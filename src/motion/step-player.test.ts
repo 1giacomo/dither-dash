@@ -3,6 +3,7 @@ import { PLAYER_H as H, PLAYER_W as W, STEP, TILE, WIDTH } from '../core/constan
 import { overlaps, playerRect } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { Collider, Contact, InputFrame, PlayerState, Rect, SimEvent, Vec } from '../core/types';
+import { createPlayer } from '../sim/world';
 import { stepPlayer } from './step-player';
 import { airTime, jumpReach, TUNING as T, wallJumpHeight, wallJumpReach } from './tuning';
 
@@ -34,11 +35,7 @@ class Scene {
   events: SimEvent[] = [];
   all: SimEvent['type'][] = [];
   constructor(public things: Thing[], x: number, feet: number, over: Partial<PlayerState> = {}) {
-    this.player = {
-      x, y: feet - H, vx: 0, vy: 0, facing: 1, grounded: false, groundPiece: -1, groundPart: 0,
-      coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false, wall: 0, sliding: false,
-      wallCoyote: 0, kick: 0, liftX: 0, liftY: 0, lift: 0, bump: 0, bumpTime: 0, dead: false, finished: false, ...over,
-    };
+    this.player = { ...createPlayer({ x, y: feet - H }), ...over };
   }
   colliders(): Collider[] {
     return this.things.map(({ path, extra }, i) => {
@@ -90,6 +87,16 @@ describe('on the ground', () => {
       s.step(held, 30);
       expect(s.player.vx).toBe(top);
     }
+  });
+  it('knows how long ago the last landing was', () => {
+    const s = new Scene([floor()], 200, FLOOR - 30);
+    expect(s.step('', 3).player.landed, 'none yet').toBeGreaterThan(100);
+    s.until('', () => s.all.includes('land'));
+    expect(s.player.landed).toBe(0);
+    expect(s.step('right', 30).player.landed, 'walking').toBeCloseTo(0.5, 6);
+    expect(s.step('jump', 6).player.landed, 'jumping').toBeCloseTo(0.6, 6);
+    s.until('', () => s.player.grounded);
+    expect(s.player.landed).toBe(0);
   });
   it('stops and turns at once', () => {
     const s = onFloor(50).step('right run', 30), x = s.player.x;

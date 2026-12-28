@@ -54,6 +54,7 @@ class Mover {
     this.p = p; this.input = input; this.force = force; this.dt = dt;
     this.contacts = []; this.events = [];
     this.startX = p.x; this.startY = p.y;
+    p.landed += dt;
     this.onGround = this.wasOnGround = p.grounded;
     this.groundPiece = p.groundPiece;
     this.ground = null;
@@ -383,6 +384,7 @@ class Mover {
     }
     if (!this.wasOnGround) {
       this.events.push({ type: 'land', x: p.x, y: p.y });
+      p.landed = 0;
       p.liftX = c.vx; p.liftY = c.vy; p.lift = T.liftKeep;
     }
     const surface = c.vx + (c.belt ?? 0);

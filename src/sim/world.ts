@@ -10,7 +10,7 @@ export function createPlayer(at: Vec): PlayerState {
     x: at.x, y: at.y, vx: 0, vy: 0, facing: 1,
     grounded: false, groundPiece: -1, groundPart: 0,
     coyote: 0, buffer: 0, jumpHeld: false, jumping: false, running: false,
-    wall: 0, sliding: false,
+    wall: 0, sliding: false, landed: 1000,
     wallCoyote: 0, kick: 0, liftX: 0, liftY: 0, lift: 0, bump: 0, bumpTime: 0,
     dead: false, finished: false,
   };

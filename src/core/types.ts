@@ -34,6 +34,8 @@ export interface PlayerState {
   wall: -1 | 0 | 1;
   /** Slowed down by pressing against that wall while falling. */
   sliding: boolean;
+  /** Seconds since the last landing, still growing in the air. Large when there was none yet. For drawing only. */
+  landed: number;
 
   // Memory of the movement code. Nothing else needs to read these.
   /** Seconds in which a wall just left still counts for a jump. Negative = it was on the left. */

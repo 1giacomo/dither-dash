@@ -19,9 +19,9 @@ const up = (code: string, more = {}) => send('keyup', code, more);
 /** What is on, as words. */
 const on = () => Object.entries(keyboard.read()).filter(([, v]) => v).map(([k]) => k).join(' ');
 
-/** An element that looks like `kind` to matches(). */
-const field = (kind: string, isContentEditable = false) =>
-  ({ target: { isContentEditable, matches: (selector: string) => selector.split(', ')[0] === kind } });
+/** A focused element that only the selector `kind` matches. */
+const focused = (kind: string, isContentEditable = false) =>
+  ({ target: { isContentEditable, matches: (selector: string) => selector.split(', ').includes(kind) } });
 
 describe('the keyboard', () => {
   it.each([
@@ -136,14 +136,25 @@ describe('the keyboard', () => {
     up('ShiftRight', { shiftKey: false });
     expect(on()).toBe('');
   });
-  it('ignores typing in text fields, but still notices keys let go there', () => {
-    down('KeyD');
-    const e = new Event('keydown', { cancelable: true });
-    for (const [k, value] of Object.entries({ code: 'KeyA', key: 'a', ...field('textarea') })) Object.defineProperty(e, k, { value });
-    win.dispatchEvent(e);
-    expect(e.defaultPrevented).toBe(false);
+  it.each(['button', 'a[href]', 'input', 'select', 'textarea', '[role=slider]', '[role=checkbox]'])('leaves every key to a focused %s', kind => {
+    for (const code of ['Space', 'ArrowLeft', 'ArrowDown', 'KeyW', 'KeyD', 'ShiftLeft']) {
+      expect(down(code, focused(kind)).defaultPrevented, code).toBe(false);
+      expect(on(), code).toBe('');
+      expect(up(code, focused(kind)).defaultPrevented, `${code} let go`).toBe(false);
+      expect(on(), code).toBe('');
+    }
+  });
+  it('leaves keys to text that can be edited in place, and takes them on the canvas', () => {
+    expect(down('KeyA', focused('div', true)).defaultPrevented).toBe(false);
+    expect(on()).toBe('');
+    expect(down('KeyA', focused('canvas')).defaultPrevented).toBe(true);
+    expect(on()).toBe('left');
+  });
+  it('notices a key let go after the focus moved to a control', () => {
+    down('KeyD'); on();
+    down('KeyA', focused('input'));
     expect(on()).toBe('right');
-    up('KeyD');
+    expect(up('KeyD', focused('button')).defaultPrevented, 'or Firefox would press the button').toBe(true);
     expect(on()).toBe('');
   });
 });
