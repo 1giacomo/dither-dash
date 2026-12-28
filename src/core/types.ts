@@ -34,6 +34,17 @@ export interface PlayerState {
   wall: -1 | 0 | 1;
   /** Slowed down by pressing against that wall while falling. */
   sliding: boolean;
+
+  // Memory of the movement code. Nothing else needs to read these.
+  /** Seconds in which a wall just left still counts for a jump. Negative = it was on the left. */
+  wallCoyote: number;
+  /** Seconds in which steering back after a wall jump is weaker. Negative = the wall was on the left. */
+  kick: number;
+  /** Speed of the moving ground or wall touched last, and seconds for which it outlives their stopping. */
+  liftX: number; liftY: number; lift: number;
+  /** Speed lost at a wall, and seconds in which it comes back if the wall ends. */
+  bump: number; bumpTime: number;
+
   dead: boolean;
   finished: boolean;
 }

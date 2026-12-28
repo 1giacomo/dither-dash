@@ -7,12 +7,14 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 
 /** Ways a solid can push the player. */
 const LEFT = 0, RIGHT = 1, UP = 2, DOWN = 3;
+/** A wall must be beside at least this many px of the player to be held or jumped off. */
+const HOLD = 4;
 /** Most px that something appearing on top of the player may push them away. */
 const MAKE_ROOM = 24;
 
 /**
  * One tick, in this order:
- *   1. ride    go along with what the player stands on
+ *   1. ride    go along with what the player stands on, or holds on to
  *   2. settle  whatever moved into the player pushes them away, or crushes them
  *   3. steer   keys and forces change the sideways speed; move sideways
  *   4. follow or fall   keep the feet on the ground, or fly; move up or down
@@ -32,7 +34,7 @@ class Mover {
   private events!: SimEvent[];
   private near = new Near();
 
-  /** What the player stands on, or stood on last. */
+  /** What the player stands on. */
   private ground: Collider | null = null;
   private groundPiece = NOTHING;
   private onGround = false;
@@ -44,6 +46,9 @@ class Mover {
   private rodeY = 0;
   private startX = 0;
   private startY = 0;
+  /** The wall that findWall found, and how far away it is. */
+  private wallIndex = NOTHING;
+  private wallGap = 0;
 
   run(p: PlayerState, input: InputFrame, colliders: readonly Collider[], owners: readonly number[], force: Vec, dt: number): MoveResult {
     this.p = p; this.input = input; this.force = force; this.dt = dt;
@@ -52,12 +57,12 @@ class Mover {
     this.onGround = this.wasOnGround = p.grounded;
     this.groundPiece = p.groundPiece;
     this.ground = null;
-    for (let i = 0; i < colliders.length; i++) {
+    if (p.grounded) for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i]!;
       if (c.part === p.groundPart && owners[i] === p.groundPiece && c.kind !== 'hazard') { this.ground = c; break; }
     }
     const g = this.ground;
-    this.surface = g && this.onGround ? g.vx + (g.belt ?? 0) : 0;
+    this.surface = g ? g.vx + (g.belt ?? 0) : 0;
     this.rodeX = this.rodeY = 0;
 
     // Room for everything that can happen in a tick, so that only a few colliders need checking
@@ -66,8 +71,12 @@ class Mover {
     this.near.collect(p.x, p.y, 2 * MAKE_ROOM + speed * dt, dt, colliders, owners);
 
     if (this.onGround) this.ride();
-    if (this.settle()) this.act();
-    else {
+    else if (p.sliding) this.rideWall();
+    if (this.settle()) {
+      const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      this.act(dir);
+      this.feelWalls(dir);
+    } else {
       p.dead = true;
       this.events.push({ type: 'die', cause: 'crush', x: p.x, y: p.y });
     }
@@ -81,6 +90,7 @@ class Mover {
   private ride(): void {
     const { p, near, ground: g, dt } = this;
     if (!g) return;
+    this.remember(g);
     const dy = g.y - H - p.y;
     // it did not move there, it jumped: nothing to hold on to
     if (Math.abs(dy) > Math.abs(g.vy) * dt + T.stair) { this.ground = null; this.surface = 0; return; }
@@ -92,6 +102,32 @@ class Mover {
     if (this.surface) this.slide(this.surface * dt, own);
     this.rodeX = this.surface;
     this.rodeY = g.vy;
+  }
+
+  /** The same for a wall one slides down: stay at it, wherever it goes. */
+  private rideWall(): void {
+    const { p, near, dt } = this;
+    for (let i = 0; i < near.n; i++) {
+      const c = near.box[i]!, before = c.y - c.vy * dt;
+      if (c.kind !== 'solid' || Math.min(p.y + H, before + c.h) - Math.max(p.y, before) < HOLD) continue;
+      if (Math.abs((p.wall > 0 ? c.x - W : c.x + c.w) - c.vx * dt - p.x) > 0.05) continue;
+      this.remember(c);
+      const own = near.piece[i] || NOTHING, dy = c.vy * dt;
+      if (dy > 0) p.y += near.sweepY(p.x, p.y, dy, this.input.down, own);
+      else if (dy < 0) this.rise(dy, own);
+      if (c.vx) this.slide(c.vx * dt, own);
+      this.rodeX = c.vx;
+      this.rodeY = c.vy;
+      return;
+    }
+  }
+
+  /** The speed of what carries the player, also for a moment after it has stopped. */
+  private remember(c: Collider): void {
+    const { p } = this;
+    if (c.vx || c.vy) { p.liftX = c.vx; p.liftY = c.vy; p.lift = T.liftKeep; return; }
+    p.lift = Math.max(0, p.lift - this.dt);
+    if (!p.lift) p.liftX = p.liftY = 0;
   }
 
   // ── 2. Settle ───────────────────────────────────────────────────────────
@@ -174,10 +210,9 @@ class Mover {
 
   // ── 3. Steer ────────────────────────────────────────────────────────────
 
-  private act(): void {
-    const { p, input, force, dt } = this;
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (dir) p.facing = dir as 1 | -1;
+  private act(dir: number): void {
+    const { p, input, near, force, dt } = this;
+    if (dir * p.kick <= 0 && dir) p.facing = dir as 1 | -1; // steering back after a wall jump still looks away
     p.running = input.run && dir !== 0;
 
     // Jumping, with a little forgiveness on both sides
@@ -185,16 +220,21 @@ class Mover {
     p.jumpHeld = input.jump;
     p.buffer = pressed ? T.buffer : Math.max(0, p.buffer - dt);
     p.coyote = this.onGround ? T.coyote : Math.max(0, p.coyote - dt);
-    if (p.buffer > 0 && p.coyote > 0) {
-      const lift = this.onGround && this.ground ? clamp(this.ground.vy, -T.maxLift, 0) : 0;
-      if (this.onGround) this.leave(0);
-      p.vy = lift - T.jump;
-      p.buffer = p.coyote = 0;
-      p.jumping = true;
-      this.events.push({ type: 'jump', x: p.x, y: p.y });
+    p.kick = fade(p.kick, dt);
+    if (p.buffer > 0) {
+      if (p.coyote > 0) this.jump(dir);
+      else this.wallJump(dir);
     }
 
     this.steer(dir);
+    if (p.bumpTime > 0) {
+      p.bumpTime = Math.max(0, p.bumpTime - dt);
+      if (this.onGround || p.bump * dir <= 0) p.bumpTime = 0;
+      else if (near.free(p.x + dir, p.y)) { // past the wall: as if it had never been there
+        if (Math.abs(p.vx) < Math.abs(p.bump)) p.vx = p.bump;
+        p.bumpTime = 0;
+      }
+    }
     const dx = (p.vx + this.surface - this.rodeX) * dt;
     if (dx && !this.slide(dx)) this.stopAtWall(dx > 0);
 
@@ -206,30 +246,82 @@ class Mover {
       this.leave((this.ground?.vy ?? 0) + (dropping ? T.drop : 0));
       if (dropping) p.coyote = 0;
     }
-    this.fall();
+    this.fall(dir);
+  }
+
+  private jump(dir: number): void {
+    const { p, input } = this;
+    let up = 0;
+    if (this.onGround) {
+      // The platform gives its speed to the jump, also if it has only just stopped
+      const { liftX, liftY } = p;
+      const missing = liftX - (this.ground?.vx ?? 0);
+      this.leave(0);
+      p.vx += missing;
+      p.liftX = liftX;
+      up = clamp(liftY, -T.maxLift, 0);
+    }
+    // and leaps a little where the player wants to go
+    const top = (input.run ? T.run : T.walk) + T.jumpPush, ahead = (p.vx - p.liftX) * dir;
+    if (dir && ahead < top) p.vx += dir * Math.min(T.jumpPush, top - ahead);
+    this.launch(up - T.jump);
+    this.events.push({ type: 'jump', x: p.x, y: p.y });
+  }
+
+  /** Up and away from a wall, if there is one or was one a moment ago. */
+  private wallJump(dir: number): void {
+    const { p, input, near } = this;
+    let side = this.findWall(dir);
+    const wall = side ? near.box[this.wallIndex]! : null;
+    if (!side) side = Math.sign(p.wallCoyote) as -1 | 0 | 1;
+    if (!side) return;
+    if (!p.sliding && p.vy > 0) {
+      // About to land: then the press was meant for the ground, and is remembered until then
+      near.sweepY(p.x, p.y, 2 + p.vy * 0.05, input.down);
+      if (near.hit !== NOTHING) return;
+    }
+    if (wall && !p.sliding) { p.liftX = wall.vx; p.liftY = wall.vy; }
+    if (p.liftX * side > 0) p.liftX = 0; // a wall that moves away does not hold anybody back
+    p.vx = p.liftX - side * (input.run ? T.wallJumpRunX : T.wallJumpX);
+    // whoever is already faster, from a trampoline for example, stays faster
+    this.launch(Math.min(p.vy, clamp(p.liftY, -T.maxLift, 0) - T.wallJumpY));
+    p.kick = side * T.kickTime;
+    p.facing = -side as 1 | -1;
+    this.events.push({ type: 'walljump', wall: side, x: p.x, y: p.y });
+  }
+
+  private launch(vy: number): void {
+    const { p } = this;
+    p.vy = vy;
+    p.buffer = p.coyote = p.wallCoyote = p.bumpTime = p.liftY = 0;
+    p.jumping = true;
+    p.sliding = false;
+    p.wall = 0;
   }
 
   /** Keys, friction and forces change the sideways speed. */
   private steer(dir: number): void {
     const { p, input, dt, onGround, ground } = this;
-    const top = input.run ? T.run : T.walk, speed = Math.abs(p.vx);
+    const top = input.run ? T.run : T.walk, speed = Math.abs(p.vx), turning = p.vx * dir < 0;
     let force = this.force.x, lo = dir * top, hi = lo, rate: number;
     if (onGround) {
       const grip = ground?.grip ?? 1;
-      rate = grip * (!dir ? T.groundStop : p.vx * dir < 0 ? T.groundTurn : speed < top ? T.groundAccel : T.groundDrag);
+      rate = grip * (!dir ? T.groundStop : turning ? T.groundTurn : speed < top ? T.groundAccel : T.groundDrag);
       if (!dir && Math.abs(force) < T.standFirm * grip) force = 0;
     } else {
       // Speed taken over from a moving platform is kept, or a jump on it would land behind it
-      const drift = ground ? ground.vx : 0;
+      const drift = p.liftX;
       if (!dir) { lo = Math.min(0, drift); hi = Math.max(0, drift); }
       else if (drift * dir > 0) lo = hi = lo + drift;
       rate = !dir ? (speed > T.run + Math.abs(drift) ? T.airDrag : T.airStop)
-        : p.vx * dir < 0 ? T.airTurn : speed < Math.abs(lo) ? T.airAccel : T.airDrag;
+        : turning ? T.airTurn : speed < Math.abs(lo) ? T.airAccel : T.airDrag;
+      // Just after a wall jump the leap away from the wall comes first
+      if (p.kick) rate = !dir ? 0 : turning && dir * p.kick > 0 ? T.kickSteer : rate;
     }
     // The force always counts in full. The legs then work towards the range from lo to hi,
     // which is wider where the wind blows: they let it carry the player, up to a point.
-    if (force * dir >= 0) {
-      const reach = force * (onGround ? dt : T.windTime);
+    if (onGround || force * dir >= 0) {
+      const reach = force * (onGround ? T.wade : T.windTime);
       if (reach > 0) hi += reach; else lo += reach;
     }
     const v = p.vx + force * dt;
@@ -239,6 +331,7 @@ class Mover {
   private stopAtWall(rightwards: boolean): void {
     const { p, near } = this, wall = near.hit;
     if (wall === BORDER || wall === NOTHING) { p.vx = 0; return; }
+    if (!this.onGround && Math.abs(p.vx) > T.walk / 2) { p.bump = p.vx; p.bumpTime = T.bumpKeep; }
     // a wall that moves away lets the player follow at its speed
     const away = near.box[wall]!.vx - this.surface;
     p.vx = rightwards ? Math.min(p.vx, Math.max(0, away)) : Math.max(p.vx, Math.min(0, away));
@@ -288,7 +381,10 @@ class Mover {
       this.events.push({ type: 'bounce', x: p.x, y: p.y });
       return;
     }
-    if (!this.wasOnGround) this.events.push({ type: 'land', x: p.x, y: p.y });
+    if (!this.wasOnGround) {
+      this.events.push({ type: 'land', x: p.x, y: p.y });
+      p.liftX = c.vx; p.liftY = c.vy; p.lift = T.liftKeep;
+    }
     const surface = c.vx + (c.belt ?? 0);
     p.vx += this.surface - surface;
     p.vy = 0;
@@ -303,15 +399,25 @@ class Mover {
   private leave(vy: number): void {
     this.p.vx += this.surface;
     this.p.vy = vy;
+    this.p.liftX = this.ground?.vx ?? 0;
     this.surface = 0;
     this.onGround = false;
   }
 
-  private fall(): void {
+  private fall(dir: number): void {
     const { p, input, near, dt } = this;
     if (p.jumping && !input.jump && p.vy < 0) { p.vy *= T.jumpCut; p.jumping = false; }
     const pull = input.jump && Math.abs(p.vy) < T.hang ? T.hangGravity : p.vy > 0 ? T.fallGravity : 1;
-    const vy = Math.min(p.vy + (T.gravity * pull + this.force.y) * dt, T.maxFall);
+    let vy = Math.min(p.vy + (T.gravity * pull + this.force.y) * dt, T.maxFall);
+    p.sliding = false;
+    if (dir && this.findWall(dir) === dir && this.wallGap <= 0.05) {
+      const wall = near.box[this.wallIndex]!;
+      if (vy > wall.vy) {
+        p.sliding = true;
+        const most = wall.vy + Math.min(T.maxFall, (input.down ? T.wallSlideFast : T.wallSlide) / (wall.grip ?? 1));
+        if (vy > most) vy = Math.max(most, p.vy - T.wallBrake * dt);
+      }
+    }
     const dy = ((p.vy + vy) / 2 - this.rodeY) * dt; // the mean speed makes arcs exact, whatever dt is
     p.vy = vy;
     if (vy >= 0) p.jumping = false;
@@ -329,8 +435,41 @@ class Mover {
       p.y += near.sweepY(p.x, p.y, dy, input.down);
       if (near.hit === NOTHING) return;
       const i = this.support(false);
-      if (i !== NOTHING) this.stand(i);
+      if (i === NOTHING) return;
+      this.stand(i);
+      if (this.onGround && p.buffer > 0) this.jump(dir); // pressed a little early: off again at once
     }
+  }
+
+  // ── Walls ───────────────────────────────────────────────────────────────
+
+  /** Which side has a solid wall within reach of a jump? See wallIndex and wallGap for more about it. */
+  private findWall(dir: number): -1 | 0 | 1 {
+    const { p, near } = this;
+    let found: -1 | 0 | 1 = 0;
+    this.wallGap = T.wallReach + EPS;
+    for (let i = 0; i < near.n; i++) {
+      const c = near.box[i]!;
+      if (c.kind !== 'solid' || Math.min(p.y + H, c.y + c.h) - Math.max(p.y, c.y) < HOLD) continue;
+      const side = c.x + c.w / 2 > p.x + W / 2 ? 1 : -1, gap = side > 0 ? c.x - p.x - W : p.x - c.x - c.w;
+      if (gap < -EPS || gap > this.wallGap + EPS) continue;
+      if (p.kick * side > 0 && p.vx * side < 0) continue; // on the way away from it
+      if (gap > this.wallGap - EPS && found && side !== dir) continue; // equally near: the one pressed against
+      found = side;
+      this.wallGap = Math.max(0, gap);
+      this.wallIndex = i;
+    }
+    return found;
+  }
+
+  /** At the end of the tick: what is there to hold on to, and was a jump pressed on the way here? */
+  private feelWalls(dir: number): void {
+    const { p } = this;
+    if (this.onGround) { p.wall = 0; p.sliding = false; p.wallCoyote = p.kick = 0; return; }
+    p.wall = this.findWall(dir);
+    if (!p.wall) p.sliding = false;
+    p.wallCoyote = p.wall ? p.wall * T.wallCoyote : fade(p.wallCoyote, this.dt);
+    if (p.buffer > 0 && p.coyote <= 0) this.wallJump(dir);
   }
 
   // ── Moving ──────────────────────────────────────────────────────────────
@@ -389,6 +528,9 @@ class Mover {
     this.contacts.push({ piece, part, side });
   }
 }
+
+/** Counts down to 0 from either side. */
+const fade = (time: number, dt: number): number => (time > 0 ? Math.max(0, time - dt) : Math.min(0, time + dt));
 
 /** Added to pushes that the movement of a collider can't explain. */
 const UNLIKELY = 1000;
