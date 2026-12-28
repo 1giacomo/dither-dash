@@ -34,7 +34,7 @@ export function drawBar(g: CanvasRenderingContext2D, c: Vec, length: number, siz
   const left = Math.min(...boxes.map(b => b.x)), high = Math.min(...boxes.map(b => b.y));
   const w = Math.max(...boxes.map(b => b.x)) + size - left;
   const columns = Array.from({ length: w }, (_, x) => {
-    let first = -1, bottom = 0;
+    let first = -1, bottom = -Infinity;
     boxes.forEach((b, i) => {
       if (left + x < b.x || left + x >= b.x + size) return;
       if (first < 0 || b.y < boxes[first]!.y) first = i;

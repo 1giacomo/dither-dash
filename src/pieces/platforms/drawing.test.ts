@@ -111,6 +111,19 @@ describe('drawing', () => {
     }
   });
 
+  it('everything looks the same in every corner of the level', () => {
+    for (const def of PLATFORMS) {
+      const [here, corner] = [{}, { col: 0, row: 0 }].map(spot => worldOf(place(def.type, {}, spot)));
+      for (let i = 0; i < 300; i++) {
+        stepWorld(here!, keys());
+        stepWorld(corner!, keys());
+        if (i % 10) continue;
+        const [a, b] = [here!, corner!].map(w => photo(w, TESTS[0]!, { time: i / 60, calm: false }).all);
+        if (a!.some((c, n) => c !== b![n])) expect.fail(`${def.type} at ${(i / 60).toFixed(2)} s`);
+      }
+    }
+  });
+
   it('every material looks different, and an unknown one like rock', () => {
     for (const type of ['platform.plain', 'block.single', 'block.wall']) {
       const w = worldOf(place(type, {}, { cols: 3 }));
