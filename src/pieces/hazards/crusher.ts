@@ -3,6 +3,7 @@ import { pieceRect } from '../../core/geometry';
 import type { ParamSpec, Piece, PieceDef } from '../../core/types';
 import { ditherRamp } from '../../design/dither';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box } from '../kit';
 import { beat, blink, clocked, drawTeeth, PHASE, reader, speedOf, sum, WARN, type Clock } from './parts';
 
@@ -50,16 +51,14 @@ export const crusher: PieceDef<Clock> = {
     const shake = warning && !view.calm ? (Math.floor(view.time * 30) % 2 ? 1 : -1) : 0;
     const x = r.x + shake, y = Math.round(r.y + fallen(p, t)), end = r.y + r.h + drop(p);
     // two rails show how far it will come down
-    g.fillStyle = COLOR.crimson;
+    g.fillStyle = T.line;
     for (const rail of [r.x + 2, r.x + r.w - 4]) {
       for (let at = r.y; at < end; at += 4) g.fillRect(rail, at, 2, 2);
     }
     ditherRamp(g, { x, y, w: r.w, h: r.h - TEETH }, [COLOR.red, COLOR.crimson, COLOR.crimson, COLOR.night]);
-    g.fillStyle = COLOR.gold;
+    g.fillStyle = T.edge;
     g.fillRect(x, y, r.w, 2);
     g.fillStyle = COLOR.night;
-    g.fillRect(x, y + 2, 1, r.h - TEETH - 2);
-    g.fillRect(x + r.w - 1, y + 2, 1, r.h - TEETH - 2);
     // a row of teeth, hanging down
     g.fillRect(x, y + r.h - TEETH, r.w, TEETH);
     g.save();

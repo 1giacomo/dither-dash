@@ -3,15 +3,14 @@ import { pieceRect } from '../../core/geometry';
 import type { ParamSpec, Piece, PieceDef, Rect } from '../../core/types';
 import { ditherRamp } from '../../design/dither';
 import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { box } from '../kit';
-import { beat, blink, clocked, drawTeeth, PHASE, reader, speedOf, sum, WARN, type Clock } from './parts';
+import { alarm, beat, clocked, drawTeeth, PHASE, reader, speedOf, sum, WARN, type Clock } from './parts';
 
-/** Darker than a platform. Gold on top only while it is safe to stand there. */
+/** Red in every world, unlike a platform. The bright edge is there only while it is safe to stand on. */
 function drawBody(g: CanvasRenderingContext2D, r: Rect, edge: string | null): void {
   const y = Math.round(r.y);
   ditherRamp(g, { ...r, y }, [COLOR.red, COLOR.crimson, COLOR.night]);
-  g.fillStyle = COLOR.night;
-  g.fillRect(r.x, y + r.h - 1, r.w, 1);
   if (edge) {
     g.fillStyle = edge;
     g.fillRect(r.x, y, r.w, 2);
@@ -65,7 +64,7 @@ export const flipblock: PieceDef<Clock> = {
       drawTeeth(g, r.x, 0, r.w, tall, view);
       g.restore();
     }
-    drawBody(g, { ...r, y, h }, step === 0 ? COLOR.gold : warning ? (blink(view) ? COLOR.ink : COLOR.red) : null);
+    drawBody(g, { ...r, y, h }, step === 0 ? T.edge : warning ? alarm(view) : null);
     // two pins it turns on
     g.fillStyle = warning ? COLOR.ink : COLOR.night;
     g.fillRect(r.x + 2, y + h / 2, 2, 2);
@@ -117,7 +116,7 @@ export const trapblock: PieceDef<Trap> = {
     const lit = since >= 0 && beat(since, trapRhythm(p)).step === FUSE;
     const shown = lit ? 3 : TRAP_SPIKES * now;
     if (shown > 0) drawTeeth(g, r.x, r.y, r.w, TRAP_SPIKES, view, { sunk: TRAP_SPIKES - shown });
-    drawBody(g, r, since < 0 ? COLOR.gold : lit ? (blink(view) ? COLOR.ink : COLOR.red) : null);
+    drawBody(g, r, since < 0 ? T.edge : lit ? alarm(view) : null);
     // slots in the edge and teeth painted on the front give it away
     for (let x = r.x; x < r.x + r.w; x += 8) {
       g.fillStyle = COLOR.night;

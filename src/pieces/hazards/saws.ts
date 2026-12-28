@@ -1,10 +1,9 @@
 import { TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
 import type { ParamSpec, Piece, PieceDef, Vec } from '../../core/types';
-import { ditherRect } from '../../design/dither';
-import { COLOR } from '../../design/palette';
+import { T } from '../../design/theme';
 import { ownTiles } from '../kit';
-import { around, clocked, disc, dot, drawBlade, drawChain, hot, middle, PHASE, reader, union, type Clock } from './parts';
+import { around, clocked, disc, dot, drawBlade, drawChain, middle, PHASE, reader, union, type Clock } from './parts';
 
 /** The deadly circle is this much smaller than the blade. */
 const FORGIVE = 5;
@@ -62,12 +61,12 @@ export const sawtrack: PieceDef<Clock> = {
   colliders: rt => [disc(trackBlade(rt.piece, rt.state.t), bladeSize(rt.piece) - FORGIVE)],
   draw: (g, rt, view) => {
     const [a, b] = ends(rt.piece);
-    g.fillStyle = COLOR.night;
-    g.fillRect(a.x - 3, a.y - 3, b.x - a.x + 6, b.y - a.y + 6);
-    ditherRect(g, { x: a.x - 2, y: a.y - 2, w: b.x - a.x + 4, h: b.y - a.y + 4 }, COLOR.crimson, 0.6);
-    g.fillStyle = COLOR.night;
+    // two rails with a gap between them
+    g.fillStyle = T.line;
+    g.fillRect(a.x - 2, a.y - 2, b.x - a.x + 4, b.y - a.y + 4);
+    for (const end of [a, b]) dot(g, end.x, end.y, 6, T.line);
+    g.fillStyle = T.outline;
     g.fillRect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2);
-    for (const end of [a, b]) dot(g, end.x, end.y, 6, COLOR.crimson);
     drawBlade(g, trackBlade(rt.piece, rt.state.t), bladeSize(rt.piece), view);
   },
 };
@@ -103,9 +102,9 @@ export const sawarm: PieceDef<Clock> = {
   draw: (g, rt, view) => {
     const hub = middle(pieceRect(rt.piece)), blades = armBlades(rt.piece, rt.state.t);
     for (const at of blades) drawChain(g, hub, at);
-    dot(g, hub.x, hub.y, 10, COLOR.crimson);
-    dot(g, hub.x, hub.y, 8, COLOR.night);
-    dot(g, hub.x, hub.y, 4, hot(view, rt.piece.id));
+    dot(g, hub.x, hub.y, 10, T.line);
+    dot(g, hub.x, hub.y, 6, T.outline);
+    dot(g, hub.x, hub.y, 2, T.line);
     for (const at of blades) drawBlade(g, at, ARM_BLADE, view, !!arm(rt.piece, 'reverse'));
   },
 };
