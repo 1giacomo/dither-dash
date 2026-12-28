@@ -8,13 +8,14 @@ import { COLOR } from '../../design/palette';
 import { stepPlayer } from '../../motion/step-player';
 import { TUNING } from '../../motion/tuning';
 import { createPlayer } from '../../sim/world';
+import { CREATURES } from '..';
 import { facingOf, frameOf, type Creature } from '../creature';
 import { drawDeathOf, drawWinOf } from '../effects';
 import { GLITCH, poseOf } from '../pose';
 
-/** The user's favourites first, then what is new, then the rest. */
-const ORDER = ['moss', 'echo', 'clip', 'bug', 'jitter', 'buffer', 'stack', 'drift', 'spike', 'alpha', 'lint', 'heap', 'leak', 'blip', 'hex'];
-const rank = (c: Creature): number => (ORDER.indexOf(c.id) + 99) % 99;
+/** The chosen ones first, in the order of the game. */
+const PLAYING: readonly string[] = CREATURES.map(c => c.id);
+const rank = (c: Creature): number => (PLAYING.indexOf(c.id) + 99) % 99;
 const ANIMALS: Creature[] = Object.values(cast).sort((a, b) => rank(a) - rank(b));
 
 /** The prototype for choosing the characters. Throwaway: bundled into one file with bundle.mjs. */
@@ -31,28 +32,33 @@ const WHO: Record<string, string> = {
   moss: 'Mop of fur. More eyes in there than it admits.',
   blip: 'Little receiver. Very bad reception.',
   hex: 'Cut stone. Not sure about staying in one piece.',
-  buffer: 'New. Snail, still loading. Its shell comes later.',
-  drift: 'New. Dreamy jellyfish. Its arms arrive out of order.',
-  spike: 'New. Pufferfish. Takes everything personally.',
-  alpha: 'New. Chameleon, certain that nobody can see it.',
-  lint: 'New. Dust bunny. Look away and there are more.',
-  heap: 'New. Shy yak with more hair than fits.',
-  leak: 'New. Curious fish on a trip. The water gets out.',
-  stack: 'New. Three in a pile. They can’t agree on the order.',
+  buffer: 'Snail, still loading. Its shell comes later.',
+  drift: 'Dreamy jellyfish. Its arms arrive out of order.',
+  spike: 'Pufferfish. Offended, even when nothing happened.',
+  raw: 'Tiny tiger. Its own roar scares the stripes off it.',
+  alpha: 'Chameleon, certain that nobody can see it.',
+  lint: 'Dust bunny. Look away and there are more.',
+  heap: 'Shy yak with more hair than fits.',
+  leak: 'Curious fish on a trip. The water gets out.',
+  stack: 'Three in a pile. They can’t agree on the order.',
 };
 const MOVES = { idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', slide: 'Wall slide', win: 'Win', die: 'Die' };
 const TINTS = {
-  blue: { color: COLOR.blue, shade: COLOR.blueShade },
+  pink: { color: COLOR.pink, shade: COLOR.pinkShade },
   mint: { color: COLOR.mint, shade: COLOR.mintShade },
   violet: { color: COLOR.violet, shade: COLOR.violetShade },
+  blue: { color: COLOR.blue, shade: COLOR.blueShade },
+  green: { color: COLOR.green, shade: COLOR.greenShade },
+  lilac: { color: COLOR.lilac, shade: COLOR.lilacShade },
 };
 type Tint = keyof typeof TINTS;
-const TINT_NAMES: Tint[] = ['blue', 'mint', 'violet'];
-const COLORS = { mixed: 'Mixed', blue: 'Blue', mint: 'Mint', violet: 'Violet' };
+const TINT_NAMES = Object.keys(TINTS) as Tint[];
+const COLORS = { own: 'Their own', pink: 'Pink', mint: 'Mint', violet: 'Violet', blue: 'Blue', green: 'Green', lilac: 'Lilac' };
+const ownTint = (c: Creature): Tint => TINT_NAMES.find(name => TINTS[name].color === c.color) ?? 'blue';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'mixed', glitch = GLITCH, time = 0;
+let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'own', glitch = GLITCH, time = 0;
 const viewNow = (): View => ({ time, calm: calm.matches });
 
 const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState): void =>
@@ -114,19 +120,19 @@ function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   }
 }
 
-const cards = ANIMALS.map((animal, i) => {
+const cards = ANIMALS.map(animal => {
   const button = document.createElement('button');
   button.className = 'button animal';
-  button.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><strong>${animal.name}</strong><small>${WHO[animal.id]}</small>`;
+  button.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><strong>${animal.name}</strong><small>${PLAYING.includes(animal.id) ? 'In the game. ' : ''}${WHO[animal.id]}</small>`;
   button.setAttribute('aria-pressed', 'false');
   button.onclick = e => { toggle(animal.id); giveKeysBack(e); };
   $('cast').append(button);
-  return { animal, button, g: button.querySelector('canvas')!.getContext('2d')!, own: TINT_NAMES[i % 3]!, since: 0, travelled: 0 };
+  return { animal, button, g: button.querySelector('canvas')!.getContext('2d')!, own: ownTint(animal), since: 0, travelled: 0 };
 });
 
 function drawCard(card: (typeof cards)[number], passed: number): void {
   const { g, animal } = card, picked = trio.find(a => a.id === animal.id)?.tint;
-  const c = { ...animal, ...TINTS[tint === 'mixed' ? picked ?? card.own : tint] };
+  const c = { ...animal, ...TINTS[tint === 'own' ? picked ?? card.own : tint] };
   // nobody starts at exactly the same moment
   const t = time - card.since + animal.offset * 0.07, p = createPlayer({ x: 0, y: FLOOR - PLAYER_H });
   p.grounded = true;
@@ -207,8 +213,7 @@ function toggle(id: string): void {
   const at = trio.findIndex(a => a.id === id);
   if (at >= 0) trio.splice(at, 1);
   else {
-    const free = TINT_NAMES[trio.length % 3]!;
-    const actor: Actor = { id, tint: free, p: createPlayer({ x: 0, y: 0 }) };
+    const actor: Actor = { id, tint: ownTint(ANIMALS.find(c => c.id === id)!), p: createPlayer({ x: 0, y: 0 }) };
     trio.push(actor);
     fit();
     trio.forEach(place);
@@ -236,7 +241,7 @@ function show(): void {
     : 'Pick the ones you want to keep, as many as you like. They show up here at game size.');
 }
 $('swap').onclick = e => {
-  trio.forEach(a => { a.tint = TINT_NAMES[(TINT_NAMES.indexOf(a.tint) + 1) % 3]!; });
+  trio.forEach(a => { a.tint = TINT_NAMES[(TINT_NAMES.indexOf(a.tint) + 1) % TINT_NAMES.length]!; });
   show();
   giveKeysBack(e);
 };
