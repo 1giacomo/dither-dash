@@ -13,15 +13,14 @@ export const COLOR = {
   dim: '#c9a99f',       // quiet text
   panel: '#1f111b',     // panels
   line: '#4a2b3c',      // hairlines
-  // Only for characters. Measured on all twelve maps: each one keeps its distance from
-  // the skies, the ground, danger red and goal gold. Yellow, orange and warm pink cannot.
-  blue: '#3d78ff', blueShade: '#2340b0',
-  mint: '#20f4bb', mintShade: '#12806c',
-  violet: '#b274ff', violetShade: '#7d4bd8',
-  pink: '#e135f0', pinkShade: '#8c1c9e',
-  green: '#35dc4a', greenShade: '#14803a',
-  aqua: '#19e2ff', aquaShade: '#0f7ea6',
-  indigo: '#6a3dff', indigoShade: '#4a2ad0',
+  // Only for characters. Six that are far apart from each other, and that keep their distance from
+  // the skies and the ground of all twelve maps, danger red and goal gold. Orange, yellow and warm pink cannot.
+  mint: '#10f5bd', mintShade: '#0f806b',
+  blue: '#1482ff', blueShade: '#1646b4',
+  green: '#3cd214', greenShade: '#1b7a24',
+  violet: '#a03cff', violetShade: '#6722c8',
+  pink: '#ff28e1', pinkShade: '#a0148f',
+  lilac: '#b496ff', lilacShade: '#6f55c8',
 } as const;
 export type ColorName = keyof typeof COLOR;
 

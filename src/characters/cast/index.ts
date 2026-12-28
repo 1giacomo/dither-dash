@@ -17,5 +17,6 @@ export { leak } from './leak';
 export { lint } from './lint';
 export { moss } from './moss';
 export { nil } from './nil';
+export { raw } from './raw';
 export { spike } from './spike';
 export { stack } from './stack';

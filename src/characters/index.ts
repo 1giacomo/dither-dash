@@ -7,13 +7,12 @@ export { DEATH_TIME, WIN_TIME } from './effects';
 
 /** Who can be played, in this order. The first one is the default. To add somebody from ./cast, name them here. */
 export const CREATURES: readonly Creature[] = [
-  cast.echo,
-  cast.clip,
-  cast.bug,
-  cast.jitter,
+  cast.fib,
   cast.moss,
+  cast.echo,
   cast.blip,
-  cast.hex,
+  cast.spike,
+  cast.raw,
 ];
 export const CHARACTERS: readonly CharacterDef[] = CREATURES.map(character);
 

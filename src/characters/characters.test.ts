@@ -46,20 +46,20 @@ const LEAP: Partial<PlayerState> = { vx: 160, vy: -200, grounded: false, kick: -
 const GROUNDED = ['idle', 'walk', 'run', 'skid', 'win'];
 
 describe('the cast', () => {
-  it('is the seven that were chosen, Echo first, each in a colour of its own', () => {
-    expect(CHARACTERS.map(c => c.id)).toEqual(['echo', 'clip', 'bug', 'jitter', 'moss', 'blip', 'hex']);
+  it('is the six that were chosen, Fib first, each in a colour of its own', () => {
+    expect(CHARACTERS.map(c => c.id)).toEqual(['fib', 'moss', 'echo', 'blip', 'spike', 'raw']);
     expect(new Set(CHARACTERS.map(c => c.color)).size).toBe(CHARACTERS.length);
   });
 
   it('stands out from every sky, every ground, danger and goal, and from each other', () => {
     for (const c of CHARACTERS) {
       for (const t of THEMES) {
-        for (const other of [...t.sky, t.edge, t.light, t.mid]) expect(apart(c.color, other), `${c.name} on ${t.id}, ${other}`).toBeGreaterThan(9);
+        for (const other of [...t.sky, t.edge, t.light, t.mid]) expect(apart(c.color, other), `${c.name} on ${t.id}, ${other}`).toBeGreaterThan(10);
         expect(apart(c.color, t.outline), `${c.name} and the outline of ${t.id}`).toBeGreaterThan(30);
       }
       expect(apart(c.color, COLOR.red), `${c.name} and danger`).toBeGreaterThan(25);
       expect(apart(c.color, COLOR.gold), `${c.name} and the goal`).toBeGreaterThan(18);
-      for (const d of CHARACTERS) if (d !== c) expect(apart(c.color, d.color), `${c.name} and ${d.name}`).toBeGreaterThan(9);
+      for (const d of CHARACTERS) if (d !== c) expect(apart(c.color, d.color), `${c.name} and ${d.name}`).toBeGreaterThan(14);
     }
   });
 
@@ -130,7 +130,7 @@ for (const c of CHARACTERS) describe(c.name, () => {
   it('stands exactly on the bottom of the collision box', () => {
     for (const [move, state] of Object.entries(MOVES)) for (let i = 0; i < 40; i++) {
       const bottom = Math.max(...draw({ ...state, x: 100 + i }, { time: i * 0.11, calm: false }).ys());
-      if (GROUNDED.includes(move) && move !== 'run' && !(c.id === 'bug' && move === 'walk')) expect(bottom, move).toBe(50 + PLAYER_H - 1);
+      if (GROUNDED.includes(move) && move !== 'run') expect(bottom, move).toBe(50 + PLAYER_H - 1);
       if (GROUNDED.includes(move)) expect(bottom, move).toBeLessThan(50 + PLAYER_H);
     }
   });

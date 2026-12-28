@@ -28,7 +28,7 @@ const FACE = {
 };
 
 export const hex: Creature = {
-  id: 'hex', name: 'Hex', color: COLOR.indigo, shade: COLOR.indigoShade,
+  id: 'hex', name: 'Hex', color: COLOR.violet, shade: COLOR.violetShade,
   offset: 2.9, back: 0,
   legs: {
     walk: { stride: 20, stance: 10, lift: 2 },
