@@ -27,7 +27,7 @@ function paper() {
   const g = {
     fillStyle: '',
     fillRect(x: number, y: number, w: number, h: number) {
-      for (const n of [x, y, w, h]) expect(Number.isInteger(n), 'whole pixels only').toBe(true);
+      if (![x, y, w, h].every(Number.isInteger)) throw new Error(`whole pixels only, not ${[x, y, w, h]}`);
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) pixels.set(`${x + i},${y + j}`, g.fillStyle);
     },
   };
@@ -107,16 +107,23 @@ for (const c of CHARACTERS) describe(c.name, () => {
   };
 
   it('keeps everything that is wider than the collision box behind or above it', () => {
+    const creature = CREATURES.find(x => x.id === c.id)!;
     const seen: Record<string, Partial<PlayerState>> = { ...MOVES, leap: LEAP, landing: { landed: 0.02 } };
-    for (const [move, state] of Object.entries(seen)) for (const facing of [1, -1] as const) for (let i = 0; i < 60; i++) {
-      if (move === 'win') continue;
-      const looks = (facing * (state.facing ?? 1)) as 1 | -1;
-      const p = draw({ ...state, x: 100 + i, vx: (state.vx ?? 0) * facing, kick: (state.kick ?? 0) * facing, wall: ((state.wall ?? 0) * facing) as 0, facing: looks }, { time: i * 0.17, calm: false });
-      const ahead = (test: (y: number) => boolean) => Math.max(...[...p.pixels.keys()].map(k => k.split(',').map(Number) as [number, number]).filter(([, y]) => test(y - 50)).map(([x]) => (looks > 0 ? x - (100 + i) - PLAYER_W + 1 : 100 + i - x)));
-      // one more for the dark rim, which also hangs one row below what is above the box
-      expect(ahead(y => y >= 1), `${move}, beside`).toBeLessThanOrEqual(1);
-      expect(ahead(y => y < 0), `${move}, above`).toBeLessThanOrEqual(4);
-      expect(ahead(() => true), `${move} reaches the front`).toBeGreaterThanOrEqual(-2);
+    for (const [move, state] of Object.entries(seen)) if (move !== 'win') {
+      let beside = -99, above = -99, least = 99;
+      for (let i = 0; i < 60; i++) {
+        let front = -99;
+        frameOf(creature, poseOf(player({ ...state, x: 100 + i }), { time: i * 0.17, calm: false }, creature.legs, creature.offset)).each((x, y) => {
+          front = Math.max(front, x);
+          // the dark rim hangs one row below what is above the box
+          if (y >= 1) beside = Math.max(beside, x); else above = Math.max(above, x);
+        });
+        least = Math.min(least, front);
+      }
+      // one more than allowed for the body: the dark rim
+      expect(beside, `${move}, beside`).toBeLessThanOrEqual(PLAYER_W);
+      expect(above, `${move}, above`).toBeLessThanOrEqual(PLAYER_W + 3);
+      expect(least, `${move} reaches the front`).toBeGreaterThanOrEqual(PLAYER_W - 3);
     }
   });
 

@@ -1,13 +1,15 @@
-/* Three portraits side by side. Colours and the button itself come from design/ui.css. */
-.character-select { container-type: inline-size; }
-.character-cast { display: grid; grid-template-columns: repeat(3, max-content); justify-content: center; gap: 12px; }
-.character-card { display: grid; grid-template-columns: 1fr auto; row-gap: 10px; align-items: center; padding: 10px; text-align: left; }
-.character-card canvas { grid-column: 1 / -1; width: 176px; height: 160px; image-rendering: pixelated; }
-.character-card kbd { min-width: 22px; padding: 1px 6px; font: inherit; font-size: 12px; text-align: center; color: var(--dim); border: 1px solid var(--line); }
-.character-select .hint { margin-top: 12px; text-align: center; }
-.character-keys { display: block; }
-
+/* Portraits in a grid. Big cards while everybody fits into one row, else small ones. Colours and the button come from design/ui.css. */
+.character-select {
+  --big: 146px; --small: 98px; --gap: 8px;
+  /* what one row of big cards needs; anything left over, times a lot, is more than --big */
+  --row: calc(var(--count) * (var(--big) + var(--gap)) - var(--gap));
+  display: grid; gap: var(--gap);
+  grid-template-columns: repeat(auto-fill, clamp(var(--small), (100% - var(--row) + 1px) * 999, var(--big)));
+}
+.character-card {
+  container-type: inline-size; min-height: 0; padding: 0; overflow: hidden;
+  font-size: 12px; line-height: 16px; text-align: center;
+}
 /* whole steps only, so the pixels stay square */
-@container (max-width: 620px) { .character-card canvas { width: 132px; height: 120px; } }
-@container (max-width: 480px) { .character-cast { gap: 8px; } .character-card { padding: 6px; } .character-card canvas { width: 88px; height: 80px; } }
-@media (hover: none) { .character-card kbd, .character-keys { display: none; } }
+.character-card canvas { display: block; width: 96px; height: 60px; image-rendering: pixelated; }
+@container (min-width: 144px) { .character-card canvas { width: 144px; height: 90px; } }
