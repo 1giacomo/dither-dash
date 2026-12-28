@@ -44,7 +44,7 @@ export const TUNING = {
   buffer: 0.11,                     // s, a jump pressed too early is remembered
 
   wallReach: 3,                     // px, a wall this near can be jumped off
-  wallCoyote: 0.09,                 // s, can still jump off after leaving it
+  wallCoyote: 0.14,                 // s, can still jump off after leaving it
   wallJumpX: 160,                   // px/s, away from the wall
   wallJumpRunX: 200,                // the same while holding run
   wallJumpY: 230,                   // px/s, upwards
@@ -53,7 +53,19 @@ export const TUNING = {
   kickSteer: 700,                   // px/s², how much weaker
   wallSlide: 48,                    // px/s, divided by the wall's grip
   wallSlideFast: 150,               // the same while holding down
+  wallSlideHeld: 14,                // the same while still holding jump from before
   wallBrake: 2600,                  // px/s², how fast a wall slows a fall down to that
+
+  // from one wall across to another: always arrives near the top of the arc, whatever the distance
+  leapMin: 0.2, leapMax: 0.38,      // s, the time it takes
+  leapNear: 12, leapFar: 6 * TILE,  // px between the player and the other wall
+  leapCut: 0.8,                     // speed kept when jump is let go early
+  leapBuffer: 0.2,                  // s, a jump pressed before arriving is remembered for longer
+  lateSwap: 0.3,                    // s after a wall jump in which changing the key still makes it a leap
+  leapSlack: 0.12, lateSlack: 0.25, // s, it may take this much longer than planned
+  turnEarly: 0.12,                  // s before arriving in which turning back is meant for the jump after it
+  cling: 0.27,                      // s, the other wall holds on although the old key still pulls away
+  clingEarly: 0.08,                 // the same for a key pressed just before arriving
 
   corner: 4,                        // px, how far a jump slips sideways around a ceiling edge
   lip: 3,                           // px, steps this small don't stop anybody

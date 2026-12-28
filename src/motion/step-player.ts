@@ -29,10 +29,13 @@ class Mover {
   private p!: PlayerState;
   private input!: InputFrame;
   private force!: Vec;
+  /** Which way the keys point: -1, 0 or 1. */
+  private key = 0;
   private dt = 0;
   private contacts!: Contact[];
   private events!: SimEvent[];
   private near = new Near();
+  private all!: readonly Collider[];
 
   /** What the player stands on. */
   private ground: Collider | null = null;
@@ -51,8 +54,9 @@ class Mover {
   private wallGap = 0;
 
   run(p: PlayerState, input: InputFrame, colliders: readonly Collider[], owners: readonly number[], force: Vec, dt: number): MoveResult {
+    this.key = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     this.p = p; this.input = input; this.force = force; this.dt = dt;
-    this.contacts = []; this.events = [];
+    this.contacts = []; this.events = []; this.all = colliders;
     this.startX = p.x; this.startY = p.y;
     p.landed += dt;
     this.onGround = this.wasOnGround = p.grounded;
@@ -74,9 +78,8 @@ class Mover {
     if (this.onGround) this.ride();
     else if (p.sliding) this.rideWall();
     if (this.settle()) {
-      const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      this.act(dir);
-      this.feelWalls(dir);
+      this.act();
+      this.feelWalls();
     } else {
       p.dead = true;
       this.events.push({ type: 'die', cause: 'crush', x: p.x, y: p.y });
@@ -211,20 +214,23 @@ class Mover {
 
   // ── 3. Steer ────────────────────────────────────────────────────────────
 
-  private act(dir: number): void {
+  private act(): void {
     const { p, input, near, force, dt } = this;
+    this.readKey();
+    let dir = this.want();
     if (dir * p.kick <= 0 && dir) p.facing = dir as 1 | -1; // steering back after a wall jump still looks away
     p.running = input.run && dir !== 0;
 
     // Jumping, with a little forgiveness on both sides
     const pressed = input.jump && !p.jumpHeld;
     p.jumpHeld = input.jump;
-    p.buffer = pressed ? T.buffer : Math.max(0, p.buffer - dt);
+    p.buffer = pressed ? (p.leap ? T.leapBuffer : T.buffer) : Math.max(0, p.buffer - dt);
     p.coyote = this.onGround ? T.coyote : Math.max(0, p.coyote - dt);
     p.kick = fade(p.kick, dt);
     if (p.buffer > 0) {
-      if (p.coyote > 0) this.jump(dir);
-      else this.wallJump(dir);
+      if (p.coyote > 0) this.jump();
+      else this.wallJump();
+      dir = this.want();
     }
 
     this.steer(dir);
@@ -250,8 +256,8 @@ class Mover {
     this.fall(dir);
   }
 
-  private jump(dir: number): void {
-    const { p, input } = this;
+  private jump(): void {
+    const { p, input, key: dir } = this;
     let up = 0;
     if (this.onGround) {
       // The platform gives its speed to the jump, also if it has only just stopped
@@ -270,9 +276,9 @@ class Mover {
   }
 
   /** Up and away from a wall, if there is one or was one a moment ago. */
-  private wallJump(dir: number): void {
-    const { p, input, near } = this;
-    let side = this.findWall(dir);
+  private wallJump(): void {
+    const { p, input, key, near } = this;
+    let side = this.findWall(this.want());
     const wall = side ? near.box[this.wallIndex]! : null;
     if (!side) side = Math.sign(p.wallCoyote) as -1 | 0 | 1;
     if (!side) return;
@@ -283,10 +289,15 @@ class Mover {
     }
     if (wall && !p.sliding) { p.liftX = wall.vx; p.liftY = wall.vy; }
     if (p.liftX * side > 0) p.liftX = 0; // a wall that moves away does not hold anybody back
+    // Whoever still holds the key towards this wall wants to climb it, unless they came from the other one
+    const across = key !== side || p.cling * side > 0 || p.leap * side > 0;
     p.vx = p.liftX - side * (input.run ? T.wallJumpRunX : T.wallJumpX);
     // whoever is already faster, from a trampoline for example, stays faster
     this.launch(Math.min(p.vy, clamp(p.liftY, -T.maxLift, 0) - T.wallJumpY));
     p.kick = side * T.kickTime;
+    p.leapTime = -side * T.lateSwap;
+    p.stale = key === side ? side : 0;
+    if (across && this.aimAcross(0)) p.vx = p.leap;
     p.facing = -side as 1 | -1;
     this.events.push({ type: 'walljump', wall: side, x: p.x, y: p.y });
   }
@@ -299,12 +310,13 @@ class Mover {
     p.jumping = true;
     p.sliding = false;
     p.wall = 0;
+    this.endLeap();
   }
 
   /** Keys, friction and forces change the sideways speed. */
   private steer(dir: number): void {
     const { p, input, dt, onGround, ground } = this;
-    const top = input.run ? T.run : T.walk, speed = Math.abs(p.vx), turning = p.vx * dir < 0;
+    const top = p.leap ? Math.abs(p.leap) : input.run ? T.run : T.walk, speed = Math.abs(p.vx), turning = p.vx * dir < 0;
     let force = this.force.x, lo = dir * top, hi = lo, rate: number;
     if (onGround) {
       const grip = ground?.grip ?? 1;
@@ -314,7 +326,7 @@ class Mover {
       // Speed taken over from a moving platform is kept, or a jump on it would land behind it
       const drift = p.liftX;
       if (!dir) { lo = Math.min(0, drift); hi = Math.max(0, drift); }
-      else if (drift * dir > 0) lo = hi = lo + drift;
+      else if (drift * dir > 0 && !p.leap) lo = hi = lo + drift;
       rate = !dir ? (speed > T.run + Math.abs(drift) ? T.airDrag : T.airStop)
         : turning ? T.airTurn : speed < Math.abs(lo) ? T.airAccel : T.airDrag;
       // Just after a wall jump the leap away from the wall comes first
@@ -409,7 +421,7 @@ class Mover {
 
   private fall(dir: number): void {
     const { p, input, near, dt } = this;
-    if (p.jumping && !input.jump && p.vy < 0) { p.vy = Math.min(p.vy * T.jumpCut, p.vy + p.boost); p.jumping = false; }
+    if (p.jumping && !input.jump && p.vy < 0) { p.vy = Math.min(p.vy * (p.leap || p.cling ? T.leapCut : T.jumpCut), p.vy + p.boost); p.jumping = false; }
     const pull = input.jump && Math.abs(p.vy) < T.hang ? T.hangGravity : p.vy > 0 ? T.fallGravity : 1;
     let vy = Math.min(p.vy + (T.gravity * pull + this.force.y) * dt, T.maxFall);
     p.sliding = false;
@@ -417,7 +429,7 @@ class Mover {
       const wall = near.box[this.wallIndex]!;
       if (vy > wall.vy) {
         p.sliding = true;
-        const most = wall.vy + Math.min(T.maxFall, (input.down ? T.wallSlideFast : T.wallSlide) / (wall.grip ?? 1));
+        const most = wall.vy + Math.min(T.maxFall, (input.down ? T.wallSlideFast : input.jump ? T.wallSlideHeld : T.wallSlide) / (wall.grip ?? 1));
         if (vy > most) vy = Math.max(most, p.vy - T.wallBrake * dt);
       }
     }
@@ -440,7 +452,7 @@ class Mover {
       const i = this.support(false);
       if (i === NOTHING) return;
       this.stand(i);
-      if (this.onGround && p.buffer > 0) this.jump(dir); // pressed a little early: off again at once
+      if (this.onGround && p.buffer > 0) this.jump(); // pressed a little early: off again at once
     }
   }
 
@@ -466,13 +478,76 @@ class Mover {
   }
 
   /** At the end of the tick: what is there to hold on to, and was a jump pressed on the way here? */
-  private feelWalls(dir: number): void {
+  private feelWalls(): void {
     const { p } = this;
-    if (this.onGround) { p.wall = 0; p.sliding = false; p.wallCoyote = p.kick = 0; return; }
-    p.wall = this.findWall(dir);
+    if (this.onGround) { p.wall = 0; p.sliding = false; p.wallCoyote = p.kick = 0; this.endLeap(); return; }
+    p.wall = this.findWall(this.want());
+    if (p.leap * p.wall > 0 && this.wallGap <= 0.05) { p.cling ||= p.wall * T.cling; p.leap = p.leapTime = 0; } // arrived
+    if (!p.leap && p.cling * p.wall <= 0) p.cling = 0;
     if (!p.wall) p.sliding = false;
     p.wallCoyote = p.wall ? p.wall * T.wallCoyote : fade(p.wallCoyote, this.dt);
-    if (p.buffer > 0 && p.coyote <= 0) this.wallJump(dir);
+    if (p.buffer > 0 && p.coyote <= 0) this.wallJump();
+  }
+
+  // ── From wall to wall ───────────────────────────────────────────────────
+  // Like in the Super Mario games, jump alone is enough to climb between two walls:
+  // the leap carries the player over, and the other wall catches them. A key that is
+  // still held from before doesn't disturb that, but any new press counts at once.
+
+  /** Where the player wants to go: a leap or the wall that caught them stands in for a key. */
+  private want(): number {
+    const { p, key } = this;
+    return (p.leap || p.cling) && (!key || key === p.stale) ? Math.sign(p.leap || p.cling) : key;
+  }
+
+  /** Notice fresh presses, and let the time of leaps and walls run out. */
+  private readKey(): void {
+    const { p, key, dt } = this;
+    p.leapTime = fade(p.leapTime, dt);
+    if (!p.leapTime && p.leap) p.leap = p.cling = 0;
+    if (p.cling && !p.leap && key && key === p.stale) p.cling = fade(p.cling, dt); // the old key pulls away from this wall
+    if (key === p.stale) return;
+    const late = p.stale && p.leapTime && !p.leap;
+    p.stale = 0;
+    if (key * (p.leap || p.cling) < 0) {
+      // Fingers are often a little ahead of the character: turning back just before touching
+      // the wall belongs to the jump off it. Otherwise a new press counts at once
+      const soon = p.leap && Math.abs(p.leapTime) - T.leapSlack < T.turnEarly;
+      if (soon) { p.stale = key as 1 | -1; p.cling = Math.sign(p.leap) * T.clingEarly; }
+      else p.leap = p.cling = 0;
+    }
+    if (late) this.aimAcross(T.lateSwap - Math.abs(p.leapTime));
+  }
+
+  private endLeap(): void {
+    const { p } = this;
+    p.leap = p.leapTime = p.stale = p.cling = 0;
+  }
+
+  /**
+   * After a wall jump `since` seconds ago: is there another wall to leap to, with nothing
+   * deadly on the way? Then set the speed that gets there near the top of the arc.
+   */
+  private aimAcross(since: number): boolean {
+    const { p, input } = this, way = Math.sign(p.leapTime), base = input.run ? T.wallJumpRunX : T.wallJumpX;
+    // The wall has to be there for a full jump as well as for a very short one
+    let high = Infinity, low = Infinity, wall: Collider | null = null, time = 0, rise = 0;
+    for (const c of this.all) {
+      const gap = way > 0 ? c.x - p.x - W : p.x - c.x - c.w;
+      if (c.kind !== 'solid' || gap < T.leapNear - since * base || gap > T.leapFar || gap > Math.min(high, low) + 2) continue;
+      const t = clamp(gap / base, Math.max(T.leapMin - since, 0.05), Math.max(T.leapMax - since, 0.1));
+      const up = Math.max(0, -p.vy * t - (T.gravity * t * t) / 2);
+      if (Math.min(p.y - up + H, c.y + c.h) - Math.max(p.y - up, c.y) >= HOLD && gap < high) { high = gap; wall = c; time = t; rise = up; }
+      if (Math.min(p.y + H, c.y + c.h) - Math.max(p.y, c.y) >= HOLD && gap < low) low = gap;
+    }
+    if (!wall || Math.abs(high - low) > 2) return false;
+    const from = way > 0 ? p.x : p.x - high;
+    for (const c of this.all) {
+      if (c.kind === 'hazard' && c.x < from + W + high && c.x + c.w > from && c.y < p.y + H + 4 && c.y + c.h > p.y - rise - 4) return false;
+    }
+    p.leap = way * Math.max(T.walk / 4, high / time + wall.vx * way);
+    p.leapTime = way * (time + (since ? T.lateSlack : T.leapSlack));
+    return true;
   }
 
   // ── Moving ──────────────────────────────────────────────────────────────
