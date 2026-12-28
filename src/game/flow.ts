@@ -26,7 +26,13 @@ export class Flow {
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
-    game.on('level', () => { if (!this.own) { this.turn++; this.rounds.skipped(); this.roundStarted = game.time; } });
+    game.on('level', () => {
+      if (this.own) return;
+      this.turn++;
+      this.rounds.skipped();
+      this.effects.clear();
+      this.roundStarted = game.time;
+    });
     game.on('mode', () => { this.turn++; this.roundStarted = game.time; });
   }
 

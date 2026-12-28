@@ -37,10 +37,10 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
   return c.getContext('2d')!;
 }
 
-page.append(el('<header><h1>Dither Dash design system</h1><p class="hint">The world is warm, danger is red and flickers, and only you are cool.</p></header>'));
+page.append(el('<header><h1>Dither Dash design system</h1><p class="hint">Every world has its own colors. Danger, the goal and you look the same in all of them.</p></header>'));
 
 // Colours
-const colors = section('Colors', 'Sunset colors for the world. Blue, mint and violet belong to the characters and appear nowhere else.');
+const colors = section('Colors', 'The sunset, and what looks the same in every world. The colors of the characters appear nowhere else.');
 const swatches = el('<div class="grid"></div>');
 for (const [name, value] of Object.entries(COLOR)) swatches.append(el(`<div class="card"><div class="swatch" style="background:${value}"></div><strong>${name}</strong><span>${value}</span></div>`));
 colors.append(swatches);

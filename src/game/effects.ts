@@ -25,6 +25,8 @@ export class Effects {
   wipe(now: number): void { this.wipedAt = now; this.arrivals = []; }
   /** Point at pieces that were just added. */
   arrive(pieces: Piece[], now: number): void { this.arrivals = pieces; this.arrivedAt = now; }
+  /** Another level was loaded from outside: nothing from the last one may stay on screen. */
+  clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = -9; }
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
 
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
