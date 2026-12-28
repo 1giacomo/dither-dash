@@ -611,7 +611,7 @@ describe('jumping between two walls', () => {
     }
   });
   it('remembers a jump pressed while still on the way', () => {
-    const s = inShaft(3).step('jump', 5).step('', 2).step('jump', 14);
+    const s = inShaft(4).step('jump', 5).step('', 4).step('jump', 16); // 0.15 s too early
     expect(s.all.filter(e => e === 'walljump')).toHaveLength(2);
   });
   it('understands turning back just before the wall, together with jump', () => {
