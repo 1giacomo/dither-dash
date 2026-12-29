@@ -1,5 +1,6 @@
 import { noise } from '../../design/glitch';
-import { INK, NIGHT, toneAt, type Frame } from '../frame';
+import { leg } from '../creature';
+import { Frame, INK, MAIN, NIGHT, SHADE, toneAt } from '../frame';
 import { footAt, type Foot, type Gait, type Pose } from '../pose';
 
 const TAU = Math.PI * 2;
@@ -73,3 +74,33 @@ export function chain(x: number, y: number, count: number, length: number, angle
 }
 /** Triangle hop: 0 on the ground, `height` in the middle. */
 export const arc = (t: number, height: number): number => (t <= 0 || t >= 1 ? 0 : Math.round(Math.sin(t * Math.PI) * height));
+
+export const mod = (a: number, n: number): number => ((a % n) + n) % n;
+
+/** The face most of them make. */
+export function moodOf(pose: Pose, calm: Mood = 'open', air: Mood = 'wide'): Mood {
+  if (pose.move === 'hurt') return 'dead';
+  if (pose.move === 'win') return 'happy';
+  if (pose.blink) return 'shut';
+  return pose.move === 'jump' || pose.move === 'fall' || pose.move === 'slide' ? air : calm;
+}
+
+/** Four legs, the far ones first. hips: far back, far front, near back, near front. */
+export function fourLegs(f: Frame, pose: Pose, hips: readonly number[], y: number, walk: Gait, run: Gait, sole: readonly string[], far: readonly string[], ankle = 1): void {
+  const { move } = pose, air = move === 'jump' || move === 'fall';
+  const shifts = move === 'run' ? [0.1, 0.6, 0, 0.5] : [0.5, 0, 0, 0.5];
+  hips.forEach((hip, i) => {
+    const foot = step(pose, hip, shifts[i]!, walk, run);
+    if (air) { foot.x += i % 2 ? 2 : -2; foot.lift = i % 2 ? 2 : 0; }
+    if (move === 'skid') foot.x -= 2;
+    leg(f, hip + ankle, y, foot, i < 2 ? far : sole, ankle, i < 2 ? SHADE : MAIN);
+  });
+}
+
+/** Lay a picture on top of another one, with a dark line where it covers something. */
+export function layer(f: Frame, other: Frame, dx = 0, dy = 0): void {
+  const edged = new Frame();
+  edged.add(other, dx, dy);
+  edged.outline(99);
+  edged.each((x, y, value) => { if (value !== NIGHT || other.get(x - dx, y - dy) || f.get(x, y)) f.set(x, y, value); });
+}

@@ -4,6 +4,7 @@ import type { CharacterDef, InputFrame, Level, Vec, View, World } from '../core/
 import { glitch } from '../design/glitch';
 import { generate, pack, type Way } from '../generator';
 import { MAPS, mapById } from '../maps';
+import { timeScale } from '../pieces/powers/act';
 import { createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { drawWorld, type Ended } from './render';
@@ -21,6 +22,7 @@ export class Game implements GameApi {
   status: Status = 'playing';
   paused = false;
   speed = 1;
+  shown: GameApi['shown'] = null;
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
   private g: CanvasRenderingContext2D;
@@ -37,6 +39,8 @@ export class Game implements GameApi {
   private went: Vec[] = [];
   private used = new Set<number>();
   private stale = true;
+  /** A shield or a save point kept them alive. Nobody can count on going that way again. */
+  private saved = false;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -81,14 +85,14 @@ export class Game implements GameApi {
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
     this.ended = null;
-    this.keys = []; this.went = []; this.used.clear(); this.stale = true;
+    this.keys = []; this.went = []; this.used.clear(); this.stale = true; this.saved = false;
     this.owed = 0;
     this.setStatus('playing');
   }
   stepOnce(): void { this.tick(); }
-  /** How the player got to where they are. null = they took too long to call it a way. */
+  /** How the player got to where they are. null = they took too long to call it a way, or a power-up had to save them. */
   get way(): Way | null {
-    return this.keys.length < MEMORY ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
+    return this.keys.length < MEMORY && !this.saved ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
   }
 
   toLevel(clientX: number, clientY: number) {
@@ -120,7 +124,7 @@ export class Game implements GameApi {
   }
 
   private tick(): void {
-    if (this._mode === 'edit') { stepPieces(this.world); return; }
+    if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
     const playing = this.status === 'playing', input = playing ? this.readInput() : IDLE;
     const events = stepWorld(this.world, input);
     if (playing && this.keys.length < MEMORY) {
@@ -137,6 +141,8 @@ export class Game implements GameApi {
       if (e.type === 'die' || e.type === 'finish') this.ended = { won: e.type === 'finish', x: e.x, y: e.y, at: this.time };
       if (e.type === 'die') { this.tear = 1; this.setStatus('dead'); }
       if (e.type === 'finish') this.setStatus('won');
+      if (e.type === 'power' && (e.what === 'hit' || e.what === 'load')) this.saved = true;
+      if (e.type === 'power' && e.what === 'load') this.tear = 0.6;
     }
   }
 
@@ -147,7 +153,7 @@ export class Game implements GameApi {
     this.last = now;
     if (!this.paused) {
       this.time += passed;
-      this.owed += passed * this.speed;
+      this.owed += passed * this.speed * timeScale(this.world.player);
       while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);

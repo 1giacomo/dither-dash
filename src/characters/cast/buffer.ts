@@ -1,12 +1,13 @@
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
 import type { Creature } from '../creature';
 import { Frame, MAIN, SHADE } from '../frame';
+import { COAT } from './coat';
 import { eye, now, slip, wave, type Mood } from './kit';
 
 /** A snail that is still loading. It has been for years, and it is fine with that. */
 export const buffer: Creature = {
-  id: 'buffer', name: 'Buffer', color: COLOR.blue, shade: COLOR.blueShade, offset: 9.3, back: 6,
+  id: 'buffer', name: 'Buffer', ...COAT.snail, offset: 9.3, back: 6,
+  dance: { tempo: 1.1, steps: ['wave', 'robot', 'moonwalk'] },
   legs: { walk: { stride: 16, stance: 8, lift: 1 }, run: { stride: 28, stance: 10, lift: 1 }, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), { move } = pose, moving = move === 'walk' || move === 'run', air = move === 'jump' || move === 'fall';

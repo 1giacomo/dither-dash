@@ -53,6 +53,8 @@ export class Editor {
   constructor(readonly game: GameApi) {
     this.history = new History(game.level);
     this.findProblems();
+    // the pieces have to do what they did in the solver's run, also when it froze them
+    game.shown = tick => this.solution?.run[tick];
     // levels that come from somewhere else, such as the N key or the next round, can be undone too
     game.on('level', level => {
       if (this.own || level === this.history.now) return;
@@ -209,12 +211,12 @@ export class Editor {
 
   check(): void {
     this.work('Trying to beat it…', () => {
-      const { level } = this, { solved, inputs, path, explored } = solve(level), run = solved ? replay(level, inputs) : [];
+      const { level } = this, { solved, inputs, path, explored, needsPower } = solve(level), run = solved ? replay(level, inputs) : [];
       const tried = explored ? `${explored.toLocaleString('en')} positions tried.` : 'This is the way the engine has in mind.';
       const works = run.at(-1)?.finished;
       this.solution = {
         solved: !!works, path, run,
-        text: works ? `It can be beaten in ${((run.length - 1) * STEP).toFixed(1)} s. ${tried}`
+        text: works ? `It can be beaten in ${((run.length - 1) * STEP).toFixed(1)} s${needsPower ? ', but only with a power-up' : ''}. ${tried}`
           : solved ? `The solver found a way, but it does not reach the goal when played again. ${tried}`
           : `No way found. ${tried} There may still be one.`,
       };

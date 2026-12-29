@@ -5,7 +5,8 @@ import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/type
 import { pieceDef } from '../pieces';
 import { isOpen, plug, type Way } from './block';
 import { Board, sizeRange, variant } from './board';
-import { beatable, care, check, dropDoors, plugsFor, safety, STATES, stillNeeded, type Run } from './generate';
+import { beatable, care, check, dropDoors, plugsFor, safety, STATES, stillNeeded, winningRuns, type Run } from './generate';
+import { isPower, offerPower } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { replay, solve, track } from './solve';
@@ -33,16 +34,23 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const difficulty = Math.max(0, Math.min(1, options.difficulty ?? level.difficulty + step));
   const next: Level = { ...structuredClone(level), difficulty };
   const board = new Board(next), rng = new Rng(seed ^ 0x5bd1e995);
+  // Power-ups are a bonus: all the work is done as if there were none, then they come back
+  const powers = next.pieces.filter(isPower), placed = board.away = powers.filter(p => p.origin === 'edited');
+  board.reset(next.pieces.filter(p => !isPower(p)));
+  let run = proof(next, difficulty);
+  // Somebody built this one around a power-up. Whatever makes it work without would take away what it is about
+  if (!run && powers.length && solve(level).solved) return structuredClone(level);
   // Not beatable at all, which only happens to edited levels: that comes first.
-  const run = proof(next, difficulty) ?? mend(board, rng);
-  if (!run) return next;
+  run ??= mend(board, rng);
+  if (!run) { board.reset([...board.pieces, ...powers]); return next; }
   const before = [...next.pieces], walls = climbs(difficulty) || !beatable(next, false);
   const { teams = [] } = next;
   delete next.proof;
-  let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? []) : null;
+  let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? []) : null, closed = false;
   if (!end && options.close) {
     end = reroute(board, run, rng, options.close);
-    if (end) next.closed = (next.closed ?? 0) + 1;
+    closed = !!end;
+    if (closed) next.closed = (next.closed ?? 0) + 1;
   }
   end ??= harder(board, run, rng);
   const kept = teams.length ? stillNeeded(next, teams, end.inputs) : [];
@@ -51,7 +59,35 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   if (!kept.length && !next.closed && !beatable(next, walls)) { board.reset(before); end = run; }
   if (kept.length) next.teams = kept; else delete next.teams;
   next.proof = pack(end.inputs);
+  // From here on only power-ups change. What has to win with them lying there: the runs that win without
+  const runs = winningRuns(next, walls) ?? [end.inputs];
+  // harder can also mean that a power-up is gone, but never one that somebody placed
+  board.away = [];
+  putBack(board, direction === 'easier' || rng.chance(0.6) ? powers : placed, runs, closed ? options.close : undefined);
+  if (placed.length && !runs.every(r => replay(next, r)) && !solve(next).solved) return structuredClone(level);
+  // stuck: now and then there is something to pick up as well
+  if (direction === 'easier' && !powers.length && rng.chance(GIFTS)) give(board, rng, runs, walls, options.deaths ?? []);
   return next;
+}
+
+/** How often a player who is stuck gets a power-up. */
+const GIFTS = 0.35;
+
+function give(board: Board, rng: Rng, runs: readonly InputFrame[][], walls: boolean, deaths: readonly Vec[]): void {
+  offerPower(board, rng, runs, { margin: Math.min(...runs.map(inputs => kept(board.level, { inputs }))), walls, deaths });
+}
+
+/** The power-ups from before, as long as they fit, these runs still win with them lying there, and none opens a way again that was just closed. Those that somebody placed always come back. */
+function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFrame[][], closed?: Way): void {
+  const { level } = board;
+  for (const p of powers) {
+    const placed = p.origin === 'edited';
+    if (!placed && !board.fits(p)) continue;
+    const id = p.id;
+    board.add(p);
+    if (!board.pieces.some(o => o !== p && o.id === id)) p.id = id;
+    if (!placed && (!runs.every(r => replay(level, r)) || (closed && isOpen(level, closed)))) board.remove(p);
+  }
 }
 
 /** A winning run, careful if possible, any run if not. */
@@ -66,7 +102,7 @@ function proof(level: Level, difficulty: number): Run | null {
  * Margin this run keeps already: a level that was tight before must not count as broken.
  * Ask before changing the board: a piece in the way of the run would make it 0.
  */
-const kept = (level: Level, run: Run): number =>
+const kept = (level: Level, run: Pick<Run, 'inputs'>): number =>
   [safety(level.difficulty), 1].find(m => replay(level, run.inputs, m)) ?? 0;
 
 // ── Harder ────────────────────────────────────────────────────────────────

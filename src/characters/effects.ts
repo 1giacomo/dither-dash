@@ -4,9 +4,9 @@ import { bayer } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { T } from '../design/theme';
-import { frameOf, type Cheer, type Creature, type Shard } from './creature';
+import { frameOf, still, type Cheer, type Creature, type Shard } from './creature';
 import { INK, MAIN, NIGHT, SHADE } from './frame';
-import { GLITCH, type Pose } from './pose';
+import { GLITCH } from './pose';
 
 /** Seconds until nothing is left of a character that died. */
 export const DEATH_TIME = 0.7;
@@ -16,11 +16,6 @@ export const WIN_TIME = 0.9;
 /** At first the picture tears, as glitches do in this game. */
 const TEAR_TIME = 0.07;
 const SPARKS = 12;
-
-const still = (c: Creature, move: Pose['move'], over: Partial<Pose> = {}): Pose => ({
-  move, feet: [{ x: c.legs.stand[0], lift: 0 }, { x: c.legs.stand[1], lift: 0 }],
-  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, dust: 0, clock: 0, distance: 0, speed: 0, rise: 0, thud: 0, leap: 0, glitch: 0, age: 0, ...over,
-});
 
 const burst = (x: number, y: number, a: number, b: number): Shard => {
   const angle = Math.atan2(y - 6, x - 4.5) + (a - 0.5) * 0.9, speed = 5 + b * 16;

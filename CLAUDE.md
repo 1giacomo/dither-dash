@@ -15,12 +15,12 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 | `src/design` | Palette, themes, dither, glitch, pixel text, UI styles, `/design.html` |
 | `src/sim` | The world: creating, copying and stepping it |
 | `src/motion` | Keyboard, gamepad and how the player moves |
-| `src/pieces` | Components: `platforms`, `hazards`, `gadgets` |
+| `src/pieces` | Components: `platforms`, `hazards`, `gadgets`, `landmarks` (a map's own machine), `powers` (see `docs/power-ups.md`) |
 | `src/maps` | The fixed part of levels |
 | `src/characters` | The three characters |
 | `src/generator` | Building levels, solving them, adapting the difficulty, closing the player's favourite ways: `docs/engine.md` |
 | `src/editor` | Debug mode |
-| `src/game` | Loop, drawing order, menus, `GameApi` |
+| `src/game` | Loop, drawing order, menus, `GameApi`, the ways to play (see `docs/modes.md`) |
 
 ## Rules
 
@@ -30,3 +30,4 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 - `src/sim`, `src/motion`, `src/pieces/**` logic and `src/generator` must run without a browser. Only `draw` functions touch the canvas.
 - Drawing follows `docs/design-system.md`. Never blend, blur or use alpha: dither. World colors come from `T` in `src/design/theme.ts`, read while drawing.
 - New pieces, maps and characters go into their folder's list. `/design.html` and the tests pick them up from there.
+- Merges to `main` go live under a sub-path: load files with imports or `new URL(…, import.meta.url)`, never from `/…`. Releases: `README.md`.

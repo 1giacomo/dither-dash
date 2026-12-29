@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import type { InputFrame, Level } from '../core/types';
+import type { GameApi } from '../game/api';
+import { MAPS } from '../maps';
+import { makePiece } from '../pieces';
+import { createWorld, stepPieces, stepWorld } from '../sim/world';
+import { replay } from './check';
+import { Editor } from './editor';
+
+const map = MAPS[0]!, IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
+
+describe('the solver’s run in debug mode', () => {
+  it('has the pieces where they were, also after a freeze', () => {
+    const start = map.starts[0]!, right = start.col < 16;
+    const level: Level = {
+      mapId: map.id, seed: 1, difficulty: 0, start, goal: map.goals[0]!,
+      pieces: [{ ...makePiece('power.freeze', 1, start.col, start.row), params: { amount: 0.5 } }, makePiece('platform.moving', 2, right ? 20 : 4, 4)],
+    };
+    const inputs = Array.from({ length: 90 }, () => IDLE), game = { level, mode: 'edit', shown: null, on() {} } as unknown as GameApi, ed = new Editor(game);
+    ed.solution = { solved: true, text: '', path: [], run: replay(level, inputs) };
+    const real = createWorld(level), shown = createWorld(level);
+    let frozen = 0;
+    for (const input of inputs) {
+      const before = real.time;
+      stepWorld(real, input);
+      if (real.time === before) frozen++;
+      stepPieces(shown, game.shown!(shown.tick));
+      expect([shown.time, shown.pieces[1]!.state]).toEqual([real.time, real.pieces[1]!.state]);
+    }
+    expect(frozen).toBeGreaterThan(20);
+    // when the run is over, everything goes on
+    stepPieces(shown, game.shown!(500));
+    expect(shown.time).toBeGreaterThan(real.time);
+  });
+});

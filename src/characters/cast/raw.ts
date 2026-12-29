@@ -68,6 +68,7 @@ function strayed(pose: Pose, i: number): [number, number] {
 
 export const raw: Creature = {
   id: 'raw', name: 'Raw', color: COLOR.tiger, shade: COLOR.tigerShade, offset: 21.2, back: 0,
+  dance: { tempo: 2.3, steps: ['groove', 'hop', 'spin', 'headbang'] },
   legs: { walk: WALK, run: RUN, front: 6, stand: [0, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', t = pose.clock % ROUND;

@@ -1,7 +1,7 @@
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
 import { leg, type Creature } from '../creature';
 import { Frame, INK, MAIN, NIGHT, SHADE } from '../frame';
+import { COAT } from './coat';
 import { eye, now, slip, wave, type Mood } from './kit';
 
 /** A curious fish on its first trip ashore, in its own bowl. The water has other plans. */
@@ -15,12 +15,13 @@ const FISH = [
 ];
 
 export const leak: Creature = {
-  id: 'leak', name: 'Leak', color: COLOR.blue, shade: COLOR.blueShade, offset: 25.8, back: 3,
+  id: 'leak', name: 'Leak', ...COAT.goldfish, offset: 25.8, back: 3,
+  dance: { tempo: 1.6, steps: ['wave', 'step', 'sway', 'hop'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 9, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', r = 6.6;
     const cx = (sliding ? 2 : 4.5) + Math.min(2, pose.lean), cy = 1 - pose.bob - pose.stretch + (pose.thud > 0.4 ? 1 : 0);
-    leg(f, 2, 7, sliding ? { x: 7, lift: 1 } : pose.feet[0], ['eee'], 1, SHADE);
+    leg(f, 2, 7, sliding ? { x: 7, lift: 1 } : pose.feet[0], ['aaa'], 1, MAIN);
     leg(f, 7, 7, sliding ? { x: 7, lift: 5 } : pose.feet[1], ['aaa'], 1, MAIN);
 
     const lip = Math.ceil(cy - r + 2) - 2;
@@ -32,7 +33,7 @@ export const leak: Creature = {
       const d = Math.hypot(x - cx, y - cy);
       if (d > r + 0.2 || y < lip + 2) continue;
       const surface = level + tip * (x - cx);
-      b.set(x, y, d > r - 0.9 ? INK : y < surface ? NIGHT : y < surface + 1 ? MAIN : SHADE);
+      b.set(x, y, d > r - 0.9 ? INK : y < surface ? NIGHT : y < surface + 1 ? INK : SHADE);
     }
     // the rim
     for (let x = Math.round(cx - 6); x <= Math.round(cx + 5); x++) b.set(x, lip, INK);
@@ -58,9 +59,9 @@ export const leak: Creature = {
       for (let i = 0; i < drops; i++) {
         const t = (pose.clock * 1.3 + i / drops) % 1, side = noise(Math.floor(pose.clock * 1.3 + i / drops), i) < 0.5 ? -1 : 1;
         const x = Math.round(cx + side * (r - 1 + t * 2) - pose.drag * t * 1.5), y = Math.round(cy + 3 + t * t * (11 - cy));
-        f.set(x, y, i % 3 ? SHADE : MAIN);
+        f.set(x, y, i % 3 ? SHADE : INK);
       }
-      if (move === 'idle') for (let i = 0; i < Math.round(pose.glitch * 5); i++) { f.set(-2 - i, 13, i % 2 ? MAIN : SHADE); if (i < 3) f.set(10 + i, 13, SHADE); }
+      if (move === 'idle') for (let i = 0; i < Math.round(pose.glitch * 5); i++) { f.set(-2 - i, 13, i % 2 ? INK : SHADE); if (i < 3) f.set(10 + i, 13, SHADE); }
     }
   },
   cheer: age => ({ up: age < 0.8 ? Math.round(Math.sin((age / 0.8) * Math.PI) * 6) : 0, facing: 1, stretch: 0 }),

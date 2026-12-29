@@ -13,7 +13,7 @@ import { deleteSlot, parseLevel, parseSeed, readSlots, saveSlot } from './saves'
 import { thumb, THUMB, ticksIn } from './thumb';
 
 const TABS: Record<Tab, string> = { level: 'Level', add: 'Add', piece: 'Piece', test: 'Test', saves: 'Saves' };
-const ROLES: Record<PieceRole, string> = { support: 'To stand on', hazard: 'Hazards', gadget: 'Gadgets' };
+const ROLES: Record<PieceRole, string> = { support: 'To stand on', hazard: 'Hazards', gadget: 'Gadgets', power: 'Power-ups' };
 const ORIGINS = { generated: 'placed by the game', helper: 'added to make it easier', edited: 'placed or changed by you' };
 
 /** Several parts that are shown together. */

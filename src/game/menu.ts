@@ -16,7 +16,7 @@ export interface MenuOptions {
 
 const KEYS_HELP: [string, string][] = [
   ['A D or ← →', 'Move'], ['Space', 'Jump, hold for higher'], ['Shift', 'Run'], ['S or ↓', 'Drop through thin platforms'],
-  ['R', 'Start again'], ['N', 'New scenario'], ['Tab', 'Debug mode'], ['Esc', 'This menu'],
+  ['R', 'Start again'], ['N', 'New scenario'], ['F', 'Dance'], ['Tab', 'Debug mode'], ['Esc', 'This menu'],
 ];
 const padHelp = (id: string): [string, string][] => {
   const { jump, run, select, start } = labels(id);

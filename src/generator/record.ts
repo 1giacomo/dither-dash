@@ -1,6 +1,6 @@
 import type { Collider, Piece, PieceDef, PieceRuntime, PieceState, World } from '../core/types';
 import { pieceDef } from '../pieces';
-import { createPlayer, stepPieces } from '../sim/world';
+import { createPlayer, movePieces } from '../sim/world';
 
 /** Ticks a piece is watched to see what it does. */
 const WATCH = 360, EVERY = 12;
@@ -46,7 +46,7 @@ export class Recording {
       this.moving = moving || !!def.force;
     } else this.moving = false;
     this.footing.push(...this.shapes[0]!.filter(c => c.kind !== 'hazard'));
-    this.independent = !looked && !def.onContact;
+    this.independent = !looked && !def.onContact && !def.pickUp;
   }
 
   private keep(): void {
@@ -54,7 +54,7 @@ export class Recording {
     this.shapes.push(this.def.colliders(this.rt).map(c => ({ ...c })));
   }
   private until(tick: number): void {
-    while (this.states.length <= tick) { stepPieces(this.world); this.keep(); }
+    while (this.states.length <= tick) { movePieces(this.world); this.keep(); }
   }
   state(tick: number): PieceState { this.until(tick); return this.states[tick]!; }
   colliders(tick: number): readonly Collider[] {
