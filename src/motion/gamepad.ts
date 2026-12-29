@@ -1,0 +1,224 @@
+import type { InputFrame } from '../core/types';
+
+/** The parts of the browser's gamepad that are used here. */
+export interface PadState {
+  id: string;
+  index: number;
+  /** "standard": the buttons are where the list below says. */
+  mapping: string;
+  axes: readonly number[];
+  buttons: readonly { pressed: boolean; value: number }[];
+}
+
+/** Where buttons are, not what is printed on them. The numbers are those of the standard layout. */
+const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, r3: 11, up: 12, down: 13, west: 14, east: 15 } as const;
+type Button = keyof typeof BUTTONS;
+const NAMES = Object.keys(BUTTONS) as Button[];
+
+const JUMP: readonly Button[] = ['bottom', 'top'];
+/** Next to jump, so one thumb does both, and at the back for everybody else. */
+const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
+
+export type Direction = 'left' | 'right' | 'up' | 'down';
+/** Something for menus: a direction, or a button that was just pressed. */
+export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3';
+
+/**
+ * How far the stick has to go to count, and how far back until it no longer
+ * does. In between nothing changes, so a trembling thumb does not flicker, and
+ * a stick that springs back past the middle does not turn the player around.
+ */
+const ON = 0.4, OFF = 0.28;
+/** The same for pointing down. It drops the player through platforms, so running with the stick a bit low must not do it. */
+const DOWN_ON = 0.55, DOWN_OFF = 0.42;
+/** ms until a held direction moves on in a menu, and between the steps after that. */
+const FIRST_REPEAT = 380, NEXT_REPEAT = 110;
+/** A press that began and ended between two reads still counts, unless it is older than this. */
+const TAP_MS = 120;
+/** After this many ms without a read the game was not listening, for example after a death. */
+const PAUSE_MS = 400;
+/** In menus, how much further the stick has to point another way before that way counts. */
+const CLEARLY = 1.4;
+
+/** One gamepad, and what is remembered about it. */
+class Pad {
+  readonly held = new Set<Button>();
+  /** Held since before it counts: has to be let go first. */
+  readonly stale = new Set<Button>();
+  /** An axis says nothing until it was seen near the middle: some devices rest at the end of theirs. */
+  private rested = [false, false];
+  /** Where the stick points: −1, 0 or 1. */
+  stick = 0;
+  low = false;
+  /** Which of the stick and the d-pad gave the last new direction. */
+  newest: 'stick' | 'cross' = 'stick';
+  /** For menus: one of four ways. */
+  aim: Direction | null = null;
+
+  constructor(state: PadState) {
+    // Unknown devices may have buttons that are always on. On real gamepads the very first press should count.
+    if (state.mapping !== 'standard') for (const b of NAMES) if (isOn(state, b)) this.stale.add(b);
+  }
+
+  /** Takes in how things are now. Returns the buttons that went down. */
+  update(state: PadState): Button[] {
+    const pressed: Button[] = [];
+    const crossed = this.cross;
+    for (const b of NAMES) {
+      const on = isOn(state, b);
+      if (!on) { this.held.delete(b); this.stale.delete(b); } else if (!this.held.has(b) && !this.stale.has(b)) { this.held.add(b); pressed.push(b); }
+    }
+    const [x, y] = [0, 1].map(i => {
+      const v = state.axes[i] ?? 0;
+      if (Math.abs(v) < OFF) this.rested[i] = true;
+      return this.rested[i] ? v : 0;
+    }) as [number, number];
+    const stick = Math.abs(x) > (Math.sign(x) === this.stick ? OFF : ON) ? Math.sign(x) : 0;
+    if (stick && stick !== this.stick) this.newest = 'stick';
+    if (this.cross && this.cross !== crossed) this.newest = 'cross';
+    this.stick = stick;
+    this.low = this.low ? y > DOWN_OFF && y > 0.8 * Math.abs(x) : y > DOWN_ON && y > Math.abs(x);
+    const flat = Math.abs(x) * (this.aim === 'left' || this.aim === 'right' ? CLEARLY : 1) >= Math.abs(y) * (this.aim === 'up' || this.aim === 'down' ? CLEARLY : 1);
+    this.aim = this.held.has('up') ? 'up' : this.held.has('down') ? 'down' : this.held.has('west') ? 'left' : this.held.has('east') ? 'right'
+      : Math.max(Math.abs(x), Math.abs(y)) < (this.aim ? OFF : ON) ? null
+      : flat ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down';
+    return pressed;
+  }
+
+  /** As if nobody touched it. What is held has to be let go first, but a stick that is pushed goes on working afterwards. */
+  rest(): void {
+    for (const b of this.held) this.stale.add(b);
+    this.held.clear();
+    this.stick = 0; this.low = false; this.aim = null;
+  }
+
+  /** The d-pad: −1, 0 or 1. */
+  private get cross(): number { return (this.held.has('east') ? 1 : 0) - (this.held.has('west') ? 1 : 0); }
+  get dir(): number { return this.stick && this.cross ? (this.newest === 'stick' ? this.stick : this.cross) : this.stick || this.cross; }
+  has(any: readonly Button[]): boolean { return any.some(b => this.held.has(b)); }
+  get busy(): boolean { return this.held.size > 0 || this.stick !== 0 || this.low || this.aim !== null; }
+}
+
+const isOn = (state: PadState, b: Button): boolean => {
+  const button = state.buttons[BUTTONS[b]];
+  return !!button && (button.pressed || button.value > 0.5);
+};
+
+/** Null while another window is in front: the gamepad may be meant for that one. */
+function fromBrowser(): readonly (PadState | null)[] | null {
+  if (!document.hasFocus()) return null;
+  // not every page may ask
+  try { return navigator.getGamepads?.() ?? []; } catch { return []; }
+}
+
+export interface GamepadOptions {
+  /** A gamepad is being used. Gets its name. */
+  onUse?(id: string): void;
+  /** The one that was being used is gone. */
+  onLost?(): void;
+  source?: () => readonly (PadState | null)[] | null;
+}
+
+/**
+ * All connected gamepads. The one that was used last plays. Browsers only tell
+ * how things are and not what happened, so it has to be asked again and again.
+ */
+export class Gamepads {
+  private pads = new Map<number, Pad>();
+  private active: Pad | null = null;
+  private presses: PadPress[] = [];
+  private jumped = false;
+  /** When jump was pressed, until a read has seen it. */
+  private tap = -Infinity;
+  /** Jump was pressed on a second button while the first was still down. */
+  private again = false;
+  private lastRead = -Infinity;
+  private aim: { way: Direction | null; next: number } = { way: null, next: 0 };
+
+  constructor(private options: GamepadOptions = {}) {}
+
+  /** What is on right now, for one tick. */
+  read(): InputFrame {
+    this.look();
+    const pad = this.active, dir = pad?.dir ?? 0, now = performance.now();
+    // the last jump ended long ago: a moment without would make a held button look like a new press
+    if (now - this.lastRead > PAUSE_MS) this.again = false;
+    this.lastRead = now;
+    const jump = !this.again && (!!pad?.has(JUMP) || now - this.tap < TAP_MS);
+    // after a moment without it, the second press is still to come
+    if (!this.again) this.tap = -Infinity;
+    this.again = false;
+    this.jumped = jump;
+    return { left: dir < 0, right: dir > 0, up: false, down: !!pad && (pad.low || pad.held.has('down')), jump, run: !!pad?.has(RUN) };
+  }
+
+  /** What was pressed since the last time, for menus. A direction that is held comes again and again. */
+  pressed(): PadPress[] {
+    this.look();
+    const now = performance.now(), way = this.active?.aim ?? null, out = this.presses;
+    this.presses = [];
+    if (way !== this.aim.way) {
+      this.aim = { way, next: now + FIRST_REPEAT };
+      if (way) out.push(way);
+    } else if (way && now >= this.aim.next) {
+      this.aim.next = now + NEXT_REPEAT;
+      out.push(way);
+    }
+    return out;
+  }
+
+  /**
+   * A menu opens or closes. The press that did it is no jump, and the way the
+   * player was running does not move anything in the menu. Walking and running
+   * go on.
+   */
+  release(): void {
+    this.look();
+    for (const pad of this.pads.values()) for (const b of JUMP) if (pad.held.delete(b)) pad.stale.add(b);
+    this.presses = [];
+    this.jumped = this.again = false;
+    this.tap = -Infinity;
+    this.aim = { way: this.active?.aim ?? null, next: Infinity };
+  }
+
+  private look(): void {
+    const states = (this.options.source ?? fromBrowser)(), there = new Set<number>();
+    if (!states) {
+      for (const pad of this.pads.values()) pad.rest();
+      this.presses = [];
+      return;
+    }
+    for (const state of states) {
+      if (!state) continue;
+      there.add(state.index);
+      let pad = this.pads.get(state.index);
+      if (!pad) this.pads.set(state.index, pad = new Pad(state));
+      const wasBusy = pad.busy, pressed = pad.update(state);
+      if (pad.busy && (!this.active || pressed.length || !wasBusy)) {
+        this.active = pad;
+        this.options.onUse?.(state.id);
+      }
+      if (pressed.some(b => JUMP.includes(b))) { this.tap = performance.now(); this.again ||= this.jumped; }
+      if (!pressed.length) continue;
+      const { ok, back } = labels(state.id);
+      for (const b of pressed) {
+        if (b === ok) this.presses.push('ok');
+        else if (b === back) this.presses.push('back');
+        else if (b === 'start' || b === 'select' || b === 'r3') this.presses.push(b);
+      }
+    }
+    for (const index of this.pads.keys()) if (!there.has(index)) {
+      const lost = this.active === this.pads.get(index);
+      this.pads.delete(index);
+      if (lost) { this.active = null; this.options.onLost?.(); }
+    }
+  }
+}
+
+interface Labels { jump: string; run: string; select: string; start: string; ok: Button; back: Button }
+/** What is printed on the buttons of this kind of gamepad, and which of them mean yes and back there. */
+export function labels(id: string): Labels {
+  if (/054c|dualsense|dualshock|playstation|sony/i.test(id)) return { jump: '✕', run: '□ or R2', select: /0ce6|0df2|dualsense/i.test(id) ? 'Create' : 'Share', start: 'Options', ok: 'bottom', back: 'right' };
+  if (/057e|nintendo|joy-con|switch/i.test(id)) return { jump: 'B', run: 'Y or ZR', select: '−', start: '+', ok: 'right', back: 'bottom' };
+  return { jump: 'A', run: 'X or RT', select: 'View', start: 'Menu', ok: 'bottom', back: 'right' };
+}

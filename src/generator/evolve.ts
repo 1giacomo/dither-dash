@@ -3,19 +3,25 @@ import { pieceRect } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/types';
 import { pieceDef } from '../pieces';
+import { isOpen, plug, type Way } from './block';
 import { Board, sizeRange, variant } from './board';
-import { beatable, care, check, safety, STATES, type Run } from './generate';
+import { beatable, care, check, dropDoors, plugsFor, safety, STATES, stillNeeded, type Run } from './generate';
 import { probe } from './probe';
+import { buildRoute } from './route';
 import { replay, solve, track } from './solve';
-import { isPlain, LOOSE, pickTheme } from './theme';
+import { pack } from './tape';
+import { isPlain, leads, LOOSE, pickTheme, type Theme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
 import { climbs } from './walls';
+import { along, NEXT_TO, sameWay, stretch } from './ways';
 
 export interface EvolveOptions {
   /** Where the player died, newest last: top-left of the player, as in the "die" event. */
   deaths?: readonly Vec[];
   /** The new difficulty, from the director. Left out: one small step. */
   difficulty?: number;
+  /** A way the player should not get to take again. Closed if another one can be kept or made. */
+  close?: Way;
 }
 
 /** More pieces than this and the screen gets unreadable. */
@@ -31,10 +37,20 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const run = proof(next, difficulty) ?? mend(board, rng);
   if (!run) return next;
   const before = [...next.pieces], walls = climbs(difficulty) || !beatable(next, false);
-  if (direction === 'harder') harder(board, run, rng);
-  else easier(board, run, rng, options.deaths ?? []);
-  // the last word: a proof that starts from nothing
-  if (!beatable(next, walls)) board.reset(before);
+  const { teams = [] } = next;
+  delete next.proof;
+  let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? []) : null;
+  if (!end && options.close) {
+    end = reroute(board, run, rng, options.close);
+    if (end) next.closed = (next.closed ?? 0) + 1;
+  }
+  end ??= harder(board, run, rng);
+  const kept = teams.length ? stillNeeded(next, teams, end.inputs) : [];
+  end = dropDoors(board, end, replay(next, end.inputs, safety(difficulty)) ? safety(difficulty) : 0, kept.flat());
+  // the last word: a proof that starts from nothing, unless the way is a special one
+  if (!kept.length && !next.closed && !beatable(next, walls)) { board.reset(before); end = run; }
+  if (kept.length) next.teams = kept; else delete next.teams;
+  next.proof = pack(end.inputs);
   return next;
 }
 
@@ -57,7 +73,7 @@ const kept = (level: Level, run: Run): number =>
 
 type Change = (board: Board, run: Run, rng: Rng) => Run | null;
 
-function harder(board: Board, run: Run, rng: Rng): void {
+function harder(board: Board, run: Run, rng: Rng): Run {
   const { difficulty } = board.level;
   const theme = pickTheme(rng, difficulty), known = (role: string) => {
     const used = new Set(board.pieces.map(p => p.type));
@@ -77,7 +93,7 @@ function harder(board: Board, run: Run, rng: Rng): void {
     return after;
   };
   const changes: Change[] = [
-    add(hazards, true), add(hazards, true), nastier, rng.chance(0.5) ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), nastier, withdrawHelp,
+    add(hazards, true), add(hazards, true), nastier, rng.chance(0.5) || board.level.teams ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), nastier, withdrawHelp,
   ];
   let wanted = rng.chance(0.3 + 0.5 * difficulty) ? 2 : 1;
   for (const change of changes) {
@@ -86,6 +102,65 @@ function harder(board: Board, run: Run, rng: Rng): void {
       const after = change(board, run, rng);
       if (after) { run = after; wanted--; break; }
     }
+  }
+  return run;
+}
+
+/**
+ * Closes a way the player took. First there has to be another one: the one the
+ * engine had in mind, one that nobody has found yet, or a new one that is
+ * built for it. Null when that did not work out, and nothing has changed.
+ */
+function reroute(board: Board, run: Run, rng: Rng, way: Way): Run | null {
+  const { level } = board, { difficulty } = level, margin = safety(difficulty), before = [...board.pieces];
+  if (way.path.length < 20) return null;
+  const theme = pickTheme(rng, difficulty), used = new Set(board.pieces.map(p => p.type));
+  const plugs = plugsFor([...theme.hazards, ...LOOSE.filter(d => d.role === 'hazard' && used.has(d.type))]);
+  for (const other of ways(board, run, rng, way, theme, margin)) {
+    let keep: Run | null = other;
+    for (let i = 0; i < 5 && keep; i++) {
+      if (!isOpen(level, way)) return clear(board, way, keep);
+      if (board.pieces.length > CROWDED + 3) break;
+      keep = plug(board, rng, way, keep, { difficulty, margin: replay(level, keep.inputs, margin) ? margin : 0, plugs });
+    }
+    if (keep && !isOpen(level, way)) return clear(board, way, keep);
+    board.reset(before);
+  }
+  // the last try at building one may have left things behind
+  board.reset(before);
+  return null;
+}
+
+/** What only the closed way needed goes too: less to look at, and no false hopes. */
+function clear(board: Board, way: Way, keep: Run): Run {
+  const { level } = board, margin = kept(level, keep);
+  for (const id of way.used ?? []) {
+    const at = board.pieces.findIndex(p => p.id === id && p.origin !== 'edited' && !pieceDef(p.type).home);
+    if (at < 0) continue;
+    const [piece] = board.pieces.splice(at, 1), path = board.loose() || !calmStart(level) ? null : replay(level, keep.inputs, margin);
+    if (path && !isOpen(level, way)) keep = { ...keep, path };
+    else board.pieces.splice(at, 0, piece!);
+  }
+  return keep;
+}
+
+/** Other ways to the goal, one after the other. Whatever has to be built for one is on the board when it comes. */
+function* ways(board: Board, run: Run, rng: Rng, way: Way, theme: Theme, margin: number): Generator<Run> {
+  const { level } = board, { difficulty } = level, before = [...board.pieces];
+  if (!sameWay(run.path, way.path)) yield run;
+  const without = (from: number, to: number) => { const near = along(stretch(way.path, from, to), NEXT_TO); return (x: number, y: number) => !near(x, y); };
+  for (const where of [without(0.2, 0.8), without(0.35, 0.65)]) {
+    const found = solve(level, { ...care(difficulty), maxStates: STATES, where, hint: [] });
+    if (found.solved) { yield found; break; }
+  }
+  // something new: sometimes a trick that takes several pieces
+  for (let i = 0; i < 4; i++) {
+    board.reset(before);
+    const where = without(...rng.pick<[number, number]>([[0.2, 0.8], [0.3, 0.7], [0.4, 0.6]])), room = CROWDED + 2 - board.pieces.length;
+    if (room < 2) board.reset(before.filter(p => p.origin === 'edited' || pieceDef(p.type).role === 'support'));
+    const route = buildRoute(board, theme, rng, { difficulty, detours: 0, margin, where, stunts: i % 2, ideas: 6, maxPieces: Math.max(3, Math.min(6, room)) });
+    const path = route && calmStart(level) ? replay(level, route.inputs, margin) : null;
+    if (path) yield { inputs: route!.inputs, path };
   }
 }
 
@@ -107,11 +182,11 @@ function without(board: Board, piece: Piece, run: Run): Run | null {
 /** Swaps something safe for a nastier thing of the same role, in the same place. */
 const nastier: Change = (board, run, rng) => {
   const { difficulty } = board.level, old = rng.pick(board.pieces.length ? board.pieces : [null]);
-  if (!old || old.origin === 'edited') return null;
+  if (!old || old.origin === 'edited' || board.level.teams?.some(t => t.includes(old.id))) return null;
   const was = pieceDef(old.type);
   if (was.home) return null;
   const defs = LOOSE.filter(d => {
-    if (d.role !== was.role || d.type === was.type || d.danger <= was.danger || d.danger > was.danger + 0.5 || d.needsSurface !== was.needsSurface) return false;
+    if (d.role !== was.role || d.type === was.type || leads(d) || d.danger <= was.danger || d.danger > was.danger + 0.5 || d.needsSurface !== was.needsSurface) return false;
     const { min, max } = sizeRange(d, old.rot);
     return (d.rotations ?? [0]).includes(old.rot) && min.cols <= old.cols && min.rows <= old.rows && max.cols >= Math.min(old.cols, 2);
   });
@@ -132,7 +207,7 @@ const nastier: Change = (board, run, rng) => {
 /** How far away a death still says something about a piece. */
 const NEARBY = 14;
 
-function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): void {
+function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): Run {
   const falls = deaths.filter(d => d.y > HEIGHT - 3 * TILE).length;
   const blame = suspects(board, run, deaths);
   const fell = falls * 2 > deaths.length;
@@ -141,10 +216,15 @@ function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): void 
     if (after) run = after;
     return !!after;
   });
-  const support = () => help(board, run, rng, deaths);
+  const support = () => {
+    const after = help(board, run, rng, deaths);
+    if (after) run = after;
+    return !!after;
+  };
   // falling: something to land on. Killed: take away what did it.
   if (fell || (!deaths.length && !blame.length)) { if (!support()) remove(); }
   else if (!remove()) support();
+  return run;
 }
 
 /** Deadly pieces, the most likely killer first. */
@@ -164,7 +244,7 @@ const distance = (r: Rect, v: Vec): number =>
   Math.hypot(Math.max(0, r.x - v.x - PLAYER_W, v.x - r.x - r.w), Math.max(0, r.y - v.y - PLAYER_H, v.y - r.y - r.h));
 
 /** Puts a plain platform where the player keeps falling, or under the longest jump. */
-function help(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): boolean {
+function help(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): Run | null {
   const spots: Vec[] = [];
   const fallen = deaths.filter(d => d.y > HEIGHT - 3 * TILE);
   if (fallen.length) {
@@ -175,7 +255,11 @@ function help(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): boolean
   } else if (deaths.length) spots.push(deaths[deaths.length - 1]!);
   const flight = longestFlight(board.level, run.inputs);
   if (flight) spots.push(flight);
-  return spots.some(s => !!bridge(board, run, rng, s));
+  for (const s of spots) {
+    const after = bridge(board, run, rng, s);
+    if (after) return after;
+  }
+  return null;
 }
 
 /** A helper platform a little below this point, as close as it fits. */

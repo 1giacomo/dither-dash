@@ -1,13 +1,15 @@
 import { randomSeed } from '../core/rng';
 import type { Level, SimEvent } from '../core/types';
-import { evolveAsync, generateAsync } from '../generator';
+import { evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
-import { changes, describeChange, isEdited, Rounds } from './rounds';
+import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 
 /** How long to look at a death, or enjoy a win, before going on. */
 const AFTER_DEATH = 650, AFTER_WIN = 1100;
+/** ms into a level after which the next map is prepared, and how far off its difficulty may be when it is needed. */
+const AHEAD = 1500, CLOSE_ENOUGH = 0.15;
 
 /** Turns single levels into a game: rounds that get harder when you win and easier when you are stuck. */
 export class Flow {
@@ -20,6 +22,9 @@ export class Flow {
   private own = false;
   /** Resolves when the level that is being built has arrived. null = none is on its way. */
   pending: Promise<void> | null = null;
+  /** The next map, built while the player is busy with this one. It takes longer than one likes to wait. */
+  private ahead: { mapId: string | null; from: string; difficulty: number; level: Promise<Level> } | null = null;
+  private soon: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private game: Game, private announce: (text: string) => void = () => {}) {
     game.overlay((g, view) => {
@@ -50,25 +55,26 @@ export class Flow {
         void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');
       }
       if (e.type === 'finish') {
-        const next = this.rounds.won(this.game.time - this.roundStarted, edited);
+        const { way, level } = this.game;
+        const next = this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
         this.say(edited ? 'It can be beaten' : 'Made it');
         void this.after(AFTER_WIN, () => {
           this.roundStarted = this.game.time;
           if (next.level === 'same') return null;
-          return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty);
-        });
+          return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty, next.close);
+        }, 'harder', next.why);
       }
     }
   }
 
   /** Work out the next level while the player watches, then show it. null = the same one again. */
-  private async after(ms: number, prepare: () => Promise<Level> | null, direction: 'harder' | 'easier' = 'harder'): Promise<void> {
-    const turn = ++this.turn, making = prepare(), done = this.arrive(turn, ms, making, direction);
+  private async after(ms: number, prepare: () => Promise<Level> | null, direction: 'harder' | 'easier' = 'harder', why?: Next['why']): Promise<void> {
+    const turn = ++this.turn, making = prepare(), done = this.arrive(turn, ms, making, direction, why);
     this.pending = making && done;
     await done;
     if (turn === this.turn) this.pending = null;
   }
-  private async arrive(turn: number, ms: number, making: Promise<Level> | null, direction: 'harder' | 'easier'): Promise<void> {
+  private async arrive(turn: number, ms: number, making: Promise<Level> | null, direction: 'harder' | 'easier', why?: Next['why']): Promise<void> {
     const pause = new Promise(done => setTimeout(done, ms));
     const before = this.game.level;
     // without a next level, the same one again is better than being stuck
@@ -76,29 +82,49 @@ export class Flow {
     await pause;
     if (turn !== this.turn) return;
     if (!level) return this.game.restart();
-    this.show(level, before, direction);
+    this.show(level, before, direction, why);
+    this.lookAhead();
   }
 
-  private change(direction: 'harder' | 'easier', difficulty: number): Promise<Level> {
-    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty });
+  private change(direction: 'harder' | 'easier', difficulty: number, close?: Next['close']): Promise<Level> {
+    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(close ? { close } : {}) });
   }
   private fresh(difficulty: number): Promise<Level> {
+    const { ahead } = this;
+    this.ahead = null;
+    const fits = ahead && ahead.mapId === this.mapId && ahead.from === this.game.level.mapId && Math.abs(ahead.difficulty - difficulty) <= CLOSE_ENOUGH;
+    return fits ? ahead.level.catch(() => this.build(difficulty)) : this.build(difficulty);
+  }
+  private build(difficulty: number, make = generateAsync): Promise<Level> {
     const others = MAPS.filter(m => m.id !== this.game.level.mapId);
     const map = this.mapId ? mapById(this.mapId) : others[Math.floor(Math.random() * others.length)] ?? MAPS[0]!;
-    return generateAsync({ map, seed: randomSeed(), difficulty });
+    return make({ map, seed: randomSeed(), difficulty });
+  }
+  /** Not at once: right after a change the player may still want something else. */
+  private lookAhead(): void {
+    clearTimeout(this.soon);
+    this.soon = setTimeout(() => {
+      // it will be needed after a win or two
+      const difficulty = Math.min(1, this.rounds.difficulty + 0.1), from = this.game.level.mapId, { mapId, ahead } = this;
+      if (this.pending || this.game.mode !== 'play') return;
+      if (ahead && ahead.mapId === mapId && ahead.from === from && Math.abs(ahead.difficulty - difficulty) <= CLOSE_ENOUGH) return;
+      const level = this.build(difficulty, generateAhead);
+      level.catch(() => {}); // whoever uses it deals with that
+      this.ahead = { mapId, from, difficulty, level };
+    }, AHEAD);
   }
 
-  private show(level: Level, before: Level, direction: 'harder' | 'easier'): void {
+  private show(level: Level, before: Level, direction: 'harder' | 'easier', why?: Next['why']): void {
     this.own = true;
     this.game.setLevel(level);
     this.own = false;
     this.rounds.changed();
     const now = this.game.time;
     // the same scenario with something added, or another one altogether?
-    const { added } = changes(before, level), same = level.mapId === before.mapId && added.length < Math.max(3, level.pieces.length / 2);
+    const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
     if (same) {
       this.effects.arrive(added, now);
-      this.say(describeChange(before, level, direction));
+      this.say(describeChange(before, level, direction, why));
     } else {
       this.effects.wipe(now);
       this.say(mapById(level.mapId).name);

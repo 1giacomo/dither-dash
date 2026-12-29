@@ -7,7 +7,7 @@ import { calmStart } from '../generator/trouble';
 import { landmarksOf, pieceDef } from '../pieces';
 import { MAPS } from '.';
 
-const bare = (map: MapDef, start: Tile, goal: Tile): Level => ({ mapId: map.id, seed: 1, difficulty: 0.5, start, goal, pieces: landmarksOf(map) });
+const bare = (map: MapDef, start: Tile, goal: Tile, short = false): Level => ({ mapId: map.id, seed: 1, difficulty: 0.5, start, goal, pieces: landmarksOf(map, short) });
 /** What the map brought along, without the numbers, which are dealt out anew for every level. */
 const own = (level: Level) => level.pieces.filter(p => pieceDef(p.type).home).map(({ id: _, ...rest }) => JSON.stringify(rest)).sort();
 
@@ -15,10 +15,16 @@ const own = (level: Level) => level.pieces.filter(p => pieceDef(p.type).home).ma
 export const checkMachines = (part: number, of: number): void => MAPS.filter((_, i) => i % of === part).forEach(map => describe(`the machine on ${map.name}`, { timeout: 60_000 }, () => {
   it('fits: on the screen, clear of the ground and of every start and goal, and harmless to begin with', () => {
     for (const start of map.starts) for (const goal of map.goals) {
-      const level = bare(map, start, goal);
-      expect(faults(level), `${start.col},${start.row} to ${goal.col},${goal.row}`).toEqual([]);
-      expect(calmStart(level), `${start.col},${start.row}`).toBe(true);
+      for (const short of [false, true]) {
+        const level = bare(map, start, goal, short);
+        expect(faults(level), `${start.col},${start.row} to ${goal.col},${goal.row}`).toEqual([]);
+        expect(calmStart(level), `${start.col},${start.row}`).toBe(true);
+      }
     }
+  });
+  if (map.landmarks?.some(l => l.short)) it('leaves something to do on its shorter shift', () => {
+    const alone = map.starts.flatMap(start => map.goals.map(goal => solve(bare(map, start, goal, true), { maxStates: 4000 }).solved));
+    expect(alone).toContain(false);
   });
   it('can be used without any help from at least one start', () => {
     const gets = map.starts.some(start => {
@@ -31,10 +37,11 @@ export const checkMachines = (part: number, of: number): void => MAPS.filter((_,
     expect(gets).toBe(true);
   });
   it('is part of every level: new ones, harder ones and easier ones', () => {
-    const wanted = own(bare(map, map.starts[0]!, map.goals[0]!));
-    expect(wanted.length).toBeGreaterThan(0);
-    for (const difficulty of [0.1, 0.8]) expect(own(generate({ map, seed: 7, difficulty }))).toEqual(wanted);
-    const level = generate({ map, seed: 3, difficulty: 0.4 });
+    const [full, short] = [false, true].map(s => own(bare(map, map.starts[0]!, map.goals[0]!, s)));
+    expect(full!.length).toBeGreaterThan(0);
+    for (const difficulty of [0.1, 0.8]) expect([full, short]).toContainEqual(own(generate({ map, seed: 7, difficulty })));
+    const level = generate({ map, seed: 3, difficulty: 0.4 }), wanted = own(level);
+    expect([full, short]).toContainEqual(wanted);
     for (const how of ['harder', 'easier'] as const) {
       const next = evolve(level, how, 2);
       expect(own(next), how).toEqual(wanted);

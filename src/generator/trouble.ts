@@ -67,7 +67,7 @@ export function placeTrouble(board: Board, defs: readonly PieceDef[], rng: Rng, 
 }
 
 /** Slides a piece down (or up) until it rests on something. */
-function settle(board: Board, piece: Piece): void {
+export function settle(board: Board, piece: Piece): void {
   const step = piece.rot === 0 ? 1 : -1;
   for (let i = 0; i < 4; i++) {
     if (board.attached(piece)) return;
@@ -76,7 +76,7 @@ function settle(board: Board, piece: Piece): void {
 }
 
 /** Would it leave no safe spot on something the player has to stand on? */
-function spoils(board: Board, hazards: readonly Rect[]): boolean {
+export function spoils(board: Board, hazards: readonly Rect[]): boolean {
   return board.pieces.some(p => {
     const def = pieceDef(p.type);
     if (def.role !== 'support') return false;

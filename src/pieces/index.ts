@@ -31,8 +31,8 @@ export function makePiece(type: string, id: number, col: number, row: number, ro
   };
 }
 
-/** Fresh copies of what a map brings along. Every level on it begins with these. */
-export const landmarksOf = (map: MapDef): Piece[] => (map.landmarks ?? []).map(({ type, col, row, params, ...size }, i) => {
-  const piece = makePiece(type, i + 1, col, row);
-  return { ...piece, ...size, params: { ...piece.params, ...params } };
+/** Fresh copies of what a map brings along. Every level on it begins with these. `short`: the version that is not enough on its own. */
+export const landmarksOf = (map: MapDef, short = false): Piece[] => (map.landmarks ?? []).map(({ type, col, row, cols, rows, params, short: shift }, i) => {
+  const less = short ? shift : undefined, piece = makePiece(type, i + 1, less?.col ?? col, less?.row ?? row);
+  return { ...piece, cols: less?.cols ?? cols ?? piece.cols, rows: rows ?? piece.rows, params: { ...piece.params, ...params, ...less?.params } };
 });

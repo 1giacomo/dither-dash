@@ -1,0 +1,38 @@
+# The engine
+
+How `src/generator` makes levels, and how it plays against the player.
+
+## Things that work together
+
+About half of the levels are about something that takes several pieces: a black hole that throws you onto a trampoline, wind that carries you into a portal. There are no recipes for these (`stunt.ts`):
+
+1. A few simple players run off an edge. Each jumps early, late or not at all.
+2. A tool goes into one of their flights. The simple players fly again, and the next tool goes into the new flight.
+3. The landing goes where they get with all the tools, and where nobody gets with one tool less.
+4. The solver has the last word: it must manage with all the tools, and must not manage without any one of them.
+
+A new gadget joins in by itself when it does something to a player in the air (`carries` in `theme.ts`).
+
+Later the whole level is searched for ways that do without a tool. They get closed (`closeShortcuts` in `generate.ts`), or the level is not built around that combination.
+
+A portal is never decoration. One that is not the way on is left out (`dropDoors`), and one that is the only tool is rare (`ALONE`).
+
+## Playing against the player
+
+- `habits.ts` remembers how the player got through. The same way twice is a habit. A way much shorter than the one the engine had in mind is a shortcut.
+- `evolve(…, { close: way })` answers: it first makes sure that there is another way (the planned one, one the solver finds elsewhere, or a newly built one), and then closes the player's (`block.ts`).
+- When that does not work out, the level just gets harder, and the next win is another chance.
+
+## What a level carries
+
+| Field | Meaning |
+|---|---|
+| `proof` | Keys that win. `solve` tries them first, because a combination is hard to find from nothing |
+| `teams` | Ids of pieces that only work together |
+| `closed` | How many ways have been closed |
+
+All of this is only a head start. A proof counts when the real physics confirm it.
+
+## Speed
+
+Building takes about a second, at worst about three. `BUDGET` in `generate.ts` limits how many combinations are tried. The next map is built ahead while you play, in a worker of its own (`generateAhead`).

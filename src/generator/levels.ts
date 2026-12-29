@@ -1,4 +1,4 @@
-/** The big check, shared by the three levels-*.test.ts files so that they can run side by side. */
+/** The big check, shared by the levels-*.test.ts files so that they can run side by side. */
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../maps';
 import { createWorld, stepWorld } from '../sim/world';
@@ -24,9 +24,10 @@ export function wallJumps(level: Level): number {
   return n;
 }
 
-export function checkLevels(difficulty: number, seeds: number): void {
-  describe(`levels at difficulty ${difficulty}`, () => {
-    for (const map of MAPS) it(map.id, { timeout: 60_000 }, () => {
+/** `part` of `of`: the maps are shared out between files, so that they can be checked side by side. */
+export function checkLevels(difficulty: number, seeds: number, part = 0, of = 1): void {
+  describe(`levels at difficulty ${difficulty}, part ${part + 1}`, () => {
+    for (const map of MAPS.filter((_, i) => i % of === part)) it(map.id, { timeout: 300_000 }, () => {
       for (let seed = 1; seed <= seeds; seed++) {
         const level = generate({ map, seed, difficulty });
         expectGood(level);

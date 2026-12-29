@@ -14,11 +14,11 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 | `src/core` | Contracts, constants, seeded random numbers, geometry |
 | `src/design` | Palette, themes, dither, glitch, pixel text, UI styles, `/design.html` |
 | `src/sim` | The world: creating, copying and stepping it |
-| `src/motion` | Keyboard and how the player moves |
+| `src/motion` | Keyboard, gamepad and how the player moves |
 | `src/pieces` | Components: `platforms`, `hazards`, `gadgets` |
 | `src/maps` | The fixed part of levels |
 | `src/characters` | The three characters |
-| `src/generator` | Building levels, solving them, adapting the difficulty |
+| `src/generator` | Building levels, solving them, adapting the difficulty, closing the player's favourite ways: `docs/engine.md` |
 | `src/editor` | Debug mode |
 | `src/game` | Loop, drawing order, menus, `GameApi` |
 

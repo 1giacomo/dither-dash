@@ -4,6 +4,8 @@ What we learned from other games, and what we do with it. The numbers in use are
 
 **The one rule: the last thing you pressed happens now.** Holding right and then pressing left turns at once, without letting go first. Letting go of left returns to right.
 
+A gamepad follows the same rule. The stick counts from 40 % of the way and until it is back at 28 %, so it neither flickers nor turns the player around when it springs back. Down has to be meant: running with the stick a bit low does not drop you through a platform. The numbers are in `src/motion/gamepad.ts`.
+
 ## What good platformers do
 
 | Technique | Why it feels good |

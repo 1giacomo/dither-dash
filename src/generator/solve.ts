@@ -6,6 +6,7 @@ import { cloneWorld, createWorld, stepWorld } from '../sim/world';
 import { guide } from './guide';
 import { Heap } from './heap';
 import { record } from './record';
+import { unpack } from './tape';
 import { canClimb } from './walls';
 
 export interface SolveOptions {
@@ -19,6 +20,8 @@ export interface SolveOptions {
   walls?: boolean;
   /** A run that worked before something changed. The search sets out from along it. */
   hint?: readonly InputFrame[];
+  /** Only ways that stay in here (the player's top-left corner). Left out: anywhere. */
+  where?: (x: number, y: number) => boolean;
 }
 
 /** Somewhere to get to instead of the goal, for building a route step by step. */
@@ -93,8 +96,14 @@ interface Node {
 
 /** Can the level be beaten? Tries it with the real physics. */
 export function solve(level: Level, options: SolveOptions = {}): Solution {
-  const { maxStates = 24000, maxMs = Infinity } = options, begun = performance.now();
+  const { maxStates = 24000, maxMs = Infinity, where } = options, begun = performance.now();
   let explored = 0, closest: InputFrame[] = [];
+  if (!options.hint && level.proof) {
+    // The level says how it is done. Believed only when it works, and still a good start when it does not.
+    const hint = unpack(level.proof), path = replay(level, hint, options.margin, options.walls);
+    if (path && (!where || path.every(p => where(p.x, p.y)))) return { solved: true, inputs: hint.slice(0, path.length - 1), path, explored, closest };
+    options = { ...options, hint };
+  }
   // Quick first. If that finds nothing: look closer, and at last without any shortcuts.
   for (const [shortcuts, fine] of [[true, false], [true, true], [false, false]] as const) {
     const left = { ...options, maxStates: maxStates - explored, maxMs: maxMs - (maxMs < Infinity ? performance.now() - begun : 0) };
@@ -113,13 +122,13 @@ export function proceed(level: Level, prefix: readonly InputFrame[], target: Tar
   return search(level, options, true, false, prefix, target);
 }
 
-/** Plays the inputs from the start. Where they go when they win (with `margin` px to spare), or null. */
-export function replay(level: Level, inputs: readonly InputFrame[], margin = 0): SolveResult['path'] | null {
+/** Plays the inputs from the start. Where they go when they win (with `margin` px to spare, and without `walls` no wall jumps), or null. */
+export function replay(level: Level, inputs: readonly InputFrame[], margin = 0, walls = true): SolveResult['path'] | null {
   const w = careful(createWorld(level), margin), path = [{ x: w.player.x, y: w.player.y }];
   for (const input of inputs) {
-    stepWorld(w, input);
+    const events = stepWorld(w, input);
     path.push({ x: w.player.x, y: w.player.y });
-    if (w.player.dead) return null;
+    if (w.player.dead || (!walls && events.some(e => e.type === 'walljump'))) return null;
     if (w.player.finished) return path;
   }
   return null;
@@ -155,7 +164,7 @@ const TAPE = -7;
 const isInert = (d: PieceDef) => !d.step && !d.onContact && !d.force;
 
 /** Best-first search over short bursts of held keys. */
-function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0, walls = true, hint }: SolveOptions, shortcuts: boolean, fine: boolean,
+function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0, walls = true, hint, where }: SolveOptions, shortcuts: boolean, fine: boolean,
   prefix: readonly InputFrame[] = [], target: Target | null = null): Solution {
   const begun = maxMs < Infinity ? performance.now() : 0;
   // recordings are shared between levels, so the ids have to come from this one
@@ -182,6 +191,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     footing: [...first.base, ...tapes.filter(t => !t.moving).flatMap(t => t.colliders(0))],
     movers: tapes.filter(t => t.moving && t.footing.length).map(t => (tick: number) => t.colliders(tick)),
     passing: tapes.filter(t => t.moving).flatMap(t => t.footing),
+    ...(where ? { where } : {}),
   });
 
   // Pieces that can never change become part of the ground, those that ignore the
@@ -278,8 +288,8 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     for (let t = 0; t < hint.length; t += HOLD) {
       const w = cloneWorld(last.world), q = w.player, frames = hint.slice(t, t + HOLD);
       if (look) { look(q.x, q.y); w.base = first.base; }
-      for (const input of frames) stepWorld(w, input);
-      if (q.dead || q.finished) break;
+      const jumped = frames.map(input => stepWorld(w, input)).some(events => events.some(e => e.type === 'walljump'));
+      if (q.dead || q.finished || (jumped && !walls) || (where && !where(q.x, q.y))) break;
       last = { world: w, parent: last, input: IDLE, frames, release: false, ticks: frames.length };
       visited.add(bucket(w));
       heap.push(last, w.tick + GREED * compass.of(q, w.tick));
@@ -301,10 +311,12 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       let ticks = 0;
       if (release) { stepWorld(w, RELEASE[(input.right ? 1 : 0) - (input.left ? 1 : 0) + 1]!); ticks++; }
       const wasGrounded = q.grounded && !input.jump;
-      let done = false, onWall = wallOf(q);
+      let done = false, onWall = wallOf(q), climbed = false;
       while (ticks < HOLD && !q.dead && !q.finished) {
         const events = stepWorld(w, input);
         ticks++;
+        // a jump pressed a moment too early can still turn into one off a wall
+        if (!walls && events.some(e => e.type === 'walljump')) { climbed = true; break; }
         if (!q.dead && arrived(w, events)) { done = true; break; }
         // decide again the moment the feet touch or leave something, or a wall comes within reach
         if (q.grounded !== wasGrounded) break;
@@ -313,8 +325,9 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
         onWall = now;
       }
       explored++;
+      if (climbed) continue;
       if (done) return { solved: true, inputs: [...prefix, ...unwind({ world: w, parent: node, input, release, ticks })], path: [], explored, closest: [], end: { x: q.x, y: q.y } };
-      if (q.dead || q.finished || w.tick > MAX_TICKS) continue;
+      if (q.dead || q.finished || w.tick > MAX_TICKS || (where && !where(q.x, q.y))) continue;
       const key = bucket(w);
       if (visited.has(key)) continue;
       visited.add(key);

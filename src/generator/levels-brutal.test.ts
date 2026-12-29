@@ -5,7 +5,7 @@ import { checkLevels, wallJumps } from './levels';
 import { canClimb } from './walls';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
-checkLevels(1, 3);
+checkLevels(1, 3, 0, 2);
 
 // only once the movement has wall jumps
 it.skipIf(!canClimb)('ask for a climb now and then', { timeout: 60_000 }, () => {

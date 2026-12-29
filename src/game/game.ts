@@ -1,14 +1,17 @@
 import { HEIGHT, STEP, WIDTH } from '../core/constants';
 import { randomSeed } from '../core/rng';
-import type { CharacterDef, InputFrame, Level, View, World } from '../core/types';
+import type { CharacterDef, InputFrame, Level, Vec, View, World } from '../core/types';
 import { glitch } from '../design/glitch';
-import { generate } from '../generator';
+import { generate, pack, type Way } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { drawWorld, type Ended } from './render';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
+
+/** Ticks of a run that are remembered. Whoever takes longer was not on their way. */
+const MEMORY = 5400;
 
 type Draw = (g: CanvasRenderingContext2D, view: View) => void;
 
@@ -29,6 +32,11 @@ export class Game implements GameApi {
   /** Seconds of play, for drawing. Stands still while paused. */
   time = 0;
   private ended: Ended | null = null;
+  /** The run so far, for the engine that plays against it. */
+  private keys: InputFrame[] = [];
+  private went: Vec[] = [];
+  private used = new Set<number>();
+  private stale = true;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -73,10 +81,15 @@ export class Game implements GameApi {
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
     this.ended = null;
+    this.keys = []; this.went = []; this.used.clear(); this.stale = true;
     this.owed = 0;
     this.setStatus('playing');
   }
   stepOnce(): void { this.tick(); }
+  /** How the player got to where they are. null = they took too long to call it a way. */
+  get way(): Way | null {
+    return this.keys.length < MEMORY ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
+  }
 
   toLevel(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect();
@@ -108,7 +121,16 @@ export class Game implements GameApi {
 
   private tick(): void {
     if (this._mode === 'edit') { stepPieces(this.world); return; }
-    const events = stepWorld(this.world, this.status === 'playing' ? this.readInput() : IDLE);
+    const playing = this.status === 'playing', input = playing ? this.readInput() : IDLE;
+    const events = stepWorld(this.world, input);
+    if (playing && this.keys.length < MEMORY) {
+      const { x, y, grounded, groundPiece } = this.world.player;
+      // a jump key that was held since before the start does nothing until it is let go
+      this.stale &&= input.jump;
+      this.keys.push({ ...input, jump: input.jump && !this.stale });
+      this.went.push({ x, y });
+      if (grounded && groundPiece) this.used.add(groundPiece);
+    }
     if (!events.length) return;
     this.emit('sim', events);
     for (const e of events) {

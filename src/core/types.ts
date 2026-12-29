@@ -194,7 +194,7 @@ export interface MapDef {
   /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
   starts: Tile[];
   goals: Tile[];
-  /** What only this map has: in every one of its levels, always in the same place. */
+  /** What only this map has: in every one of its levels. */
   landmarks?: readonly Landmark[];
   /** Its colors and material. */
   theme: Theme;
@@ -214,6 +214,11 @@ export interface Landmark {
   col: number; row: number;
   cols?: number; rows?: number;
   params?: Record<string, number>;
+  /**
+   * What is different in a level about a trick that takes several pieces. There the
+   * machine does less, or stands somewhere else: on its own it is not enough.
+   */
+  short?: { col?: number; row?: number; cols?: number; params?: Record<string, number> };
 }
 
 /** One complete, playable scenario. Plain data, safe to JSON.stringify. */
@@ -225,6 +230,12 @@ export interface Level {
   start: Tile;
   goal: Tile;
   pieces: Piece[];
+  /** Pieces that work together, by id: without any one of a team there is no way through. */
+  teams?: number[][];
+  /** Keys that win: the way the engine has in mind, and the proof that there is one. See `src/generator/tape.ts`. */
+  proof?: number[];
+  /** How many ways through the engine has closed since the player started taking them. */
+  closed?: number;
 }
 
 // ── The running world ─────────────────────────────────────────────────────
