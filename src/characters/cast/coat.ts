@@ -16,6 +16,11 @@ const coats = {
   toaster: ['#aeb9c2', '#8a5530'], disk: ['#5c72ad', '#33406e'], bulb: ['#f6dc78', '#8d7a5c'], fire: ['#f58b2e', '#74452a'], pointer: ['#eceff2', '#8b93a3'],
   clock: ['#3f9a94', '#235a5c'], balloon: ['#dd566b', '#8c2f47'], cactus: ['#5f9f55', '#2f6138'], chest: ['#a8703a', '#58381f'], brick: ['#b9593f', '#7b3829'],
   paper: ['#efe7d3', '#7f8db0'],
+  // variants of the animals
+  boneRabbit: ['#ece2c8', '#b89a88'], boneGiraffe: ['#eadfc0', '#b5473a'], boneCat: ['#e6ddca', '#9a8b70'], boneDog: ['#ece2c8', '#8f5a36'], fossil: ['#cfae7a', '#6f4c2e'],
+  fishbone: ['#dfe3d8', '#5f8799'], ghost: ['#dce8f2', '#8aa9cf'], lcd: ['#b9c65a', '#3d4a24'], arcade: ['#5b8fd0', '#2f4f8a'], terminal: ['#86d38a', '#3f7f55'],
+  balloonDog: ['#d65c9e', '#8d2f6a'], tin: ['#6ea852', '#b98b3a'], plush: ['#7c98b8', '#c7775a'], ice: ['#a9d5e8', '#2f3b58'], undead: ['#9db06c', '#6e4a5e'],
+  linen: ['#ddd0ae', '#a97b45'], sheep: ['#ebe4d6', '#66768b'], sky: ['#34457f', '#93a8e0'],
 } as const;
 
 export const COAT = Object.fromEntries(Object.entries(coats).map(([name, [color, shade]]) => [name, { color, shade }])) as Record<keyof typeof coats, Tint>;
