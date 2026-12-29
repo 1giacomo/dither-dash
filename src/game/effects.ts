@@ -1,6 +1,6 @@
 import { HEIGHT, PLAYER_H, PLAYER_W, TILE, WIDTH } from '../core/constants';
 import { pieceRect } from '../core/geometry';
-import type { CharacterDef, Piece, SimEvent, View } from '../core/types';
+import type { CharacterDef, Piece, SimEvent, Vec, View } from '../core/types';
 import { capTextSize, drawCapText } from '../design/caps';
 import { ditherRect } from '../design/dither';
 import { noise } from '../design/glitch';
@@ -24,6 +24,7 @@ export class Effects {
   private arrivedAt = -9;
   private text = '';
   private textAt = -9;
+  private partyAt = -9;
   private count = 0;
   /** The name of what was just picked up, and how to use it. */
   private hint = { name: '', how: '', x: 0, y: 0, at: -9 };
@@ -34,8 +35,27 @@ export class Effects {
   /** Point at pieces that were just added. */
   arrive(pieces: Piece[], now: number): void { this.arrivals = pieces; this.arrivedAt = now; }
   /** Another level was loaded from outside: nothing from the last one may stay on screen. */
-  clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = this.hint.at = -9; }
+  clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = this.partyAt = this.hint.at = -9; }
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
+  /** Nothing more to say. */
+  hush(): void { this.textAt = -9; }
+
+  /** A new record: gold pixels rain down behind the banner. */
+  celebrate(now: number): void {
+    this.partyAt = now;
+    for (let i = 0; i < 110; i++) {
+      const id = this.count++;
+      this.sparks.push({
+        x: noise(id, 1) * WIDTH, y: -8, vx: (noise(id, 2) - 0.5) * 40, vy: 10 + noise(id, 6) * 60, born: now + noise(id, 7) * 1.1,
+        life: 2.2, size: noise(id, 4) < 0.5 ? 2 : 3, color: [COLOR.gold, COLOR.gold, COLOR.ink, COLOR.orange][Math.floor(noise(id, 5) * 4)]!, weight: 70,
+      });
+    }
+  }
+
+  /** Something golden breaks. */
+  shatter(at: Vec, now: number): void {
+    this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
+  }
 
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
     for (let i = 0; i < n; i++) {
@@ -79,6 +99,7 @@ export class Effects {
     this.sparks = this.sparks.filter(s => now < s.born + s.life);
     if (!calm) for (const s of this.sparks) {
       const t = now - s.born;
+      if (t < 0) continue;
       g.fillStyle = s.color;
       g.fillRect(Math.round(s.x + s.vx * t), Math.round(s.y + s.vy * t + s.weight * t * t), s.size, s.size);
     }
@@ -104,7 +125,7 @@ export class Effects {
       for (let x = 0; x < WIDTH; x += band) ditherRect(g, { x, y: 0, w: band, h: HEIGHT }, COLOR.night, 1.6 - wiped * 2.6 + (x / WIDTH) * 1);
     }
 
-    if (now - this.textAt < MESSAGE) banner(g, this.text);
+    if (now - this.textAt < MESSAGE) banner(g, this.text, this.partyAt === this.textAt ? COLOR.gold : COLOR.ink);
   }
 }
 
@@ -121,27 +142,41 @@ function rimmed(g: CanvasRenderingContext2D, text: string, x: number, y: number,
   drawText(g, text, x, y, color, 1, align);
 }
 
-function banner(g: CanvasRenderingContext2D, text: string): void {
+function banner(g: CanvasRenderingContext2D, text: string, color: string): void {
   const scale = textWidth(text, 2) < WIDTH - TILE * 2 ? 2 : 1, w = textWidth(text, scale) + 16, h = 5 * scale + 10;
   const x = Math.round((WIDTH - w) / 2), y = 20;
   g.fillStyle = COLOR.night;
   g.fillRect(x, y, w, h);
   g.fillStyle = COLOR.line;
   g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h);
-  drawText(g, text, WIDTH / 2, y + 5, COLOR.ink, scale, 'center');
+  drawText(g, text, WIDTH / 2, y + 5, color, scale, 'center');
 }
 
-/** Round and difficulty in the top left corner. */
-export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; difficulty: number; edited: boolean }): void {
-  const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`;
+/** Round, best round and difficulty in the top left corner. Gold while this run is the furthest one ever. Returns where the next thing may be drawn. */
+export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; difficulty: number; edited: boolean }): number {
+  const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`, best = !s.edited && s.best > s.round ? `best ${s.best}` : '';
+  const dot = 6 + textWidth(left) + 3, words = best ? dot + 5 + textWidth(best) : 6 + textWidth(left);
   g.fillStyle = COLOR.night;
-  g.fillRect(3, y - 3, textWidth(left) + 6 + (s.edited ? 0 : 36), 11);
-  drawText(g, left, 6, y, COLOR.dim);
-  if (s.edited) return;
+  g.fillRect(3, y - 3, words + (s.edited ? 0 : 33), 11);
+  drawText(g, left, 6, y, !s.edited && s.record && s.round > 2 ? COLOR.gold : COLOR.dim);
+  if (best) {
+    g.fillRect(dot, y + 2, 1, 1);
+    drawText(g, best, dot + 5, y, COLOR.dim);
+  }
+  const end = 3 + words + (s.edited ? 0 : 33) + 6;
+  if (s.edited) return end;
   // difficulty: five steps, filling up
-  const x = 6 + textWidth(left) + 7;
   for (let i = 0; i < 5; i++) {
     g.fillStyle = s.difficulty * 5 > i + 0.001 ? (i > 2 ? COLOR.red : COLOR.gold) : COLOR.line;
-    g.fillRect(x + i * 5, y + 4 - i, 3, 1 + i);
+    g.fillRect(words + 7 + i * 5, y + 4 - i, 3, 1 + i);
   }
+  return end;
+}
+
+/** Below the status: which key brings other help, or none. */
+export function drawChoice(g: CanvasRenderingContext2D, line: string): void {
+  const { w, h } = capTextSize(line);
+  g.fillStyle = COLOR.night;
+  g.fillRect(3, 16, w + 6, h + 4);
+  drawCapText(g, line, 6, 18, (text, x, y) => drawText(g, text, x, y, COLOR.dim));
 }

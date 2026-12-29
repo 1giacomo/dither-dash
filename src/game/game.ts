@@ -3,6 +3,7 @@ import { randomSeed } from '../core/rng';
 import type { CharacterDef, InputFrame, Level, Vec, View, World } from '../core/types';
 import { glitch } from '../design/glitch';
 import { generate, pack, type Way } from '../generator';
+import { asleep } from '../characters';
 import { MAPS, mapById } from '../maps';
 import { timeScale } from '../pieces/powers/act';
 import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
@@ -14,6 +15,10 @@ const IDLE: InputFrame = { left: false, right: false, up: false, down: false, ju
 /** Ticks of a run that are remembered. Whoever takes longer was not on their way. */
 const MEMORY = 5400;
 
+/** Before the first tick nobody has touched the ground yet, but it should look like it. */
+const resting = (c: CharacterDef, how: 'awake' | 'asleep'): CharacterDef =>
+  how === 'asleep' ? asleep(c) : { ...c, draw: (g, player, view) => c.draw(g, { ...player, grounded: true }, view) };
+
 type Draw = (g: CanvasRenderingContext2D, view: View) => void;
 
 export class Game implements GameApi {
@@ -23,6 +28,12 @@ export class Game implements GameApi {
   paused = false;
   speed = 1;
   shown: GameApi['shown'] = null;
+  /** Somebody else has the keys: the title, which plays by itself. Gets what the player holds down. Until the next restart. */
+  pilot: ((own: () => InputFrame) => InputFrame) | null = null;
+  /** The level has not begun: the character stands or sleeps at the start, and nothing moves until this is false again. */
+  waiting: false | 'awake' | 'asleep' = false;
+  /** Id of the map whose colors this level wears instead of its own. Drawing only. */
+  look: string | null = null;
   /** Where a restart begins: a moment to practice from, see practice.ts. null = at the start. */
   from: World | null = null;
   /** This run began there, so it is not a whole one. */
@@ -46,10 +57,10 @@ export class Game implements GameApi {
   /** A shield or a save point kept them alive. Nobody can count on going that way again. */
   private saved = false;
   /** How torn the picture is. Jumps up on death, then settles. */
-  private tear = 0;
-  private calm = matchMedia('(prefers-reduced-motion: reduce)');
+  tear = 0;
+  private quiet = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, private readInput: () => InputFrame, level?: Level) {
+  constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, readonly readInput: () => InputFrame, level?: Level) {
     canvas.width = WIDTH; canvas.height = HEIGHT;
     this.g = canvas.getContext('2d')!;
     this.setLevel(level ?? generate({ map: MAPS[0]!, seed: randomSeed(), difficulty: 0.2 }));
@@ -67,6 +78,8 @@ export class Game implements GameApi {
     this.restart();
     this.emit('mode', mode);
   }
+  /** The person asked for less motion. */
+  get calm(): boolean { return this.quiet.matches; }
   get god() { return this._god; }
   set god(on) { this._god = this.world.god = on; }
 
@@ -94,8 +107,11 @@ export class Game implements GameApi {
     this.ended = null;
     this.keys = []; this.went = []; this.used.clear(); this.stale = true; this.saved = false;
     this.owed = 0;
+    this.pilot = null; this.waiting = false;
     this.setStatus('playing');
   }
+  /** Nobody held anything before this moment: the very next press counts, also a jump. */
+  freshKeys(): void { this.world.player.jumpHeld = this.stale = false; }
   stepOnce(): void { this.tick(); }
   /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, or they only practiced. */
   get way(): Way | null {
@@ -135,7 +151,7 @@ export class Game implements GameApi {
 
   private tick(): void {
     if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
-    const playing = this.status === 'playing', input = playing ? this.readInput() : IDLE;
+    const playing = this.status === 'playing', input = !playing ? IDLE : this.pilot ? this.pilot(this.readInput) : this.readInput();
     const events = stepWorld(this.world, input);
     this.emit('tick', this.world);
     if (playing && this.keys.length < MEMORY) {
@@ -164,12 +180,12 @@ export class Game implements GameApi {
     this.last = now;
     if (!this.paused) {
       this.time += passed;
-      this.owed += passed * this.speed * timeScale(this.world.player);
+      if (!this.waiting) this.owed += passed * this.speed * timeScale(this.world.player);
       while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
-    const view: View = { time: this.time, calm: this.calm.matches };
-    drawWorld(this.g, this.world, this.character, view, { underlays: this.underlays, ended: this.ended });
+    const view: View = { time: this.time, calm: this.calm };
+    drawWorld(this.g, this.world, this.waiting ? resting(this.character, this.waiting) : this.character, view, { underlays: this.underlays, ended: this.ended, theme: this.look === null ? null : mapById(this.look).theme });
     if (!view.calm) glitch(this.g, this.tear, this.time);
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };

@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "types": "tsc --noEmit",
     "test": "vitest run",
+    "levels": "vitest run src/game/ready.test.ts --update --testTimeout=600000 --mode levels",
+    "levels:new": "vitest run src/game/ready.test.ts --update --testTimeout=600000 --mode new-levels",
     "check": "tsc --noEmit && vitest run"
   },
   "devDependencies": {

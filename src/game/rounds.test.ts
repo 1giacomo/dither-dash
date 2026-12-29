@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Level, Piece } from '../core/types';
 import { MAPS } from '../maps';
 import { makePiece } from '../pieces';
-import { changes, describeChange, isEdited, Rounds } from './rounds';
+import { changes, describeChange, isEdited, newRun, Rounds, START } from './rounds';
 
 const level = (...pieces: Piece[]): Level =>
   ({ mapId: MAPS[0]!.id, seed: 1, difficulty: 0.2, start: { col: 0, row: 0 }, goal: { col: 9, row: 0 }, pieces });
@@ -26,6 +26,31 @@ describe('rounds', () => {
     expect(r.deathSpots.at(-1)).toEqual({ x: 11, y: 0 });
     r.changed();
     expect([r.deaths, r.deathSpots.length]).toEqual([12, 0]);
+  });
+  it('remember the best run, and say once when it is beaten', () => {
+    const r = new Rounds();
+    r.begin(newRun());
+    expect(Array.from({ length: 4 }, () => r.won(20).record)).toEqual([undefined, undefined, undefined, undefined]);
+    expect([r.round, r.best]).toEqual([5, 5]);
+    r.begin(newRun(r.best));
+    expect([r.round, r.best, r.difficulty]).toEqual([1, 5, START]);
+    expect(Array.from({ length: 6 }, () => r.won(20).record)).toEqual([undefined, undefined, undefined, undefined, true, undefined]);
+    // after a break it is still the same record
+    const again = new Rounds();
+    again.begin(r.standing);
+    expect([again.won(20).record, again.best]).toEqual([undefined, 8]);
+  });
+  it('go on where they were', () => {
+    const r = new Rounds();
+    r.begin({ round: 12, best: 23, record: false, difficulty: 0.55 });
+    expect(r.standing).toEqual({ round: 12, best: 23, record: false, difficulty: 0.55 });
+  });
+  it('are not counted for skipping, and lessons do not make it harder', () => {
+    const r = new Rounds();
+    r.skipped();
+    expect(r.round).toBe(1);
+    expect(r.learned()).toEqual({ level: 'new', difficulty: START });
+    expect(r.round).toBe(2);
   });
   it('count deaths per round and in total', () => {
     const r = new Rounds();

@@ -54,6 +54,14 @@ describe('evolve', () => {
     expect(next.pieces.filter(p => !p.type.startsWith('power.'))).toHaveLength(5);
     expect(solve(next).solved).toBe(true);
   });
+  it('easier: brings the kind of help that was asked for', () => {
+    const at = { x: 12 * 16 + 3, y: 11 * 16 - 14 }, deaths = [at, at, at];
+    const support = evolve(crossing(), 'easier', 1, { deaths, help: 'support' }), less = evolve(crossing(), 'easier', 1, { deaths, help: 'less' });
+    expect(support.pieces.some(p => p.origin === 'helper')).toBe(true);
+    expect(danger(support)).toBe(danger(crossing()));
+    expect(danger(less)).toBeLessThan(danger(crossing()));
+    for (const next of [support, less]) expect(solve(next).solved).toBe(true);
+  });
   it('repairs a level that cannot be beaten', () => {
     const broken = { ...crossing(), pieces: [at('platform.plain', 1, 18, 12, { cols: 3 })] };
     expect(solve(broken).solved).toBe(false);
