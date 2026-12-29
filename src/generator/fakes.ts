@@ -70,6 +70,16 @@ const wind: PieceDef = {
   draw: nothing,
 };
 
+/** Holds on to whoever stands on it, and to nobody else. */
+const glue: PieceDef = {
+  type: 'fake.glue', name: 'Glue', role: 'gadget', danger: 0.1, size: { cols: 3, rows: 1 }, maxSize: { cols: 6, rows: 1 },
+  reach: ownTiles,
+  create: () => ({}),
+  colliders: rt => [box(pieceRect(rt.piece), 'solid')],
+  force: (rt, p) => (p.grounded && p.groundPiece === rt.piece.id ? { x: -p.vx * 40, y: 0 } : null),
+  draw: nothing,
+};
+
 /** Lends a second jump: press jump in the air while touching it. */
 const airJump: PieceDef<{ kick: boolean }> = {
   type: 'fake.airjump', name: 'Air jump', role: 'gadget', danger: 0, size: { cols: 1, rows: 1 },
@@ -85,7 +95,7 @@ const airJump: PieceDef<{ kick: boolean }> = {
 
 export const FAKE_SUPPORTS: PieceDef<any>[] = [mover, crumbler];
 export const FAKE_HAZARDS: PieceDef<any>[] = [blinker];
-export const FAKE_GADGETS: PieceDef<any>[] = [trampoline, wind, airJump];
+export const FAKE_GADGETS: PieceDef<any>[] = [trampoline, wind, glue, airJump];
 
 const E = '.'.repeat(COLS), V = '~'.repeat(COLS);
 const map = (id: string, base: string[], starts: MapDef['starts'], goals: MapDef['goals']): MapDef =>

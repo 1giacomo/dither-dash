@@ -209,15 +209,16 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       return (near[tick] ??= [])[cell] ??= inCell(list, cell);
     };
     if (taped.length) {
-      const pushing = taped.filter(t => t.def.force).map(t => ({ tape: t, rt: { piece: t.piece, def: t.def, state: {} } as PieceRuntime }));
+      // these get the real piece, because some only push whoever stands on them and look for their own id
+      const pushing = taped.filter(t => t.def.force).map(t => ({ tape: t, rt: { piece: level.pieces[tapes.indexOf(t)]!, def: t.def, state: {} } as PieceRuntime }));
       const def = {
         step: (rt: PieceRuntime, _dt: number, world: World) => { rt.state.t = world.tick; },
         colliders: (rt: PieceRuntime) => now(rt.state.t as number),
         force: pushing.length ? (rt: PieceRuntime, player: World['player'], world: World) => {
-          const sum = { x: 0, y: 0 };
+          const sum = { x: 0, y: 0 }, seen = player.groundPiece === TAPE ? { ...player, groundPiece: tapedIds[Math.floor(player.groundPart / 1000)]! } : player;
           for (const { tape, rt: one } of pushing) {
             one.state = tape.state(rt.state.t as number);
-            const f = tape.def.force!(one, player, world);
+            const f = tape.def.force!(one, seen, world);
             if (f) { sum.x += f.x; sum.y += f.y; }
           }
           return sum;

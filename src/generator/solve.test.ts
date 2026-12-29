@@ -3,7 +3,7 @@ import type { Level, Piece } from '../core/types';
 import { makePiece } from '../pieces';
 import { createWorld, stepWorld } from '../sim/world';
 import { solve } from './index';
-import { proceed } from './solve';
+import { proceed, track } from './solve';
 import { canClimb } from './walls';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
@@ -79,6 +79,12 @@ describe('solver', () => {
       l.pieces[0]!.id = id;
       expect(proceed(l, [], { tile: { col: 21, row: 11 }, there: (_, on) => on === id }, { maxStates: 500 }).solved).toBe(true);
     }
+  });
+  it('feels what a piece does to whoever stands on it, as the real simulation does', () => {
+    const l = level(at('fake.glue', 17, 12, { cols: 6 }), at('platform.plain', 12, 11, { cols: 3 }));
+    const r = proceed(l, [], { tile: { col: 13, row: 10 }, there: (_, on) => on === 2 }, { maxStates: 1500 });
+    expect(r.solved).toBe(true);
+    expect(track(l, r.inputs).at(-1)).toEqual(r.end);
   });
   it('stops at its limits', () => {
     expect(solve(level(), { maxStates: 50 }).explored).toBeLessThan(80);
