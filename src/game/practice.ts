@@ -61,6 +61,7 @@ export class Practice {
   constructor(private game: Stage, private restart: () => void, private announce: (text: string) => void = () => {}) {
     game.underlay((g, view) => { if (game.from && game.mode === 'play') drawFlag(g, game.from.player, view); });
     game.overlay((g, view) => this.draw(g, view));
+    game.on('level', () => { this.word.at = -Infinity; });
     game.on('sim', events => { if (events.some(e => e.type === 'finish') && game.practising) this.say('That was practice'); });
   }
 

@@ -19,6 +19,7 @@ import type { Mode, ModeId } from './modes';
 import { Practice } from './practice';
 import { roster } from './roster';
 import { load, save } from './storage';
+import { StoryMode } from './story';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const saved = load();
@@ -56,7 +57,8 @@ game.underlay(() => notice(game.mode === 'play' ? game.world : null));
 game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
-const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };
+const story = new StoryMode({ game, announce: text => { $('#announce').textContent = text; }, away: () => menu.open });
+const modes: Partial<Record<ModeId, Mode>> = { infinite: flow, story };
 let mode: Mode = flow;
 const modeId = () => (Object.keys(modes) as ModeId[]).find(id => modes[id] === mode)!;
 /** False when there is no such mode yet. */
@@ -70,6 +72,7 @@ const playMode = (id: ModeId): boolean => {
   }
   company.encounters.on = id === 'infinite';
   save({ mode: id });
+  if (!menu.open) void begin();
   return true;
 };
 
@@ -82,7 +85,7 @@ const begin = async () => {
   canvas.focus();
   if (fresh) void flow.skip();
   while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
-  if (!menu.open) game.paused = false;
+  if (!menu.open) game.paused = mode.still ?? false;
 };
 const menu = new Menu($('#menu'), {
   people: () => ({ mine: roster.mine(), all: roster.all.length }),
@@ -102,7 +105,7 @@ const menu = new Menu($('#menu'), {
   }),
   map: () => mapById(flow.mapId ?? game.level.mapId),
   current: () => (started ? { id: modeId(), stays: mode !== flow || !mapChanged } : null),
-  onMode: id => { if (!playMode(id)) return; game.mode = 'play'; void begin(); },
+  onMode: id => { game.mode = 'play'; playMode(id); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
@@ -112,6 +115,7 @@ const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
 roster.onChange(() => menu.update());
 
 addEventListener('keydown', e => {
+  if (!menu.open && game.mode === 'play' && !e.metaKey && !e.ctrlKey && !e.altKey && mode.key?.(e)) { e.preventDefault(); return; }
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
   if (game.paused && mode.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
@@ -139,6 +143,7 @@ const askGamepads = () => {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
     if (what === 'flag') { practice.press(); continue; }
     if (menu.open) { menu.press(what); continue; }
+    if (game.mode === 'play' && mode.press?.(what)) continue;
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
     if (what === 'select') mode.restart();
@@ -152,6 +157,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, playMode, encounters: company.encounters,
+  game, flow, story, playMode, encounters: company.encounters,
   everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });
