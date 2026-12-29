@@ -1,6 +1,6 @@
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
-export interface Saved { character?: string; map?: string | null; infinite?: unknown }
+export interface Saved { character?: string; map?: string | null; infinite?: unknown; prizes?: Partial<Record<string, number>> }
 
 export function load(): Saved {
   try {

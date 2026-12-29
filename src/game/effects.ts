@@ -1,6 +1,6 @@
 import { HEIGHT, PLAYER_H, PLAYER_W, TILE, WIDTH } from '../core/constants';
 import { pieceRect } from '../core/geometry';
-import type { CharacterDef, Piece, SimEvent, View } from '../core/types';
+import type { CharacterDef, Piece, SimEvent, Vec, View } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
@@ -48,6 +48,11 @@ export class Effects {
         life: 2.2, size: noise(id, 4) < 0.5 ? 2 : 3, color: [COLOR.gold, COLOR.gold, COLOR.ink, COLOR.orange][Math.floor(noise(id, 5) * 4)]!, weight: 70,
       });
     }
+  }
+
+  /** Something golden breaks. */
+  shatter(at: Vec, now: number): void {
+    this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
   }
 
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
@@ -144,8 +149,8 @@ function banner(g: CanvasRenderingContext2D, text: string, color: string): void 
   drawText(g, text, WIDTH / 2, y + 5, color, scale, 'center');
 }
 
-/** Round, best round and difficulty in the top left corner. Gold while this run is the furthest one ever. */
-export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; difficulty: number; edited: boolean }): void {
+/** Round, best round and difficulty in the top left corner. Gold while this run is the furthest one ever. Returns where the next thing may be drawn. */
+export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; difficulty: number; edited: boolean }): number {
   const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`, best = !s.edited && s.best > s.round ? `best ${s.best}` : '';
   const dot = 6 + textWidth(left) + 3, words = best ? dot + 5 + textWidth(best) : 6 + textWidth(left);
   g.fillStyle = COLOR.night;
@@ -155,10 +160,12 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
     g.fillRect(dot, y + 2, 1, 1);
     drawText(g, best, dot + 5, y, COLOR.dim);
   }
-  if (s.edited) return;
+  const end = 3 + words + (s.edited ? 0 : 33) + 6;
+  if (s.edited) return end;
   // difficulty: five steps, filling up
   for (let i = 0; i < 5; i++) {
     g.fillStyle = s.difficulty * 5 > i + 0.001 ? (i > 2 ? COLOR.red : COLOR.gold) : COLOR.line;
     g.fillRect(words + 7 + i * 5, y + 4 - i, 3, 1 + i);
   }
+  return end;
 }

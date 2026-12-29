@@ -9,6 +9,7 @@ const build = (what: string, args: any[]) => { asked.push({ what, args }); retur
 vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)) }));
 const { Flow } = await import('./flow');
 const { newRun } = await import('./rounds');
+const { forgetPrizes, prizeCount } = await import('./prizes');
 
 const level = (seed: number): Level =>
   ({ mapId: 'first-light', seed, difficulty: 0.2, start: { col: 1, row: 1 }, goal: { col: 9, row: 1 }, pieces: [] });
@@ -106,6 +107,33 @@ describe('the next level', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(game.level.seed).toBe(9);
     expect(asked).toHaveLength(2);
+  });
+
+  describe('the golden pixel', () => {
+    beforeEach(() => forgetPrizes());
+    const withIt = (golden: number) => {
+      const game = fakeGame(), kept: (number | null | undefined)[] = [];
+      const flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.golden));
+      flow.begin({ ...newRun(), round: 9, best: 20, lessons: [], golden });
+      return { game, flow, kept };
+    };
+    it('is yours after the fifth level, and counted', () => {
+      const { game, flow, kept } = withIt(4);
+      game.win({ path: [] });
+      expect([prizeCount('golden'), flow.golden.kept, kept.at(-1)]).toEqual([1, null, null]);
+    });
+    it('comes along until then', () => {
+      const { game, flow, kept } = withIt(2);
+      game.win({ path: [] });
+      expect([prizeCount('golden'), flow.golden.kept, kept.at(-1)]).toEqual([0, 3, 3]);
+    });
+    it('is lost by falling, starting again and leaving, and that is remembered', () => {
+      for (const lose of ['die', 'restart', 'skip'] as const) {
+        const { game, flow, kept } = withIt(3);
+        if (lose === 'die') game.die(); else void flow[lose]();
+        expect([lose, flow.golden.kept, kept.at(-1)]).toEqual([lose, null, null]);
+      }
+    });
   });
 
   it('builds the map after all when preparing it failed', async () => {

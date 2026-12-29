@@ -34,7 +34,7 @@ function page(saved: unknown, o: { first?: boolean; chosen?: CharacterDef } = {}
   start.open();
   return { game, flow, title, start, kept, picked };
 }
-const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [] };
+const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [], golden: 2 };
 
 describe('opening the page', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -102,8 +102,8 @@ describe('what was remembered', () => {
     for (const bad of [undefined, null, 'x', 7, {}, [], { round: 'x', difficulty: 0.2 }, { round: 3 }, { round: 0, difficulty: 0.2 }, { round: 3, difficulty: 7 }, { round: NaN, difficulty: 0.1 }]) expect(readRun(bad)).toBeNull();
   });
   it('is mended where it can be', () => {
-    expect(readRun({ round: 9.7, best: 3, difficulty: 0.5, record: 'yes', level: 'x', lessons: ['wall', 'fly', 'run'] }))
-      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'] });
+    expect(readRun({ round: 9.7, best: 3, difficulty: 0.5, record: 'yes', level: 'x', lessons: ['wall', 'fly', 'run'], golden: 99 }))
+      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'], golden: null });
     expect(readRun({ ...run, level: { mapId: 'pyramids', pieces: 'none', proof: [1, 2] } })!.level).toBeNull();
   });
 });

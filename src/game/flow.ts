@@ -5,6 +5,8 @@ import { MAPS, mapById } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
+import { Golden, LEVELS } from './golden';
+import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 import type { Run } from './run';
@@ -25,6 +27,8 @@ export class Flow {
   private lessons: Move[] = [];
   readonly rounds = new Rounds();
   readonly effects = new Effects();
+  /** Now and then a golden pixel comes along. */
+  readonly golden = new Golden();
   /** null = a different map each time. */
   mapId: string | null = null;
   private roundStarted = 0;
@@ -39,8 +43,13 @@ export class Flow {
   /** `keep` gets the run whenever there is something new to remember. */
   constructor(private game: Game, private announce: (text: string) => void = () => {}, private keep: (run: Run) => void = () => {}) {
     game.overlay((g, view) => {
+      const playing = this.active && game.mode === 'play';
+      if (playing) {
+        if (!game.paused && this.golden.follow(game.world)) this.say(`${LEVELS} levels without falling`);
+        this.golden.draw(g, view);
+      }
       this.effects.draw(g, view);
-      if (this.active && game.mode === 'play') drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) });
+      if (playing) this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -48,11 +57,12 @@ export class Flow {
       if (this.own) return;
       this.cancel();
       this.rounds.skipped();
+      this.golden.resume(null);
       this.effects.clear();
       this.roundStarted = game.time;
       this.remember();
     });
-    game.on('mode', () => { this.cancel(); this.roundStarted = game.time; });
+    game.on('mode', () => { this.cancel(); this.golden.resume(null); this.roundStarted = game.time; });
   }
 
   /** Play this run from here on. Its level is the one that is on the screen already. */
@@ -61,6 +71,7 @@ export class Flow {
     this.active = true;
     this.rounds.begin(run);
     this.lessons = [...run.lessons];
+    this.golden.resume(run.golden ?? null);
     this.roundStarted = this.game.time;
     this.remember();
     this.lookAhead();
@@ -72,7 +83,7 @@ export class Flow {
     this.active = false;
   }
   /** The run so far. */
-  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons }; }
+  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons, golden: this.golden.kept }; }
   /** What somebody is building in debug mode is not part of the run. */
   private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
@@ -82,16 +93,23 @@ export class Flow {
     const edited = isEdited(this.game.level);
     for (const e of events) {
       if (e.type === 'die') {
+        this.dropGolden();
         const next = this.rounds.died({ x: e.x, y: e.y }, edited);
         void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');
       }
       if (e.type === 'finish') {
         const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
         const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
-        if (next.record) this.effects.celebrate(this.game.time);
-        this.say(edited ? 'It can be beaten' : next.record ? `New record: round ${this.rounds.round}` : 'Made it');
+        const news = next.record ? [`New record: round ${this.rounds.round}`] : [];
+        if (!edited && this.golden.won()) {
+          winPrize('golden');
+          const all = prizeCount('golden');
+          news.unshift(all > 1 ? `${all} golden pixels` : 'The golden pixel is yours');
+        }
+        if (news.length) this.effects.celebrate(this.game.time);
+        this.say(edited ? 'It can be beaten' : news.join(', ') || 'Made it');
         this.remember();
-        void this.after(next.record ? AFTER_RECORD : AFTER_WIN, () => {
+        void this.after(news.length ? AFTER_RECORD : AFTER_WIN, () => {
           this.roundStarted = this.game.time;
           if (next.level === 'same') return null;
           if (lesson) return Promise.resolve(this.nextLesson());
@@ -99,6 +117,13 @@ export class Flow {
         }, 'harder', next.why);
       }
     }
+  }
+
+  /** It breaks, where it is. */
+  private dropGolden(): void {
+    if (!this.golden.lose()) return;
+    this.effects.shatter(this.golden.spot, this.game.time);
+    this.remember();
   }
 
   /** The next lesson, or the first level of the real game. Both are there at once. */
@@ -159,6 +184,7 @@ export class Flow {
     this.game.setLevel(level);
     this.own = false;
     this.rounds.changed();
+    this.golden.arrive(level, this.rounds.round, !lessonOf(level.mapId));
     const now = this.game.time;
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
@@ -181,6 +207,7 @@ export class Flow {
   /** Another scenario, now. It does not count as a round. Whoever skips a lesson knows how to play. */
   async skip(): Promise<void> {
     this.rounds.skipped();
+    this.dropGolden();
     this.lessons = [];
     this.roundStarted = this.game.time;
     await this.after(0, () => this.fresh(this.rounds.difficulty));
@@ -189,6 +216,7 @@ export class Flow {
   restart(): void {
     if (this.pending && this.game.status !== 'playing') return;
     if (!this.pending) this.turn++;
+    this.dropGolden(); // or R would be a way out of every fall
     this.game.restart();
   }
   /** Whatever is being prepared is out of date. */

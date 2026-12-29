@@ -1,5 +1,6 @@
 import type { Level } from '../core/types';
 import { LESSONS, type Move } from '../maps/lessons';
+import { LEVELS } from './golden';
 import { winning } from './ready';
 import { newRun, type Standing } from './rounds';
 
@@ -9,6 +10,8 @@ export interface Run extends Standing {
   level: Level | null;
   /** Lessons that are still to come after this level. */
   lessons: readonly Move[];
+  /** Levels the golden pixel has been brought through. null = there is none. */
+  golden?: number | null;
 }
 
 const number = (v: unknown, min: number, max: number): number | null => (typeof v === 'number' && v >= min && v <= max ? v : null);
@@ -26,6 +29,7 @@ export function readRun(value: unknown): Run | null {
     round: whole, best: Math.max(whole, Math.floor(number(v.best, 1, 1e6) ?? 1)), record: v.record === true, difficulty,
     level: level && winning(level) ? level : null,
     lessons: Array.isArray(v.lessons) ? LESSONS.map(l => l.move).filter(m => (v.lessons as unknown[]).includes(m)) : [],
+    golden: number(v.golden, 0, LEVELS - 1),
   };
 }
 
