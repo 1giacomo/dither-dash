@@ -5,6 +5,7 @@ import { MAPS, mapById } from '../maps';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import type { Mode } from './modes';
+import { isPractice } from './practice';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 
 /** How long to look at a death, or enjoy a win, before going on. */
@@ -67,6 +68,8 @@ export class Flow implements Mode {
     if (this.game.mode !== 'play' || this.pending) return; // another level is on its way already
     const edited = isEdited(this.game.level);
     for (const e of events) {
+      // no round, no medal, no habit, and nothing gets easier either: just once more
+      if (isPractice(this.game, e)) { void this.after(e.type === 'finish' ? AFTER_WIN : AFTER_DEATH, () => null); continue; }
       if (e.type === 'die') {
         const next = this.rounds.died({ x: e.x, y: e.y }, edited);
         void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');

@@ -27,8 +27,11 @@ export interface EyeOptions {
   /** Which side the nose is on, for frowning. */
   nose?: 1 | -1;
 }
+/** Something worth looking at (see ../idle.ts): -1 … 1 each. null = everybody looks wherever they like. */
+export const gaze: { at: [number, number] | null } = { at: null };
 /** One big readable eye. */
 export function eye(f: Frame, x: number, y: number, w: number, h: number, mood: Mood, o: EyeOptions = {}): void {
+  if (gaze.at) o = { ...o, look: gaze.at };
   const mid = y + Math.floor(h / 2);
   if (mood === 'shut') { for (let i = 0; i < w; i++) f.set(x + i, mid, NIGHT); return; }
   if (mood === 'happy') {
