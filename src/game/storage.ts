@@ -1,6 +1,14 @@
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
-export interface Saved { character?: string; map?: string | null }
+export interface Saved {
+  character?: string;
+  map?: string | null;
+  /** The mode that was played last. */
+  mode?: string;
+  /** Characters that have joined, by id. See roster.ts. */
+  met?: string[];
+  // every mode keeps what it needs in one field of its own
+}
 
 export function load(): Saved {
   try {
