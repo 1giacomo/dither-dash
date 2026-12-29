@@ -5,7 +5,7 @@ import type { InputFrame, Level, Piece, SimEvent, World } from '../../core/types
 import { MAPS } from '../../maps';
 import { cloneWorld, createWorld, stepWorld } from '../../sim/world';
 import { makePiece } from '..';
-import { POWER, timeScale } from './act';
+import { give, POWER, timeScale } from './act';
 import { ICONS } from './icons';
 import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, POWERS, SAVE, SHIELD, SLOW } from './kinds';
 
@@ -350,6 +350,36 @@ describe('jump means the ground, a wall or a gadget first', () => {
     play(w, 6, keys({ right: true }));
     expect(play(w, 2, keys({ right: true, jump: true })).some(e => e.type === 'walljump')).toBe(true);
     expect(w.player.powerLeft).toBe(3);
+  });
+  it('also when it is pressed a little before touching the wall, exactly as with empty hands', () => {
+    // against the wall in front, and across from one wall to the other
+    const walls = [at('block.wall', 5, 6, { rows: 7 }), at('block.wall', 1, 3, { rows: 5 })];
+    /** Jump to the wall, press at this tick, hold on, and note every wall jump. */
+    const run = (w: World, press: number, again: number): string[] => {
+      const seen: string[] = [];
+      play(w, 40, t => {
+        seen.push(`${w.player.x} ${w.player.y} ${w.player.vx} ${w.player.vy}`);
+        return keys({ right: true, run: true, jump: t < 12 || (t >= press && t < press + 5) || t >= again });
+      }).forEach(e => { if (e.type === 'walljump') seen.push('wall jump'); });
+      return seen;
+    };
+    let early = 0;
+    for (let press = 14; press < 34; press++) {
+      const again = press + 14, bare = world(...walls);
+      play(bare, 3);
+      const wanted = run(bare, press, again);
+      if (!wanted.includes('wall jump')) continue;
+      early++;
+      for (const id of [JETPACK, GLIDER, AIR_JUMP, DASH, BLINK]) {
+        const w = world(...walls);
+        play(w, 3);
+        give(w.player, id, 2);
+        const got = run(w, press, again);
+        expect(got.includes('wall jump'), `${type(id)}, pressed at ${press}`).toBe(true);
+        expect(got.slice(0, press + 5), `${type(id)}, pressed at ${press}`).toEqual(wanted.slice(0, press + 5));
+      }
+    }
+    expect(early).toBeGreaterThan(5);
   });
   it('an air jump gadget is used before a double jump', () => {
     const w = having(AIR_JUMP, at('gadget.refresher', 1, 10));

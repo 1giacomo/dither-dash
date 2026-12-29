@@ -5,7 +5,7 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 ## How they work here
 
 - **One at a time.** A new one replaces the old one. You always know what you have.
-- **No new keys.** What has to be used is used with jump, pressed again in mid-air (hold it for the glider). The ground, a wall and the air-jump gadget come first, so a normal jump never wastes anything.
+- **No new keys.** What has to be used is used with jump, pressed again in mid-air (hold it for the glider). The ground, a wall and the air-jump gadget come first, also when jump is pressed a little before touching them. So jumps and wall jumps stay exactly what they are with empty hands, and never waste anything.
 - **The jetpack needs no second press.** Jump and keep holding: the jump is the one you know, and when it gets slower than the jetpack (after 0.2 s), the jetpack takes over at that very speed. Let go before, and it was a short hop that burned nothing. The same after a jump off a wall. A leap from wall to wall is finished first. Pressing again in mid-air works too.
 - **They only add.** Whoever never uses theirs moves exactly as if they had none. A test compares both, tick by tick. A jump that is under way when a jetpack is picked up stays the jump it was.
 - **You see it on the character.** A pack, wings, a bubble or a trail, worked out from the character's own drawing, so it fits all of them.

@@ -1,6 +1,7 @@
 import { PLAYER_H, PLAYER_W, STEP, WIDTH } from '../../core/constants';
-import { overlaps, touches } from '../../core/geometry';
+import { overlaps, playerRect, touches } from '../../core/geometry';
 import type { Collider, InputFrame, PlayerState, SimEvent, Vec, World } from '../../core/types';
+import { stepPlayer } from '../../motion/step-player';
 import { TUNING as T } from '../../motion/tuning';
 import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SAVE, SHIELD, SLOW } from './kinds';
 
@@ -42,6 +43,10 @@ function lose(p: PlayerState, events: SimEvent[]): void {
   give(p, 0, 0);
 }
 
+const REST: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
+/** px: nobody gets to a wall further away than this before a remembered jump is forgotten. */
+const REACH = 64;
+
 const keyOf = (input: InputFrame): number => (input.right ? 1 : 0) - (input.left ? 1 : 0);
 
 /** The force that makes `vy` the player's speed after this tick: gravity as the movement works it out, and what is missing. */
@@ -49,10 +54,25 @@ const towards = (p: Readonly<PlayerState>, vy: number, jump: boolean): number =>
   (vy - p.vy) / STEP - T.gravity * (jump && Math.abs(p.vy) < T.hang ? T.hangGravity : p.vy > 0 ? T.fallGravity : 1);
 
 /** Would jump, pressed right now, reach the power-up? Ground, walls and gadgets come first. */
-export function canUse(w: World, colliders: readonly Collider[], down = false): boolean {
+export function canUse(w: World, colliders: readonly Collider[], input: InputFrame = REST): boolean {
   const p = w.player;
   return p.power >= JETPACK && p.power <= BLINK && p.dash === 0 && !p.grounded && p.coyote <= STEP && !p.wall && !p.wallCoyote
-    && !aboutToLand(p, colliders, down) && !w.pieces.some(rt => rt.def.takesJump?.(rt, p));
+    && !aboutToLand(p, colliders, input.down) && !w.pieces.some(rt => rt.def.takesJump?.(rt, p)) && !meansWall(p, colliders, input);
+}
+
+/**
+ * Would this press become a wall jump with empty hands? A jump pressed a little before
+ * touching the wall is remembered, and that has to feel the same with a power-up.
+ * The normal movement answers it itself, so the two can never disagree.
+ */
+function meansWall(p: Readonly<PlayerState>, colliders: readonly Collider[], input: InputFrame): boolean {
+  if (!colliders.some(c => c.kind === 'solid' && c.x < p.x + PLAYER_W + REACH && c.x + c.w > p.x - REACH && c.y < p.y + PLAYER_H + REACH && c.y + c.h > p.y - REACH)) return false;
+  const q = { ...p, jumpHeld: false }, held = { ...input, jump: true }, owners = colliders.map(() => 0);
+  do {
+    if (stepPlayer(q, held, colliders, owners, { x: 0, y: 0 }, STEP).events.some(e => e.type === 'walljump')) return true;
+    if (q.dead || q.grounded || colliders.some(c => c.kind === 'hazard' && touches(playerRect(q), c))) return false;
+  } while (q.buffer > 0);
+  return false;
 }
 
 /** So close above safe ground that jump means the ground. */
@@ -76,7 +96,7 @@ export function blinkTarget(p: Readonly<PlayerState>, colliders: readonly Collid
 /** Before the player moves. May change their speed and `force`. */
 export function usePower(w: World, input: InputFrame, colliders: readonly Collider[], force: Vec): SimEvent[] {
   const p = w.player, events: SimEvent[] = [];
-  const pressed = input.jump && !p.jumpHeld && canUse(w, colliders, input.down);
+  const pressed = input.jump && !p.jumpHeld && canUse(w, colliders, input);
   const use = () => {
     events.push({ type: 'power', what: 'use', power: p.power, x: p.x, y: p.y });
     p.jumpHeld = true; // this press has been taken care of
