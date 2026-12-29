@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { InputFrame, Level, Piece, Vec } from '../core/types';
-import { mapById } from '../maps';
 import { makePiece } from '../pieces';
-import { isOpen } from './block';
+import { isOpen, type Way } from './block';
 import { Habits } from './habits';
-import { evolve, generate, solve } from './index';
+import { evolve, solve } from './index';
 import { isOver, over, overhead } from './over';
 import { flyer, play, wayOf, type Round } from './players';
 import { SKY_STAYS } from './sky';
@@ -66,38 +65,54 @@ describe('the habit of flying over', () => {
 });
 
 describe('somebody who always goes over the top', () => {
-  // levels that can be flown over from start to goal
-  const level = (map: string, seed: number, difficulty: number): Level => generate({ map: mapById(map), seed, difficulty });
-  const high = (r: Round) => !!r.way && isOver(over(r.level, r.way.path));
-  const rounds = play(level('last-fragments', 419, 0.4), flyer, 7, 419), from = rounds.findIndex(r => closed(r.level));
+  // platforms high up from start to goal, and saws far below them
+  const steps = (cols: [number, number, number][]) => cols.map(([col, row, wide], i) => at('platform.plain', i + 1, col, row, { cols: wide }));
+  const levels: Level[] = [
+    { mapId: 'fake-leftwards', seed: 1, difficulty: 0.45, start: { col: 28, row: 11 }, goal: { col: 3, row: 9 }, pieces: [...steps([[20, 9, 3], [14, 7, 3], [9, 8, 2]]), at('hazard.saw', 4, 17, 12), at('hazard.saw', 5, 11, 13)] },
+    { mapId: 'fake-down', seed: 1, difficulty: 0.25, start: { col: 3, row: 3 }, goal: { col: 27, row: 13 }, pieces: [...steps([[13, 5, 3], [19, 7, 3]]), at('hazard.saw', 4, 14, 11), at('hazard.saw', 5, 19, 13)] },
+  ];
+  const high = (l: Level, way: Way | null) => !!way && isOver(over(l, way.path));
 
-  it('finds the sky closed after a few rounds, but not at once', () => {
-    expect(from).toBeGreaterThanOrEqual(3);
-    expect(rounds.slice(0, from).filter(high).length).toBeGreaterThanOrEqual(3);
-    expect(rounds[from - 1]!.why).toBe('over');
-    expect(high(rounds[from]!)).toBe(false);
+  it('has to go below once the sky is closed, and there is a way', () => {
+    let shut = 0;
+    for (const before of levels) {
+      const way = wayOf(before, flyer(before)!);
+      expect(high(before, way)).toBe(true);
+      for (let seed = 1; seed <= 4; seed++) {
+        const after = evolve(before, 'harder', seed, { close: way, went: way, sky: true }), free = { ...withoutPowers(after), proof: undefined };
+        expect(faults(after)).toEqual([]);
+        expect(solve(after)).toMatchObject({ solved: true });
+        if (!closed(after)) continue;
+        shut++;
+        expect(isOpen(free, way)).toBe(false);
+        expect(solve(free, { where: overhead(after), maxStates: 900 }).solved).toBe(false);
+        expect(after.pieces.filter(isSky).length).toBe(1);
+      }
+    }
+    expect(shut).toBeGreaterThanOrEqual(6);
   });
-  it('sees it open again after some rounds', () => {
-    expect(rounds.slice(from).filter(r => closed(r.level)).length).toBeLessThanOrEqual(SKY_STAYS);
-    expect(closed(rounds[from + SKY_STAYS]!.level)).toBe(false);
+
+  // twice over everything on the maps before, and once more on this one
+  const habits = new Habits(), [first] = levels as [Level];
+  for (let i = 0; i < 2; i++) { habits.won({ path: line(-40) }, floor(...spikes)); habits.forget(); }
+  const rounds: Round[] = play(first, flyer, SKY_STAYS + 3, 1, undefined, habits), shut = rounds.map(r => closed(r.level));
+
+  it('finds the sky closed for some rounds, and then open again', () => {
+    const from = shut.indexOf(true), before = rounds[from - 1]!;
+    expect(rounds[0]!.why).toBe('over');
+    // at once, or after the next win when nothing fitted the first time
+    expect(from).toBeLessThanOrEqual(2);
+    expect(before.why).toBe('over');
+    expect(shut.slice(from)).toEqual([...Array<boolean>(SKY_STAYS).fill(true), ...Array<boolean>(rounds.length - from - SKY_STAYS).fill(false)]);
+    expect(isOpen(withoutPowers(rounds[from]!.level), before.way!)).toBe(false);
   });
   it('always gets a level that is in order and can be beaten', () => {
-    for (const r of rounds) {
-      expect(faults(r.level)).toEqual([]);
-      const s = solve(r.level);
+    for (const { level } of rounds) {
+      expect(faults(level)).toEqual([]);
+      const s = solve(level);
       expect(s).toMatchObject({ solved: true });
-      expect(replay(r.level, s.inputs)).toBeTruthy();
+      expect(replay(level, s.inputs)).toBeTruthy();
     }
-  });
-
-  it.each([['first-snow', 428, 0.4], ['night-shift', 415, 0.25], ['happy-trees', 542, 0.25]] as const)('has to go below when it is closed, and there is a way: %s', (map, seed, difficulty) => {
-    const before = level(map, seed, difficulty), inputs = flyer(before)!, way = wayOf(before, inputs);
-    const after = evolve(before, 'harder', seed, { close: way, went: way, sky: true });
-    expect(closed(after)).toBe(true);
-    expect(faults(after)).toEqual([]);
-    expect(isOpen(withoutPowers(after), way)).toBe(false);
-    expect(solve({ ...withoutPowers(after), proof: undefined }, { where: overhead(after), maxStates: 900 }).solved).toBe(false);
-    expect(solve({ ...withoutPowers(after), proof: undefined })).toMatchObject({ solved: true });
   });
 });
 

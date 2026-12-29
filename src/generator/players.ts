@@ -46,9 +46,9 @@ export function wayOf(level: Level, inputs: readonly InputFrame[]): Way {
 
 export interface Round { level: Level; way: Way | null; why: string | null; /** ms that building the next one took. */ ms: number }
 
-/** Wins one scenario again and again. Every round is the level as it was played, and how. `clock`: ms, for measuring. */
-export function play(level: Level, player: Player, rounds: number, seed: number, clock = () => performance.now()): Round[] {
-  const habits = new Habits(), out: Round[] = [];
+/** Wins one scenario again and again. Every round is the level as it was played, and how. `clock`: ms, for measuring. `habits`: what the engine knows about the player already. */
+export function play(level: Level, player: Player, rounds: number, seed: number, clock = () => performance.now(), habits = new Habits()): Round[] {
+  const out: Round[] = [];
   for (let i = 0; i < rounds; i++) {
     const inputs = player(level), way = inputs && wayOf(level, inputs), why = way && habits.won(way, level), begun = clock();
     const next = evolve(level, 'harder', seed * 100 + i, { difficulty: Math.min(1, level.difficulty + 0.06), ...(way ? { went: way } : {}), ...(why ? { close: way, sky: why === 'over' } : {}) });
