@@ -1,6 +1,8 @@
 # The story
 
-Fixed levels in a fixed order, on a board that connects the worlds. Everything is in `src/game/story/`.
+Fixed levels in a fixed order, on a board that connects the worlds. Everything is in `src/game/story/`; `index.ts` connects it to the page.
+
+Until the menu offers it, `playMode('story')` in the browser console starts it.
 
 ## On the board
 
@@ -9,7 +11,7 @@ Fixed levels in a fixed order, on a board that connects the worlds. Everything i
 | Walk | ← → or A D | Stick, D-pad | Click a place, or a dot in the strip at the bottom |
 | The level of the day | ↑, back with ↓ | Up, down | Click the calendar |
 | Play | Space or Enter | Jump | Click where you already are |
-| Leave | Esc | Start, back | |
+| To the menu | Esc | Start | |
 
 - A place is a small picture of its level. Its frame turns bronze, silver or gold.
 - The next three levels that are not done yet are always open (`SKIP` in `board.ts`), so one hard level never blocks the way.
@@ -22,7 +24,8 @@ Fixed levels in a fixed order, on a board that connects the worlds. Everything i
 - **Halfway:** how far ahead (-) or behind (+) you are, compared with when the ghost was where you are. Whoever goes another way sees it when the ways meet again, or not at all.
 - **Medals:** `medals.ts` says how the times are worked out, and is the only place that does. They come from the engine's best run, which is the `proof` of the level.
 - **WR:** the best time there is, with the name of whoever it belongs to. For now that is Dither, the engine, or you. For records from the internet, write another `Records` (`records.ts`).
-- **R** starts again at once, also at the flag.
+- **R**, or Select, starts again at once, also at the flag.
+- **Esc**, or Start, goes back to the board. At the flag, Space, Jump or a click goes on: to the board, and there to the next level.
 - A run with practice help, in debug mode, in slow motion or on a changed level never counts.
 
 Best runs are kept by the id of the level, with a checksum of it. Change a level, and its old times are gone.
@@ -41,4 +44,4 @@ Quality comes from choosing. The tool builds many, sorts out the boring ones, an
 2. `npm run dev`, then `/tools/story.html`: the best candidates with the way through. A click plays it.
 3. `node tools/story.mjs keep <map> <nr> <seed> "<name>"` looks for the fastest run (`make/polish.ts`) and stores the level in `src/game/story/levels/<map>.json`.
 
-A test plays the proof of every stored level. When the movement, a piece or a map has changed and it fails: `node tools/story.mjs check` says which ones, `node tools/story.mjs renew` looks for new best runs. Levels that cannot be beaten any more have to be made again.
+A test plays the proof of every stored level. When the movement, a piece or a map has changed and it fails: `node tools/story.mjs check` says which ones, `node tools/story.mjs renew` looks for new best runs for those, and `renew <map>` for all of one world. Levels that cannot be beaten any more have to be made again.

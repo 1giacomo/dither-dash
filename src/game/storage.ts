@@ -1,3 +1,5 @@
+import type { StorySaved } from './story/progress';
+
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
 export interface Saved {
@@ -8,6 +10,7 @@ export interface Saved {
   /** Characters that have joined, by id. See roster.ts. */
   met?: string[];
   // every mode keeps what it needs in one field of its own
+  story?: StorySaved;
 }
 
 export function load(): Saved {

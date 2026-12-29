@@ -14,6 +14,7 @@ import { Menu } from './menu';
 import type { Mode, ModeId } from './modes';
 import { roster } from './roster';
 import { load, save } from './storage';
+import { StoryMode } from './story';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const saved = load();
@@ -41,7 +42,8 @@ flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 mountEditor(game, $('#editor'));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
-const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };
+const story = new StoryMode({ game, announce: text => { $('#announce').textContent = text; }, pad: () => padId });
+const modes: Partial<Record<ModeId, Mode>> = { infinite: flow, story };
 let mode: Mode = flow;
 /** False when there is no such mode yet. */
 const playMode = (id: ModeId): boolean => {
@@ -49,6 +51,7 @@ const playMode = (id: ModeId): boolean => {
   if (!next) return false;
   if (next !== mode) { mode.leave(); mode = next; mode.enter(); }
   save({ mode: id });
+  if (!menu.open) void begin();
   return true;
 };
 
@@ -60,7 +63,7 @@ const begin = async () => {
   canvas.focus();
   if (fresh && mode === flow) void flow.skip();
   while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
-  if (!menu.open) game.paused = false;
+  if (!menu.open) game.paused = mode.still ?? false;
 };
 const menu = new Menu($('#menu'), {
   characters: root => mountCharacterSelect(root, {
@@ -83,6 +86,7 @@ const openMenu = () => { game.paused = true; gamepads.release(); menu.show(start
 const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
 
 addEventListener('keydown', e => {
+  if (!menu.open && game.mode === 'play' && !e.metaKey && !e.ctrlKey && !e.altKey && mode.key?.(e)) { e.preventDefault(); return; }
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') closeMenu(); return; }
   if (game.paused && mode.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
@@ -106,6 +110,7 @@ const askGamepads = () => {
   requestAnimationFrame(askGamepads);
   for (const what of gamepads.pressed()) {
     if (menu.open) { menu.press(what); continue; }
+    if (game.mode === 'play' && mode.press?.(what)) continue;
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
     if (what === 'select') mode.restart();
@@ -117,4 +122,4 @@ openMenu();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow, playMode });
+Object.assign(window, { game, flow, story, playMode });

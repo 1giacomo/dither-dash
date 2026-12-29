@@ -20,7 +20,7 @@ describe('the levels of the story', () => {
       stages.forEach((s, i) => { expect(s.id).toBe(`${mapId}-${i + 1}`); expect(s.level.mapId).toBe(mapId); });
     });
     for (const { id, name, level } of stages) it(`${id}, ${name}: can still be beaten with its proof`, () => {
-      // when this fails: `node tools/story.mjs check`, then `renew`, see docs/modes.md
+      // when this fails: `node tools/story.mjs check`, then `renew`, see docs/story.md
       const inputs = unpack(level.proof!), path = replay(level, inputs);
       expect(path, 'the best run no longer wins').not.toBe(null);
       expect(path!.length, 'the best run wins sooner than it says').toBe(inputs.length + 1);

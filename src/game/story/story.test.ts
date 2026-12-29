@@ -24,7 +24,10 @@ class FakeGame {
   get tape() { return pack(this.keys); }
   underlay() { return () => {}; }
   overlay() { return () => {}; }
-  on(_: string, f: (events: SimEvent[]) => void) { this.heard.push(f); return () => { this.heard = this.heard.filter(h => h !== f); }; }
+  on(name: string, f: (events: SimEvent[]) => void) {
+    if (name !== 'sim') return () => {};
+    this.heard.push(f); return () => { this.heard = this.heard.filter(h => h !== f); };
+  }
   tick(input: InputFrame) {
     this.keys.push(input);
     this.time += 1 / 60;
@@ -35,13 +38,13 @@ class FakeGame {
 }
 
 const daily: Stage = { ...JOURNEY[0]!.stages[0]!, id: 'day-2026-12-29', name: 'Today' };
-let game: FakeGame, disk: StorySaved | undefined, left: number, story: Story, helped: boolean, said: string[];
+let game: FakeGame, disk: StorySaved | undefined, story: Story, helped: boolean, said: string[];
 const open = (more: Partial<StoryOptions> = {}) => {
   game = new FakeGame();
   const progress = new Progress(disk, s => { disk = JSON.parse(JSON.stringify(s)); });
   story = new Story({
     game: game as unknown as Game, worlds: JOURNEY, progress, records: new LocalRecords(s => progress.run(s)), characters: [],
-    announce: t => { said.push(t); }, helped: () => helped, today: () => new Date(2026, 11, 29), build: async () => daily, onLeave: () => { left++; },
+    announce: t => { said.push(t); }, helped: () => helped, today: () => new Date(2026, 11, 29), build: async () => daily,
     hints: { board() {}, won() {} }, ...more,
   });
   story.enter();
@@ -51,7 +54,7 @@ const open = (more: Partial<StoryOptions> = {}) => {
 const win = () => { for (const input of unpack(story.race!.stage.level.proof!)) game.tick(input); };
 const wait = (seconds: number) => { game.time += seconds; };
 
-beforeEach(() => { disk = undefined; left = 0; helped = false; said = []; vi.useFakeTimers(); open(); });
+beforeEach(() => { disk = undefined; helped = false; said = []; vi.useFakeTimers(); open(); });
 afterEach(() => { story.leave(); vi.useRealTimers(); });
 
 describe('the story', () => {
@@ -104,12 +107,12 @@ describe('the story', () => {
     story.press('ok');
     expect(story.race!.stage.id).toBe('first-light-3');
   });
-  it('leaves a level for the board, and the board for the menu', () => {
+  it('leaves a level for the board, and leaves the way from there to the menu to others', () => {
     story.press('ok');
-    story.press('back');
-    expect([story.race, left]).toEqual([null, 0]);
-    story.press('back');
-    expect(left).toBe(1);
+    expect(story.press('back'), 'the run button').toBe(false);
+    expect(story.press('start')).toBe(true);
+    expect([story.race, game.paused]).toEqual([null, true]);
+    expect(story.press('start')).toBe(false);
   });
   it('turns the ghost on and off', () => {
     story.press('ok');

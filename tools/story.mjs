@@ -1,10 +1,10 @@
 /**
- * Makes, measures and stores the levels of the story. See docs/modes.md.
+ * Makes, measures and stores the levels of the story. See docs/story.md.
  *
  *   node tools/story.mjs make <map> [--count 6] [--seed 1] [--nr 3]   candidates for each place of a world, best first
  *   node tools/story.mjs keep <map> <nr> <seed> "<name>"             one of them becomes level <nr>
  *   node tools/story.mjs check                                        which stored levels no longer work
- *   node tools/story.mjs renew [<map>]                                new best runs for levels that still can be beaten
+ *   node tools/story.mjs renew [<map>]                                new best runs for the broken ones, or for all of one world
  *
  * Look at the candidates at /tools/story.html while the dev server runs.
  */
@@ -56,7 +56,7 @@ if (what === 'make') {
     for (const [i, s] of stages.entries()) {
       const fine = works(s);
       if (!fine) { broken++; console.log(`${s.id} "${s.name}": its best run no longer works${solve({ ...s.level, proof: undefined }).solved ? '' : ', and there is no other way'}`); }
-      if (what === 'renew') { const { proof, ...level } = s.level; stages[i] = stageOf(map, i + 1, s.name, fine ? s.level : level, options.tries); console.log(`${s.id}: ${unpack(proof).length} → ${unpack(stages[i].level.proof).length} ticks`); }
+      if (what === 'renew' && (!fine || words.length)) { const { proof, ...level } = s.level; stages[i] = stageOf(map, i + 1, s.name, fine ? s.level : level, options.tries); console.log(`${s.id}: ${unpack(proof).length} → ${unpack(stages[i].level.proof).length} ticks`); }
     }
     if (what === 'renew' && stages.length) store(map, stages);
   }

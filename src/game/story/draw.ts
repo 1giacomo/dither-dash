@@ -96,13 +96,6 @@ export function drawClock(g: CanvasRenderingContext2D, race: Race, tick: number,
   drawText(g, aim, x + w - 3, 6, COLOR.dim, 1, 'right');
 }
 
-/** The name of the level, while one looks around. */
-export function drawName(g: CanvasRenderingContext2D, name: string): void {
-  const w = textWidth(name, 2) + 16, x = Math.round((WIDTH - w) / 2);
-  box(g, x, 20, w, 20);
-  drawText(g, name, WIDTH / 2, 25, COLOR.ink, 2, 'center');
-}
-
 /** How long the halfway time stays, in ticks. */
 const SPLIT = 80;
 /** Halfway, above the head: how far ahead or behind. */

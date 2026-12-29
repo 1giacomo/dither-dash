@@ -5,7 +5,7 @@ import type { Stage } from '../stage';
 import { fastest } from './polish';
 import { measure, type Measure } from './measure';
 
-/** Making the levels of the story. Used by `tools/story.mjs`, never by the game. See docs/modes.md. */
+/** Making the levels of the story. Used by `tools/story.mjs`, never by the game. See docs/story.md. */
 
 export interface Candidate { map: string; nr: number; seed: number; level: Level; measure: Measure }
 

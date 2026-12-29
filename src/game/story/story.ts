@@ -1,10 +1,11 @@
 import type { CharacterDef, SimEvent, View } from '../../core/types';
 import type { PadPress } from '../../motion/gamepad';
 import type { Game } from '../game';
+import { Effects } from '../effects';
 import { layOut, openPlaces, Walker, type Journey, type World } from './board';
 import { cameraFor, dotAt, drawBoard, onLeaf, placeAt, type PlaceState } from './board-draw';
 import { DAY, dayOf, type Day } from './daily';
-import { drawClock, drawGhost, drawName, drawResult, drawSplit } from './draw';
+import { drawClock, drawGhost, drawResult, drawSplit } from './draw';
 import { gap, seconds } from './medals';
 import type { Progress } from './progress';
 import { Race } from './race';
@@ -27,16 +28,17 @@ export interface StoryOptions {
   /** Which day it is, and how its level comes about. */
   today(): Date;
   build(day: Day): Promise<Stage>;
-  /** Back to where the mode was started from. */
-  onLeave(): void;
 }
+
+/** A key or a button, by what it means here. */
+export type StoryPress = PadPress | 'ghost';
 
 /** ms to look at a fall before the next try. */
 const AFTER_DEATH = 650;
 /** Seconds until a win can be left: whoever still presses jump at the flag has not read anything yet. */
 const READ = 0.6;
-/** Seconds the name of a level stays, and how fast the board follows you (share of the way per second). */
-const NAME = 1.8, FOLLOW = 7;
+/** How fast the board follows you: share of the way per second. */
+const FOLLOW = 7;
 
 /** The story: a board of fixed levels, and one of them being played. */
 export class Story {
@@ -49,9 +51,10 @@ export class Story {
   private onToday = false;
   private today: { id: string; day: number; month: string; stage: Stage | null };
   private last = 0;
-  /** `game.time` when the level began, and when it was won. */
-  private began = 0;
+  /** `game.time` when the level was won. */
   private won = 0;
+  /** Dust, sparks and the name of the level, like in the other modes. */
+  private effects = new Effects();
   private again: ReturnType<typeof setTimeout> | undefined;
   private off: (() => void)[] = [];
   private calm = false;
@@ -71,6 +74,8 @@ export class Story {
       game.underlay((g, view) => this.drawBehind(g, view)),
       game.overlay((g, view) => this.draw(g, view)),
       game.on('sim', events => this.happened(events)),
+      // debug mode works on the level behind the board, and there things have to move
+      game.on('mode', mode => { if (!this.race) game.paused = mode === 'play'; }),
     ];
     this.toBoard();
   }
@@ -79,6 +84,9 @@ export class Story {
     for (const stop of this.off) stop();
     this.off = [];
     this.race = null;
+    this.wanted = null;
+    this.effects.clear();
+    this.o.game.paused = true; // whoever comes next begins when they are ready
   }
 
   private toBoard(): void {
@@ -119,11 +127,14 @@ export class Story {
     this.wanted = null;
     this.race = new Race(stage, progress.run(stage));
     game.mode = 'play';
+    // first, because the debug panel shows itself for a new level in a game that is paused
+    game.paused = false;
     // a copy, so that debug mode never changes the real one
     game.setLevel(structuredClone(stage.level));
     this.mark = markOf(stage.level);
-    this.began = game.time;
-    game.paused = false;
+    this.effects.clear();
+    this.effects.wipe(game.time);
+    this.effects.message(stage.name, game.time);
     announce(stage.name);
   }
   private mark = 0;
@@ -152,7 +163,9 @@ export class Story {
 
   private happened(events: SimEvent[]): void {
     const { game, progress, records, announce } = this.o, { race } = this;
-    if (!race || game.mode !== 'play') return;
+    if (!race) return;
+    this.effects.sim(events, game.character, game.time);
+    if (game.mode !== 'play') return;
     for (const e of events) {
       if (e.type === 'die') this.again = setTimeout(() => this.restart(), AFTER_DEATH);
       if (e.type !== 'finish') continue;
@@ -174,14 +187,14 @@ export class Story {
 
   // ── Keys, buttons, mouse ────────────────────────────────────────────────
 
-  /** What a key or a gamepad button does. True when it did something here. */
-  press(what: PadPress | 'ghost'): boolean {
+  /** What a key or a gamepad button does. True when it did something here. Otherwise it means what it always does. */
+  press(what: StoryPress): boolean {
     const { game, progress } = this.o;
     if (this.race) {
       const { result } = this.race, read = !!result && game.time - this.won > READ;
       if (what === 'select') this.restart();
       else if (what === 'ghost') progress.ghost = !progress.ghost;
-      else if (what === 'back' || what === 'start') this.toBoard();
+      else if (what === 'start') this.toBoard();
       else if (what === 'ok' && read) this.goOn();
       else return false;
       return true;
@@ -191,7 +204,6 @@ export class Story {
     } else if (what === 'up') this.onToday = true;
     else if (what === 'down') this.onToday = false;
     else if (what === 'ok') this.choose();
-    else if (what === 'back' || what === 'start') { this.o.onLeave(); return true; }
     else return false;
     if (what !== 'ok') this.say();
     return true;
@@ -249,13 +261,13 @@ export class Story {
   private draw(g: CanvasRenderingContext2D, view: View): void {
     const { game, progress, records, hints } = this.o, { race } = this;
     this.calm = view.calm;
-    if (!race) { this.drawTheBoard(g); return; }
+    if (!race) { if (game.mode === 'play') this.drawTheBoard(g); return; }
+    this.effects.draw(g, view);
     if (game.mode !== 'play') return;
     const { tick, player } = game.world;
     drawClock(g, race, tick, this.fair);
     if (progress.ghost && !race.result) drawSplit(g, race, tick, player, view);
     if (race.result) drawResult(g, race, records.best(race.stage), game.time - this.won, view, (x, y) => hints.won(g, x, y));
-    else if (game.time - this.began < NAME) drawName(g, race.stage.name);
   }
 
   private drawTheBoard(g: CanvasRenderingContext2D): void {
