@@ -1124,5 +1124,5 @@ describe('in a room full of moving things', () => {
     expect(problems.slice(0, 5)).toEqual([]);
     expect(ticks).toBeGreaterThan(8000);
     expect(crushes).toBeGreaterThan(0);
-  }, 30000);
+  });
 });

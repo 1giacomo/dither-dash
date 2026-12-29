@@ -41,5 +41,5 @@ describe('every map', () => {
     const text = JSON.stringify(generate({ map, seed: 5, difficulty: 0.6 }));
     expect(parseLevel(text)).toEqual({ level: JSON.parse(text), fixed: 0 });
     problems(JSON.parse(text));
-  }, 30_000);
+  });
 });
