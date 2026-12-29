@@ -57,7 +57,7 @@ game.underlay(() => notice(game.mode === 'play' ? game.world : null));
 game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
-const story = new StoryMode({ game, announce: text => { $('#announce').textContent = text; } });
+const story = new StoryMode({ game, announce: text => { $('#announce').textContent = text; }, away: () => menu.open });
 const modes: Partial<Record<ModeId, Mode>> = { infinite: flow, story };
 let mode: Mode = flow;
 const modeId = () => (Object.keys(modes) as ModeId[]).find(id => modes[id] === mode)!;

@@ -23,6 +23,8 @@ export interface StoryOptions {
   announce(text: string): void;
   /** Draws what the keys do, around this point or ending there. */
   hints: Record<'board' | 'won', (g: CanvasRenderingContext2D, x: number, y: number) => void>;
+  /** The menu is open in front of it. */
+  away(): boolean;
   /** Practice help is on right now, so nothing counts. */
   helped(): boolean;
   /** Which day it is, and how its level comes about. */
@@ -109,7 +111,12 @@ export class Story {
     const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()]!;
     const today: Story['today'] = { id: day.id, day: date.getDate(), month, stage: null };
     this.o.progress.forgetKeys(day.id, DAY);
-    this.o.build(day).then(stage => { today.stage = stage; if (this.wanted === day.id && !this.race) this.play(stage); }, error => console.error(error));
+    this.o.build(day).then(stage => {
+      today.stage = stage;
+      if (this.wanted !== day.id || this.race) return;
+      // whoever went to the menu or into debug mode meanwhile chooses again: nothing may run behind their back
+      if (this.o.away() || this.o.game.mode !== 'play') this.wanted = null; else this.play(stage);
+    }, error => console.error(error));
     return today;
   }
   /** Somebody chose the level of the day before it was built. */

@@ -26,6 +26,8 @@ const HELD: readonly StoryPress[] = ['left', 'right'];
 export interface StoryModeOptions {
   game: Game;
   announce(text: string): void;
+  /** The menu is open in front of it. */
+  away(): boolean;
 }
 
 export class StoryMode implements Mode {
@@ -37,9 +39,7 @@ export class StoryMode implements Mode {
     const { game } = o, progress = new Progress(load().story, story => save({ story }));
     this.story = new Story({
       game, progress, worlds: JOURNEY, records: new LocalRecords(stage => progress.run(stage)), characters: roster.all,
-      announce: o.announce,
-      // the practice flag says so on the game itself, once it is there
-      helped: () => (game as { practising?: boolean }).practising === true,
+      announce: o.announce, away: o.away, helped: () => game.practising,
       today: () => new Date(), build: dayStage,
       hints: {
         board: (g, x, y) => drawHints(g, [cap('jump', 'play')], x, y, 'right'),

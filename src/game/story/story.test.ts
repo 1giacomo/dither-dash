@@ -44,7 +44,7 @@ const open = (more: Partial<StoryOptions> = {}) => {
   const progress = new Progress(disk, s => { disk = JSON.parse(JSON.stringify(s)); });
   story = new Story({
     game: game as unknown as Game, worlds: JOURNEY, progress, records: new LocalRecords(s => progress.run(s)), characters: [],
-    announce: t => { said.push(t); }, helped: () => helped, today: () => new Date(2026, 11, 29), build: async () => daily,
+    announce: t => { said.push(t); }, away: () => false, helped: () => helped, today: () => new Date(2026, 11, 29), build: async () => daily,
     hints: { board() {}, won() {} }, ...more,
   });
   story.enter();
@@ -60,7 +60,7 @@ afterEach(() => { story.leave(); vi.useRealTimers(); });
 describe('the story', () => {
   it('does not build the level of the day before somebody enters', () => {
     const build = vi.fn(async () => daily), progress = new Progress(undefined, () => {});
-    const other = new Story({ game: game as unknown as Game, worlds: JOURNEY, progress, records: new LocalRecords(s => progress.run(s)), characters: [], announce() {}, helped: () => false, today: () => new Date(2026, 11, 29), build, hints: { board() {}, won() {} } });
+    const other = new Story({ game: game as unknown as Game, worlds: JOURNEY, progress, records: new LocalRecords(s => progress.run(s)), characters: [], announce() {}, away: () => false, helped: () => false, today: () => new Date(2026, 11, 29), build, hints: { board() {}, won() {} } });
     expect(build).not.toHaveBeenCalled();
     other.enter();
     expect(build).toHaveBeenCalledOnce();
@@ -152,6 +152,21 @@ describe('what does not count', () => {
 });
 
 describe('the level of the day', () => {
+  it('does not begin behind the menu or in debug mode, but waits to be chosen again', async () => {
+    for (const where of ['menu', 'debug']) {
+      story.leave();
+      let ready!: (stage: Stage) => void, menu = false;
+      open({ build: () => new Promise(done => { ready = done; }), away: () => menu });
+      story.press('up'); story.press('ok');
+      if (where === 'menu') menu = true; else game.mode = 'edit';
+      ready(daily);
+      await Promise.resolve();
+      expect([story.race, game.paused], where).toEqual([null, true]);
+      menu = false; game.mode = 'play';
+      story.press('ok');
+      expect(story.race!.stage, where).toBe(daily);
+    }
+  });
   it('is up in the corner, and has its own times', async () => {
     await vi.advanceTimersByTimeAsync(1);
     story.press('up');
