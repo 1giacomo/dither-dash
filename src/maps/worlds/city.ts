@@ -6,7 +6,7 @@ import { dots, ease, once, paint, px, slip, sprite, trouble, wrap, type G } from
 
 /** T.sky: night, indigo, purple, haze, neon pink, lit windows, dull teal, moon. */
 type Sky = [string, string, string, string, string, string, string, string];
-const HOTEL = { x: 452, y: 84 };
+const HOTEL = { x: 330, y: 74 };
 
 /** One row of houses. `lit` is the share of windows somebody is still awake behind. */
 function houses(g: G, seed: number, wall: string, edge: string, window: string, low: number, high: number, lit: number): void {
@@ -35,14 +35,21 @@ export function backdrop(g: G): void {
   houses(g, 20, purple, haze, haze, 176, 116, 0.35);
   houses(g, 41, indigo, purple, amber, 218, 150, 0.16);
   // the house behind the neon sign. Hardly anybody is awake there, so that the letters stand out
-  px(g, night, 262, 142, 132, 146);
-  px(g, purple, 262, 142, 132, 1);
-  for (let y = 150; y < 284; y += 9) for (let x = 268; x < 388; x += 8) if (noise(x, y) < 0.07) px(g, noise(y, x) > 0.7 ? teal : amber, x, y, 4, 5);
+  px(g, night, 138, 112, 146, 176);
+  px(g, purple, 138, 112, 146, 1);
+  for (let y = 120; y < 256; y += 9) for (let x = 144; x < 280; x += 8) if (noise(x, y) < 0.07) px(g, noise(y, x) > 0.7 ? teal : amber, x, y, 4, 5);
   houses(g, 63, night, purple, amber, 262, 214, 0.1);
+  for (const x of [10, 58, 108]) { // what the house on the left stands on
+    px(g, night, x, 160, 12, 96);
+    px(g, haze, x, 160, 2, 96);
+    px(g, purple, x + 2, 160, 5, 96);
+    px(g, night, x - 3, 160, 18, 5);
+    px(g, night, x - 3, 250, 18, 6);
+  }
   px(g, night, HOTEL.x - 3, HOTEL.y - 4, 17, 67);
   px(g, teal, HOTEL.x - 3, HOTEL.y - 4, 17, 1);
   px(g, teal, HOTEL.x - 3, HOTEL.y + 62, 17, 1);
-  for (let i = 0; i < 5; i++) dots(g, pink, 0.2 - i * 0.04, 262, 143 + i * 8, 132, 8); // its light on the wall
+  for (let i = 0; i < 5; i++) dots(g, pink, 0.2 - i * 0.04, 138, 113 + i * 8, 146, 8); // its light on the wall
 }
 
 const blimp = once(() => sprite(74, 30, g => {
@@ -71,6 +78,6 @@ export function scene(g: G, { time, calm }: View): void {
   if (bad !== null) for (let i = 0; i < 3; i++) slip(g, HOTEL.x - 10, HOTEL.y + Math.floor(noise(bad, i + 3) * 58), 34, 3, (noise(bad, i + 6) - 0.5) * 18);
   for (let i = 0; i < 7; i++) {
     const beat = calm ? 0 : Math.floor(time / (4 + i) + i * 0.4);
-    px(g, noise(i, beat) > 0.5 ? amber : night, 268 + Math.floor(noise(i, 30) * 15) * 8, 150 + Math.floor(noise(i, 31) * 9) * 9, 4, 5);
+    px(g, noise(i, beat) > 0.5 ? amber : night, 144 + Math.floor(noise(i, 30) * 17) * 8, 120 + Math.floor(noise(i, 31) * 14) * 9, 4, 5);
   }
 }

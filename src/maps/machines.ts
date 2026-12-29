@@ -4,7 +4,7 @@ import { evolve, generate, solve } from '../generator';
 import { proceed } from '../generator/solve';
 import { faults } from '../generator/testing';
 import { calmStart } from '../generator/trouble';
-import { landmarksOf, pieceDef } from '../pieces';
+import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { MAPS } from '.';
 
 const bare = (map: MapDef, start: Tile, goal: Tile, short = false): Level => ({ mapId: map.id, seed: 1, difficulty: 0.5, start, goal, pieces: landmarksOf(map, short) });
@@ -35,6 +35,15 @@ export const checkMachines = (part: number, of: number): void => MAPS.filter((_,
       }, { maxStates: 4000 }).solved) || solve(level).solved;
     });
     expect(gets).toBe(true);
+  });
+  it('stays when a level gets easier, also where somebody died in it', () => {
+    const level = generate({ map, seed: 3, difficulty: 0.4 }), wanted = own(level);
+    const deaths = level.pieces.filter(p => pieceDef(p.type).home).flatMap(p => occupied(p)).map(o => ({ x: o.x + o.w / 2, y: o.y + 4 }));
+    expect(own(evolve(level, 'easier', 5, { deaths }))).toEqual(wanted);
+    // nothing in the generator's way: it has to repair this one first
+    const broken = { ...level, pieces: level.pieces.filter(p => pieceDef(p.type).home) };
+    delete broken.proof; delete broken.teams;
+    expect(own(evolve(broken, 'easier', 5))).toEqual(wanted);
   });
   it('is part of every level: new ones, harder ones and easier ones', () => {
     const [full, short] = [false, true].map(s => own(bare(map, map.starts[0]!, map.goals[0]!, s)));

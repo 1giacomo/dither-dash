@@ -27,7 +27,7 @@ A map has a theme: sky, ground, material. While drawing, read it from `T`:
 | `T.outline` | Dark rim around pieces and characters. Needed on bright skies. |
 | `T.void`, `T.voidSpark` | The deadly void. |
 
-`T.material` is what things are made of: rock, sandstone, tile, wood, cloud, brick, metal. It changes the texture of ground, platforms and blocks, never their shape.
+`T.material` is what things are made of: rock, sandstone, tile, wood, cloud, brick, metal, candy, window, earth. It changes the texture of ground, platforms and blocks, never their shape.
 
 Read `T` inside drawing functions only, never at the top of a file: it changes with the map.
 Check every new piece in a dark world and in a bright one: `/design.html?theme=clouds`.
