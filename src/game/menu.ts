@@ -8,9 +8,8 @@ import type { PadPress } from '../motion/gamepad';
 import { capsFor, CONTROLS, padCap, type ControlName } from './controls';
 import { nextTo } from './focus';
 import { MenuScene } from './menu-scene';
+import { MODES, type ModeId } from './modes';
 
-/** One of the big buttons at the bottom of the board. */
-export interface MenuMode { id: string; name: string; does: string; /** Not there yet: can be seen, but not started. */ later?: boolean }
 export interface MenuOptions {
   /** Everybody who can be chosen, and how many there are in all. */
   people(): { mine: readonly CharacterDef[]; all: number };
@@ -19,8 +18,10 @@ export interface MenuOptions {
   maps(root: HTMLElement, onPick: (map: MapDef) => void, onLook: (name: string) => void): { destroy(): void };
   /** The world to stand in. */
   map(): MapDef;
-  modes: readonly MenuMode[];
-  onMode(id: string): void;
+  /** What is being played. stays: it goes on right where it was left. null = nothing yet. */
+  current(): { id: ModeId; stays: boolean } | null;
+  /** Start this one, or go on with it. */
+  onMode(id: ModeId): void;
   onDebug(): void;
   /** Back to the game, if there is one. */
   onClose(): void;
@@ -155,8 +156,7 @@ export class Menu {
   /** What Start does: the golden button. */
   private get main(): HTMLButtonElement { return this.root.querySelector('.modes .primary')!; }
 
-  /** started: there is a game to go back to. */
-  show(started = false): void {
+  show(): void {
     if (this.open) return;
     this.open = true;
     this.box.hidden = false;
@@ -164,22 +164,18 @@ export class Menu {
     this.fit();
     const { options, scene } = this;
     scene.map = options.map(); scene.character = options.character();
-    const button = (name: string, does: string, act: () => void, primary: boolean, later = false) => {
+    this.part('.modes').replaceChildren(...MODES.map(mode => {
       const el = document.createElement('button');
-      el.className = primary ? 'button primary' : 'button';
-      el.append(name);
-      if (later) { const soon = document.createElement('small'); soon.textContent = 'later'; el.append(' ', soon); }
-      el.title = does; el.disabled = later;
-      el.onclick = act;
+      el.dataset.mode = mode.id;
+      el.title = mode.text;
+      el.disabled = !!mode.soon;
+      el.onclick = () => { this.hide(); options.onMode(mode.id); };
       return el;
-    };
-    this.part('.modes').replaceChildren(
-      ...(started ? [button('Keep playing', '', () => options.onClose(), true)] : []),
-      ...options.modes.map((m, i) => button(m.name, m.does, () => { this.hide(); options.onMode(m.id); }, !started && i === 0, m.later)),
-    );
+    }));
+    this.what();
     this.who = options.characters(this.part('[data-slot=characters]'), c => { scene.pick(c, this.time); this.name(c); });
     this.name(options.character());
-    this.where = options.maps(this.part('[data-slot=maps]'), map => { scene.map = map; },
+    this.where = options.maps(this.part('[data-slot=maps]'), map => { scene.map = map; this.what(); },
       name => words(this.part('[data-words=where]'), [['Where?', COLOR.dim], [name, COLOR.gold]]));
     this.main.focus();
     let last = performance.now();
@@ -210,6 +206,17 @@ export class Menu {
     this.name(c);
   }
 
+  /** The ways to play. Gold is what goes on, or what to begin with. */
+  private what(): void {
+    const now = this.options.current();
+    for (const mode of MODES) {
+      const el = this.part(`[data-mode=${mode.id}]`), main = mode.id === (now?.id ?? MODES[0]!.id);
+      el.className = main ? 'button primary' : 'button';
+      el.textContent = main && now?.stays ? 'Keep playing' : mode.name;
+      const more = mode.soon ? 'later' : main && now?.stays ? mode.name : '';
+      if (more) { const small = document.createElement('small'); small.textContent = more; el.append(' ', small); }
+    }
+  }
   private name(c: CharacterDef): void {
     const { mine, all } = this.options.people();
     words(this.part('[data-words=who]'), [['Who?', COLOR.dim], [c.name, COLOR.gold], ...(mine.length < all ? [[`${mine.length}/${all}`, COLOR.dim] as const] : [])],

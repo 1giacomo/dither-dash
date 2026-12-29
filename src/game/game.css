@@ -33,6 +33,7 @@ body { height: 100dvh; overflow: hidden; }
 .menu .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .menu .modes .button { min-height: 44px; padding: 0 20px; }
 .menu .modes small { color: var(--dim); }
+.menu .modes .primary small { color: inherit; font-weight: 400; }
 .menu .keys { margin: 0; padding: 8px 0; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: end; --cap: 3; }
 .menu .keys div { display: grid; gap: 6px; }
 .menu .keys dt { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }

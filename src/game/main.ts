@@ -12,6 +12,8 @@ import { inHand } from './controls';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
+import type { Mode, ModeId } from './modes';
+import { roster } from './roster';
 import { load, save } from './storage';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -34,30 +36,44 @@ const gamepads = new Gamepads({
     if (playing && game.mode === 'play' && !menu.open) openMenu();
   },
 });
-const game = new Game(canvas, CHARACTERS.find(c => c.id === saved.character) ?? CHARACTERS[0]!, together(keyboard, gamepads));
+const game = new Game(canvas, roster.mine().find(c => c.id === saved.character) ?? CHARACTERS[0]!, together(keyboard, gamepads));
 const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 mountEditor(game, $('#editor'));
 
+/** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
+const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };
+let mode: Mode = flow;
+const modeId = () => (Object.keys(modes) as ModeId[]).find(id => modes[id] === mode)!;
+/** False when there is no such mode yet. */
+const playMode = (id: ModeId): boolean => {
+  const next = modes[id];
+  if (!next) return false;
+  if (next !== mode) {
+    mode.leave(); mode = next; mode.enter();
+    // it brings its own level, on the chosen map if it is Infinite
+    started = true; mapChanged &&= mode !== flow;
+  }
+  save({ mode: id });
+  return true;
+};
+
+/** started: there is a game to go back to. mapChanged: Infinite has to go somewhere else. */
 let started = false, mapChanged = false;
 const begin = async () => {
-  const fresh = !started || mapChanged;
-  started = true; mapChanged = false;
+  const fresh = mode === flow && (!started || mapChanged);
+  started = true; mapChanged &&= !fresh;
   gamepads.release();
   canvas.focus();
   if (fresh) void flow.skip();
-  while (flow.pending) await flow.pending; // the picture stands still until the newest level is ready
+  while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
-const MODES = [
-  { id: 'infinite', name: 'Infinite', does: '' }, { id: 'story', name: 'Story', does: '' },
-  { id: 'gallery', name: 'Gallery', does: '', later: true }, { id: 'multiplayer', name: 'Multiplayer', does: '', later: true },
-];
 const menu = new Menu($('#menu'), {
-  people: () => ({ mine: CHARACTERS, all: CHARACTERS.length }),
+  people: () => ({ mine: roster.mine(), all: roster.all.length }),
   character: () => game.character,
   characters: (root, onPick) => mountCharacterSelect(root, {
-    all: CHARACTERS, mine: () => CHARACTERS, current: game.character.id,
+    all: roster.all, mine: roster.mine, current: game.character.id,
     onPick: c => { game.character = c; save({ character: c.id }); onPick(c); },
   }),
   maps: (root, onPick, onLook) => mountMapSelect(root, {
@@ -70,26 +86,28 @@ const menu = new Menu($('#menu'), {
     },
   }),
   map: () => mapById(flow.mapId ?? game.level.mapId),
-  modes: MODES,
-  onMode: () => { game.mode = 'play'; void begin(); },
+  current: () => (started ? { id: modeId(), stays: mode !== flow || !mapChanged } : null),
+  onMode: id => { if (!playMode(id)) return; game.mode = 'play'; void begin(); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const openMenu = () => { game.paused = true; gamepads.release(); menu.show(started); };
+const openMenu = () => { game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
+
+roster.onChange(() => menu.update());
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
-  if (game.paused && flow.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
+  if (game.paused && mode.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
   if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
-  if (e.code === 'KeyR') flow.restart();
-  if (e.code === 'KeyN') void flow.skip();
-  const pick = CHARACTERS[Number(e.key) - 1];
+  if (e.code === 'KeyR') mode.restart();
+  if (e.code === 'KeyN') mode.skip?.();
+  const pick = roster.mine()[Number(e.key) - 1];
   if (pick) { game.character = pick; save({ character: pick.id }); }
 });
 
@@ -103,9 +121,9 @@ const askGamepads = () => {
   for (const what of gamepads.pressed()) {
     if (menu.open) { menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
-    if (game.mode !== 'play' || (game.paused && flow.pending)) continue;
-    if (what === 'select') flow.restart();
-    if (what === 'r3') void flow.skip();
+    if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
+    if (what === 'select') mode.restart();
+    if (what === 'r3') mode.skip?.();
   }
 };
 
@@ -113,4 +131,4 @@ openMenu();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow });
+Object.assign(window, { game, flow, playMode });
