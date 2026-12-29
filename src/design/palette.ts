@@ -13,8 +13,14 @@ export const COLOR = {
   dim: '#c9a99f',       // quiet text
   panel: '#1f111b',     // panels
   line: '#4a2b3c',      // hairlines
-  // Only for characters. Six that are far apart from each other, and that keep their distance from
-  // the skies and the ground of all twelve maps, danger red and goal gold. Orange, yellow and warm pink cannot.
+  // The six in the game, in natural colors. Their dark rim keeps them readable where the sky or the ground comes close.
+  fox: '#ec7430', foxShade: '#8a3418',
+  moss: '#7cb342', mossShade: '#3f6b24',
+  bat: '#b58f7c', batShade: '#785a4e',
+  radio: '#4f97d6', radioShade: '#28548c',
+  puffer: '#d2b04a', pufferShade: '#80602a',
+  tiger: '#ff9d3a', tigerShade: '#c4601c',
+  // Neon, for the drafts in src/characters/cast that are not in the game
   mint: '#10f5bd', mintShade: '#0f806b',
   blue: '#1482ff', blueShade: '#1646b4',
   green: '#3cd214', greenShade: '#1b7a24',

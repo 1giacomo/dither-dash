@@ -250,7 +250,7 @@ export type StepPlayer = (
 export interface CharacterDef {
   id: string;
   name: string;
-  /** Main and shadow colour. Cool colours: nothing else on screen is cool. */
+  /** Main and shadow colour. The dark rim, not the colour, keeps a character apart from the world. */
   color: string;
   shade: string;
   /** (x, y) is the top-left of the collision box. */

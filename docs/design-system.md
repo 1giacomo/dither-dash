@@ -10,7 +10,7 @@ See it live at `/design.html`. The style comes from the dithered sunset: hard pi
 |---|---|
 | Danger | `red` and `crimson` with near-white `ink` tips or sparks. No world uses this red for its ground, except the sunset. |
 | The goal | `gold` and `ink`, with light around it. |
-| You | One of the character colors (`pink`, `mint`, `violet`, `blue`, `green`, `lilac`), bright, with a dark outline in `T.outline`. A test keeps each of them apart from every world's sky and ground, from danger and goal, and from each other. |
+| You | A natural color of your own (`fox`, `moss`, `bat`, `radio`, `puffer`, `tiger`), always with a dark outline in `T.outline`. The outline does the work where the sky or the ground has a similar color. A test keeps every character far apart from that outline, and from each other. |
 | Machines | Gadgets: `gold` and `ink` shapes on a dark body. |
 
 ## Different in every world (`src/design/theme.ts`)

@@ -38,7 +38,7 @@ const FACE = {
 };
 
 export const moss: Creature = {
-  id: 'moss', name: 'Moss', color: COLOR.mint, shade: COLOR.mintShade,
+  id: 'moss', name: 'Moss', color: COLOR.moss, shade: COLOR.mossShade,
   offset: 1.3, back: 2, onWall: 2,
   legs: {
     walk: { stride: 12, stance: 6, lift: 1 },

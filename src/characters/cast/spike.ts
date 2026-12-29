@@ -24,7 +24,7 @@ const ROUND = 6.4, HMPH = 2.6, PEEK = 3.7, HUFF = 4.4, DONE = 5.5;
 
 /** A pufferfish that takes everything personally. Its size is a wrong number half of the time. */
 export const spike: Creature = {
-  id: 'spike', name: 'Spike', color: COLOR.green, shade: COLOR.greenShade, offset: 17.3, back: 4, onWall: 3,
+  id: 'spike', name: 'Spike', color: COLOR.puffer, shade: COLOR.pufferShade, offset: 17.3, back: 4, onWall: 3,
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 6, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide';

@@ -6,34 +6,30 @@ import { chain, eye, now, slip, step, wave, type Mood } from './kit';
 
 /** A very small tiger that practises its roar. The roar scares off its own stripes: they are scan lines, and loose. */
 const HEAD = [
-  '.aaa.....aaa.',
-  'aeeaa...aaeea',
-  'aeeaaaaaaaeea',
-  '.aaaaaaaaaaa.',
-  'aaaaaaaaaaaaa',
-  'aaaaaaaaaaaaa',
-  'aaaaaaaaaaaaa',
-  'aaaaaaaaaaaaa',
-  'aaaaawwwwaaaa',
-  'waaawwwwwwaaw',
-  '.wwwwwwwwwww.',
-  '...wwwwwww...',
+  '.aa.....aa.',
+  'aeea...aeea',
+  '.aaaaaaaaa.',
+  'aaaaaaaaaaa',
+  'aaaaaaaaaaa',
+  'aaaaaaaaaaa',
+  'aaaawwwaaaa',
+  'waawwwwwaaw',
+  '.wwwwwwwww.',
+  '..wwwwwww..',
 ];
 const BODY = [
-  '..aaaaaaaa..',
-  '.aaaaaaaaaa.',
-  'aaaaaaaaaaaa',
-  'aaaaaaaaaaaa',
-  'baaaaaaaaaww',
-  'cbaaaaaaawww',
-  '.cbbbbbwwww.',
+  '.aaaaaaa..',
+  'aaaaaaaaa.',
+  'aaaaaaaaaa',
+  'baaaaaaaww',
+  '.cbbbbwww.',
 ];
-const PAW = ['aaa', 'aaa'], FAR = ['eee', 'eee'];
+const PAW = ['aa', 'aa'], FAR = ['ee', 'ee'];
 const WALK: Gait = { stride: 12, stance: 6, lift: 2 }, RUN: Gait = { stride: 28, stance: 8, lift: 3 };
-/** Where the stripes belong: x, y, length. The first five are on the head. */
+/** Where the stripes belong: x, y, length. The first five are on the head, counted from its top. */
 const STRIPES: readonly (readonly [number, number, number])[] = [
-  [1, -4, 5], [2, -2, 3], [-3, 0, 2], [8, 0, 2], [-3, 2, 3],
-  [-6, 6, 4], [-7, 8, 5], [-6, 10, 3], [0, 7, 3],
+  [3, 2, 3], [-1, 4, 2], [8, 4, 2], [-1, 6, 2], [8, 6, 2],
+  [-5, 7, 3], [-6, 9, 4], [-4, 11, 2], [-1, 8, 2],
 ];
 /** Where they lie when they are off. */
 const HEAP: readonly (readonly [number, number])[] = [[-15, 13], [-9, 13], [-20, 13], [-12, 11], [-17, 11]];
@@ -71,7 +67,7 @@ function strayed(pose: Pose, i: number): [number, number] {
 }
 
 export const raw: Creature = {
-  id: 'raw', name: 'Raw', color: COLOR.lilac, shade: COLOR.lilacShade, offset: 21.2, back: 0,
+  id: 'raw', name: 'Raw', color: COLOR.tiger, shade: COLOR.tigerShade, offset: 21.2, back: 0,
   legs: { walk: WALK, run: RUN, front: 6, stand: [0, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', t = pose.clock % ROUND;
@@ -81,19 +77,19 @@ export const raw: Creature = {
 
     // the tail stands up like a flag, unless there is nothing to be proud of
     const proud = bare ? -0.1 : sliding ? 1.3 : move === 'run' ? 0.35 : 1.1 + pose.rise * 0.9;
-    const tail = chain(-6, 8 - up + down, 6, 1.7, i => proud + (i > 3 ? 0.5 : 0) + 0.28 * wave(pose, move === 'run' || roar ? 2 : 0.6, -i * 0.12));
-    for (const [i, [x, y]] of tail.entries()) f.stamp(['aa', i === 5 ? 'aa' : 'ba'], Math.round(x), Math.round(y));
+    const tail = chain(-5, 9 - up + down, 5, 1.5, i => proud + (i > 3 ? 0.5 : 0) + 0.28 * wave(pose, move === 'run' || roar ? 2 : 0.6, -i * 0.12));
+    for (const [i, [x, y]] of tail.entries()) f.stamp(['aa', i === 4 ? 'aa' : 'ba'], Math.round(x), Math.round(y));
 
     // four stubby legs
-    const hips = [-6, 2, -4, 5], paws = hips.map((hip, i) => step(pose, hip, [0.5, 0, 0, 0.5][i]!, WALK, RUN));
-    if (move === 'run') { paws[0] = step(pose, -6, 0.1, WALK, RUN); paws[1] = step(pose, 1, 0.6, WALK, RUN); paws[3] = step(pose, 3, 0.5, WALK, RUN); }
+    const hips = [-5, 1, -3, 5], paws = hips.map((hip, i) => step(pose, hip, [0.5, 0, 0, 0.5][i]!, WALK, RUN));
+    if (move === 'run') { paws[0] = step(pose, -5, 0.1, WALK, RUN); paws[1] = step(pose, 0, 0.6, WALK, RUN); paws[3] = step(pose, 3, 0.5, WALK, RUN); }
     if (air) for (const [i, paw] of paws.entries()) { paw.x += i % 2 ? 1 : -2; paw.lift = i % 2 ? 2 : 0; }
     if (move === 'skid') for (const paw of paws) paw.x -= 2;
     for (const i of sliding ? [0, 2] : [0, 1, 2, 3]) leg(f, hips[i]! + 1, 10, paws[i]!, i < 2 ? FAR : PAW, 1, i < 2 ? SHADE : MAIN);
 
-    const b = new Frame(), hy = -6 - up + down + (bare || move === 'run' ? 1 : 0) + (sliding ? 1 : 0);
-    b.stamp(BODY, -7, 5 - up + down);
-    b.stamp(HEAD, -3, hy);
+    const b = new Frame(), hy = -3 - up + down + (bare || move === 'run' ? 1 : 0) + (sliding ? 1 : 0);
+    b.stamp(BODY, -6, 7 - up + down);
+    b.stamp(HEAD, -1, hy);
     const body = new Frame();
     body.add(f);
     body.add(b);
@@ -101,7 +97,7 @@ export const raw: Creature = {
     // the stripes: dark on the fur, light in the air, and a pale print where one is missing
     const lost = new Frame();
     for (const [i, [x, y, long]] of STRIPES.entries()) {
-      const [dx, dy] = strayed(pose, i), home = y - up + down + (i < 5 ? hy + 6 + up - down : 0);
+      const [dx, dy] = strayed(pose, i), home = y + (i < 5 ? hy : down - up);
       for (let k = 0; k < long; k++) {
         if ((dx || dy) && !bare && body.get(x + k, home)) b.set(x + k, home, SHADE);
         const px = x + k + dx, py = home + dy;
@@ -113,15 +109,15 @@ export const raw: Creature = {
     // the face
     const mood: Mood = move === 'hurt' ? 'dead' : move === 'win' ? 'happy' : roar || inhale || pose.blink ? 'shut' : sliding ? 'wide' : 'open';
     const look: [number, number] = bare ? [t % 0.8 < 0.4 ? -1 : 1, 1] : [1, move === 'jump' ? -1 : move === 'fall' || sliding ? 1 : 0];
-    for (const x of [-1, 5]) eye(b, x, hy + 4, 3, 4, mood, { look, pupil: [2, 3] });
-    if (bare) { b.stamp(['ee'], -2, hy + 8); b.stamp(['ee'], 7, hy + 8); }
-    b.stamp(['nn'], 3, hy + 8);
-    if (roar) b.stamp(['nnnnnn', 'nwnnwn', 'neeeen', '.nnnn.'], 1, hy + 8);
-    else b.stamp(bare || sliding ? ['.nn.', 'n..n'] : ['n..n', '.nn.'], 2, hy + 9);
+    for (const x of [1, 5]) eye(b, x, hy + 3, 3, 3, mood, { look, pupil: [2, 2] });
+    if (bare) for (const x of [0, 8]) b.stamp(['e'], x, hy + 7);
+    b.stamp(['n'], 4, hy + 6);
+    if (roar) b.stamp(['nnnnn', 'nwnwn', 'neeen', '.nnn.'], 2, hy + 6);
+    else b.stamp(bare || sliding ? ['.n.', 'n.n'] : ['n.n', '.n.'], 3, hy + 7);
     f.add(b);
     if (sliding) {
       // hangs from the wall by its claws
-      for (const y of [5, 9]) f.stamp(['.nnnnn', 'naaaaw', 'naaaaw', '.nnnnn'], 4, y);
+      for (const y of [7, 10]) f.stamp(['.nnnn', 'naaaw', '.nnnn'], 5, y);
     }
     lost.each((x, y, v) => { if (!f.get(x, y)) f.set(x, y, v); });
   },
