@@ -1,8 +1,8 @@
 import { HEIGHT, PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
 import { goalRect, pieceRect } from '../core/geometry';
 import type { Rect, View, World } from '../core/types';
-import { ditherPattern } from '../design/dither';
-import { COLOR } from '../design/palette';
+import { bayer } from '../design/dither';
+import { COLOR, rgb } from '../design/palette';
 
 /** px of light around the player, and around what glows by itself. */
 const LAMP = 46, GLOW = 11, FLAG = 18;
@@ -32,7 +32,27 @@ export function lights(world: World, view: View): Light[] {
 /** 0 = the level is lit as always, 1 = dark. `since`: seconds since this try began. */
 export const darkness = (since: number): number => Math.max(0, Math.min(1, (since - LIT) / CLOSING));
 
-let mask: CanvasRenderingContext2D | null = null;
+/** For each pixel of the level how much light it gets: 0 = none, EDGE.length = all. */
+const lit = new Uint8Array(WIDTH * HEIGHT);
+export function shine(list: readonly Light[], wider = 0): Uint8Array {
+  lit.fill(0);
+  // from the outside in, so that the brighter light wins where two meet
+  EDGE.forEach(([out], step) => { for (const { box, reach } of list) hole(box, reach + out + wider, step + 1); });
+  return lit;
+}
+/** Everything within `reach` of a box, in rows of whole pixels. */
+function hole(b: Rect, reach: number, step: number): void {
+  const x = Math.round(b.x), y = Math.round(b.y), w = Math.round(b.w), h = Math.round(b.h);
+  for (let row = Math.max(0, y - reach); row < Math.min(HEIGHT, y + h + reach); row++) {
+    const dy = row < y ? y - row : row >= y + h ? row - y - h + 1 : 0, dx = Math.floor(Math.sqrt(reach * reach - dy * dy));
+    const from = Math.max(0, x - dx), to = Math.min(WIDTH, x + w + dx);
+    if (from < to) lit.fill(step, row * WIDTH + from, row * WIDTH + to);
+  }
+}
+
+/** For each step of light the 8 × 8 pixels of the dither: is this one still dark? */
+const DITHER = [0, ...EDGE.map(([, amount]) => amount)].map(amount => Uint8Array.from({ length: 64 }, (_, i) => +(bayer(i & 7, i >> 3) >= amount)));
+let mask: { g: CanvasRenderingContext2D; picture: ImageData; pixels: Uint32Array; night: number } | null = null;
 
 /**
  * The lights go out. The dark is laid over the finished level with dithered
@@ -45,25 +65,12 @@ export function drawDark(g: CanvasRenderingContext2D, world: World, view: View, 
   if (!mask) {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH; canvas.height = HEIGHT;
-    mask = canvas.getContext('2d')!;
+    const own = canvas.getContext('2d')!, picture = own.createImageData(WIDTH, HEIGHT), pixels = new Uint32Array(picture.data.buffer);
+    picture.data.set([...rgb(COLOR.night), 255]);
+    mask = { g: own, picture, pixels, night: pixels[0]! };
   }
-  const m = mask, wide = Math.round((1 - dark) ** 2 * WIDTH);
-  m.globalCompositeOperation = 'source-over';
-  m.fillStyle = COLOR.night;
-  m.fillRect(0, 0, WIDTH, HEIGHT);
-  m.globalCompositeOperation = 'destination-out';
-  for (const { box, reach } of lights(world, view)) for (const [out, amount] of EDGE) {
-    m.fillStyle = amount >= 1 ? COLOR.night : ditherPattern(m, COLOR.night, amount);
-    hole(m, box, reach + out + wide);
-  }
-  g.drawImage(m.canvas, 0, 0);
-}
-
-/** Everything within `reach` of a box, in rows of whole pixels. */
-function hole(m: CanvasRenderingContext2D, b: Rect, reach: number): void {
-  const x = Math.round(b.x), y = Math.round(b.y), w = Math.round(b.w), h = Math.round(b.h);
-  for (let row = Math.max(0, y - reach); row < Math.min(HEIGHT, y + h + reach); row++) {
-    const dy = row < y ? y - row : row >= y + h ? row - y - h + 1 : 0, dx = Math.floor(Math.sqrt(reach * reach - dy * dy));
-    m.fillRect(x - dx, row, w + dx * 2, 1);
-  }
+  const { pixels, night } = mask, light = shine(lights(world, view), Math.round((1 - dark) ** 2 * WIDTH));
+  for (let y = 0, i = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++, i++) pixels[i] = DITHER[light[i]!]![(y & 7) * 8 + (x & 7)] ? night : 0;
+  mask.g.putImageData(mask.picture, 0, 0);
+  g.drawImage(mask.g.canvas, 0, 0);
 }
