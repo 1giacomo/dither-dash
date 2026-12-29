@@ -9,7 +9,7 @@ import { lessonLevels, READY, readyLevels, winning } from './ready';
 
 /**
  * `npm run levels` replaces those that no longer work, before they are checked.
- * `npm run levels -- --mode new-levels` builds all of them again.
+ * `npm run levels:new` builds all of them again.
  */
 const MODE = import.meta.env.MODE, BUILD = MODE === 'levels' || MODE === 'new-levels';
 /** What a new run begins with. */

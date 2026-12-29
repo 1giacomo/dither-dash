@@ -195,6 +195,14 @@ describe('the next level', () => {
       flow.choose();
       expect([prizeCount('stubborn'), game.level === now]).toEqual([0, true]);
     });
+    it('is not there in a lesson', async () => {
+      const game = fakeGame(), flow = new Flow(game as unknown as Game), lesson = { ...level(1), mapId: 'lesson-jump' };
+      game.level = lesson;
+      flow.begin({ ...newRun(), lessons: [] });
+      for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+      await answer('evolve', { ...lesson, pieces: [step(1)] });
+      expect([game.level.pieces.length, asked.some(a => a.what === 'other')]).toEqual([1, false]);
+    });
     it('can be made while the restart after a death is still due, and that one does not come on top', async () => {
       const { game, flow } = await stuck();
       game.die();

@@ -11,6 +11,10 @@ npm run dev
 
 Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 
+The title plays itself. Press any key and you take over right there, in that
+level: the first round of **Infinite**, which goes on for as many rounds as you
+can. Come back later and your character sleeps where you left it.
+
 | Key | Does |
 |---|---|
 | A D or ← → | Move |
@@ -20,7 +24,8 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | S or ↓ | Drop through thin platforms |
 | 1 2 3 | Change character |
 | R | Start again |
-| N | New scenario |
+| N | New scenario. Does not count as a round. On the title: a new run |
+| H | After help has come: another kind of help, or none |
 | Tab | Debug mode |
 | Esc | Menu and pause |
 
@@ -36,3 +41,8 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Menu, Options or + | Menu and pause |
 
 `npm run check` runs the type checker and the tests.
+
+`npm run levels` mends the levels that are there at once when the page opens
+(`src/game/ready.json`). Run it after changing maps, pieces or the movement: the
+tests say so when one of them can no longer be beaten. `npm run levels:new`
+builds all of them anew.

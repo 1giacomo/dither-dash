@@ -183,7 +183,7 @@ export class Flow {
   /** The help is there. Get another kind ready, for whoever wants that, or none. */
   private choice(before: Level, level: Level, deaths: readonly Vec[], was: Pick<Way, 'difficulty' | 'twist'>): void {
     const kind = kindOf(before, level), { difficulty } = this.rounds, { twist } = this;
-    if (!kind) return;
+    if (!kind || lessonOf(level.mapId)) return; // lessons get by without words
     const offer = this.offer = new Offer({ kind: 'help', level, difficulty, twist }, { kind: 'none', level: before, ...was });
     evolveAhead(before, 'easier', randomSeed(), { deaths, difficulty, help: otherKind(kind) })
       .then(other => offer.add({ kind: 'other', level: other, difficulty, twist }), () => {}); // then there is one less to choose from
