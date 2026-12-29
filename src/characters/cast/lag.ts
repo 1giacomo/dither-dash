@@ -22,6 +22,7 @@ const WALK: Gait = { stride: 12, stance: 6, lift: 1 }, RUN: Gait = { stride: 24,
 
 export const lag: Creature = {
   id: 'lag', name: 'Lag', ...COAT.dachshund, offset: 11.8, back: 8,
+  dance: { tempo: 2.4, steps: ['moonwalk', 'groove', 'chorus', 'hop'] },
   legs: { walk: WALK, run: RUN, front: 6, stand: [0, 6] },
   build(f, pose) {
     const { move } = pose, happy = move === 'win', still = move === 'idle' || happy;

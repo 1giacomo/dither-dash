@@ -13,6 +13,7 @@ const WALK: Gait = { stride: 22, stance: 11, lift: 3 }, RUN: Gait = { stride: 40
 
 export const jitter: Creature = {
   id: 'jitter', name: 'Jitter', ...COAT.ostrich, offset: 13.6, back: 2,
+  dance: { tempo: 2.9, steps: ['headbang', 'moonwalk', 'twist', 'hop'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [1, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', scared = air || move === 'slide' || move === 'hurt';

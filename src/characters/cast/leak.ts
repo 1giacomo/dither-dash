@@ -16,6 +16,7 @@ const FISH = [
 
 export const leak: Creature = {
   id: 'leak', name: 'Leak', ...COAT.goldfish, offset: 25.8, back: 3,
+  dance: { tempo: 1.6, steps: ['wave', 'step', 'sway', 'hop'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 9, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', r = 6.6;

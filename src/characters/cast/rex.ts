@@ -33,6 +33,7 @@ function coarse(f: Frame, size: number): Frame {
 
 export const rex: Creature = {
   id: 'rex', name: 'Rex', ...COAT.dinosaur, offset: 38.1, back: 3, onWall: 3,
+  dance: { tempo: 2.2, steps: ['stomp', 'groove', 'headbang', 'robot'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 32, stance: 10, lift: 4 }, front: 7, stand: [-1, 5] },
   build(out, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', f = new Frame();

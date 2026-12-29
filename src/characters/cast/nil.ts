@@ -34,6 +34,7 @@ const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 32,
 
 export const nil: Creature = {
   id: 'null', name: 'Null', ...COAT.greycat, offset: 1.7, back: 3,
+  dance: { tempo: 1.4, steps: ['limbo', 'sway', 'negative'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(f, pose) {
     const lying = pose.move === 'idle' || pose.move === 'win' || pose.move === 'hurt', breath = pose.stretch;

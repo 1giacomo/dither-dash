@@ -24,6 +24,7 @@ const HAIR = [
 
 export const heap: Creature = {
   id: 'heap', name: 'Heap', ...COAT.yak, offset: 23.4, back: 5,
+  dance: { tempo: 1.6, steps: ['headbang', 'sway', 'stomp', 'shuffle'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 10, lift: 3 }, front: 8, stand: [0, 7] },
   build(f, pose) {
     const { move } = pose, up = move === 'jump', down = move === 'fall', going = move === 'walk' || move === 'run';

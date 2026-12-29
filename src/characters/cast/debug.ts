@@ -18,6 +18,7 @@ const WALK: Gait = { stride: 14, stance: 7, lift: 1 }, RUN: Gait = { stride: 26,
 
 export const debug: Creature = {
   id: 'debug', name: 'Debug', ...COAT.anteater, offset: 41.3, back: 6,
+  dance: { tempo: 1.7, steps: ['step', 'headbang', 'limbo', 'wave'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
     const { move } = pose, sliding = move === 'slide', f = new Frame(), y = 3 - pose.bob + (pose.thud > 0.4 ? 2 : 0), air = move === 'jump' || move === 'fall';

@@ -1,8 +1,9 @@
 import { PLAYER_W } from '../core/constants';
-import type { CharacterDef, PlayerState } from '../core/types';
+import type { PlayerState } from '../core/types';
 import { noise } from '../design/glitch';
+import type { Dance } from './dance';
 import { DUST, Frame, tilt, type Tint } from './frame';
-import { poseOf, type Foot, type Legs, type Pose } from './pose';
+import type { Foot, Legs, Pose } from './pose';
 
 /** How one character is put together. They all move the same way, only the drawing differs. */
 export interface Creature extends Tint {
@@ -15,6 +16,8 @@ export interface Creature extends Tint {
   back?: number;
   /** The same while sliding, when the front is a wall. */
   onWall?: number;
+  /** What it dances. */
+  dance: Dance;
   /** Draw the pose into an empty frame. The rim is added afterwards. */
   build(f: Frame, pose: Pose): void;
   /** How it celebrates, by seconds since winning. Default: one jump with a spin, then a hop. */
@@ -72,12 +75,20 @@ export function bodyOf(c: Creature, pose: Pose): Frame {
   return f;
 }
 
-export function frameOf(c: Creature, pose: Pose): Frame {
-  const f = bodyOf(c, pose);
+/** A moment without moving: what dying, winning and dancing start from. */
+export const still = (c: Creature, move: Pose['move'], over: Partial<Pose> = {}): Pose => ({
+  move, feet: [{ x: c.legs.stand[0], lift: 0 }, { x: c.legs.stand[1], lift: 0 }],
+  bob: 0, stretch: 0, lean: 0, drag: 0, lift: 0, blink: false, dust: 0, clock: 0, distance: 0, speed: 0, rise: 0, thud: 0, leap: 0, glitch: 0, age: 0, ...over,
+});
+
+/** The finished picture. `shape` may bend the body first: then it is dancing. */
+export function frameOf(c: Creature, pose: Pose, shape?: (f: Frame) => Frame): Frame {
+  let f = bodyOf(c, pose);
   const inAir = pose.move === 'jump' || pose.move === 'fall' || pose.move === 'slide';
   tear(f, pose);
+  if (shape) f = shape(f);
   // nobody gets hurt any more after winning or dying, so there they may spread out
-  if (pose.move !== 'win' && pose.move !== 'hurt') f.cut(FRONT, FRONT_ABOVE);
+  if (shape || (pose.move !== 'win' && pose.move !== 'hurt')) f.cut(FRONT, FRONT_ABOVE);
   if (!inAir) f.ground();
   f.outline(inAir ? 99 : undefined);
   // the feet kick up dust where they push
@@ -89,11 +100,3 @@ export function frameOf(c: Creature, pose: Pose): Frame {
 
 /** Sliding is drawn with the wall ahead, whichever way the player looks. */
 export const facingOf = (p: Readonly<PlayerState>): 1 | -1 => (p.sliding && !p.grounded && p.wall ? p.wall : p.facing);
-
-/** Turn a creature into what the game draws. */
-export const character = (c: Creature): CharacterDef => ({
-  id: c.id, name: c.name, color: c.color, shade: c.shade,
-  draw(g, player, view) {
-    frameOf(c, poseOf(player, view, c.legs, c.offset)).paint(g, Math.round(player.x), Math.round(player.y), facingOf(player), c);
-  },
-});

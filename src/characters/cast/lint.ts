@@ -22,6 +22,7 @@ function fluff(f: Frame, cx: number, cy: number, r: number, beat: number, wild: 
 
 export const lint: Creature = {
   id: 'lint', name: 'Lint', ...COAT.dust, offset: 21.7, back: 1, onWall: 1,
+  dance: { tempo: 2.7, steps: ['hop', 'chorus', 'twist', 'squash'] },
   legs: { walk: HOP, run: LEAP, front: 6, stand: [0, 6] },
   build(f, pose) {
     const { move } = pose, hopping = move === 'walk' || move === 'run', gait = move === 'run' ? LEAP : HOP;

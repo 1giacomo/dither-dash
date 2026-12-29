@@ -21,6 +21,7 @@ const BODY = ['..aaaaaa..', '.aaaaaaaa.', 'aaaalllaaa', 'aaallllaaa', 'aaallllaa
 
 export const swipe: Creature = {
   id: 'swipe', name: 'Swipe', ...COAT.raccoon, offset: 68.9, back: 3, onWall: 3,
+  dance: { tempo: 2.3, steps: ['moonwalk', 'twist', 'spin', 'shuffle'] },
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 28, stance: 9, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', b = new Frame(), y = 6 - pose.bob + (pose.thud > 0.4 ? 1 : 0);

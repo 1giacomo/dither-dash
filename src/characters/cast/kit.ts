@@ -1,6 +1,6 @@
 import { noise } from '../../design/glitch';
 import { leg } from '../creature';
-import { INK, MAIN, NIGHT, SHADE, toneAt, type Frame } from '../frame';
+import { Frame, INK, MAIN, NIGHT, SHADE, toneAt } from '../frame';
 import { footAt, type Foot, type Gait, type Pose } from '../pose';
 
 const TAU = Math.PI * 2;
@@ -95,4 +95,12 @@ export function fourLegs(f: Frame, pose: Pose, hips: readonly number[], y: numbe
     if (move === 'skid') foot.x -= 2;
     leg(f, hip + ankle, y, foot, i < 2 ? far : sole, ankle, i < 2 ? SHADE : MAIN);
   });
+}
+
+/** Lay a picture on top of another one, with a dark line where it covers something. */
+export function layer(f: Frame, other: Frame, dx = 0, dy = 0): void {
+  const edged = new Frame();
+  edged.add(other, dx, dy);
+  edged.outline(99);
+  edged.each((x, y, value) => { if (value !== NIGHT || other.get(x - dx, y - dy) || f.get(x, y)) f.set(x, y, value); });
 }

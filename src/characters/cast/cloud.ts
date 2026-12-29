@@ -6,6 +6,7 @@ import { eye, moodOf, now, slip, wave, type Mood } from './kit';
 /** A small thundercloud. Everything is stored in it, and it can't hold it back. */
 export const cloud: Creature = {
   id: 'cloud', name: 'Cloud', ...COAT.cloud, offset: 47.9, back: 3, onWall: 3,
+  dance: { tempo: 1.4, steps: ['float', 'squash', 'stomp', 'wave'] },
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', win = move === 'win';

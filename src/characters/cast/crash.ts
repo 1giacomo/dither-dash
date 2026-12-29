@@ -21,6 +21,7 @@ const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 28,
 
 export const crash: Creature = {
   id: 'crash', name: 'Crash', ...COAT.goat, offset: 9.1, back: 6,
+  dance: { tempo: 2.5, steps: ['headbang', 'stomp', 'headbang', 'spin'] },
   legs: { walk: WALK, run: RUN, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), charging = pose.move === 'run', air = pose.move === 'jump' ? 1 : pose.move === 'fall' ? -1 : 0;

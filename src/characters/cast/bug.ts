@@ -19,6 +19,7 @@ const HOP: Gait = { stride: 24, stance: 10, lift: 4 }, LEAP: Gait = { stride: 46
 
 export const bug: Creature = {
   id: 'bug', name: 'Bug', ...COAT.frog, offset: 3.1, back: 2,
+  dance: { tempo: 1.8, steps: ['hop', 'squash', 'sway', 'cheer'] },
   legs: { walk: HOP, run: LEAP, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), hopping = pose.move === 'walk' || pose.move === 'run';

@@ -12,6 +12,7 @@ const COIL: readonly (readonly [number, number])[] = [[-3, 0], [-2, 0], [-1, 0],
 
 export const byte: Creature = {
   id: 'byte', name: 'Byte', ...COAT.viper, offset: 7.7, back: 1,
+  dance: { tempo: 2.2, steps: ['robot', 'wave', 'step', 'robot'] },
   legs: { walk: { stride: 16, stance: 8, lift: 1 }, run: { stride: 16, stance: 8, lift: 1 }, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), { move } = pose, sliding = move === 'slide', going = move === 'walk' || move === 'run', air = move === 'jump' || move === 'fall';

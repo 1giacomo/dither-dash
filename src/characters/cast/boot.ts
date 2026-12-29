@@ -36,6 +36,7 @@ const FLAT = [
 
 export const boot: Creature = {
   id: 'boot', name: 'Boot', ...COAT.penguin, offset: 51.2, back: 2, onWall: 3,
+  dance: { tempo: 1.8, steps: ['step', 'spin', 'sway', 'robot'] },
   legs: { walk: { stride: 10, stance: 5, lift: 1 }, run: { stride: 30, stance: 10, lift: 1 }, front: 6, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', b = new Frame();

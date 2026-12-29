@@ -16,6 +16,7 @@ const HEAD = ['.aaa....', 'aaaaa...', 'aaaaaaa.', 'aaaaalll', '.aaa.lnn', '.....
 
 export const tilt: Creature = {
   id: 'tilt', name: 'Tilt', ...COAT.flamingo, offset: 3.1, back: 6, onWall: 4,
+  dance: { tempo: 1.5, steps: ['limbo', 'spin', 'sway', 'headstand'] },
   legs: { walk: { stride: 20, stance: 10, lift: 4 }, run: { stride: 34, stance: 10, lift: 6 }, front: 8, stand: [3, 3] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', posing = move === 'idle' || move === 'win' || move === 'hurt';

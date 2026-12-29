@@ -24,6 +24,7 @@ const SNOUT = ['...lww....', '..lwwwwwnn', '.lwwwwwwnn', '..llwwl...'];
 
 export const root: Creature = {
   id: 'root', name: 'Root', ...COAT.mole, offset: 19.4, back: 3, onWall: 3,
+  dance: { tempo: 1.9, steps: ['squash', 'spin', 'step', 'twist'] },
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 22, stance: 8, lift: 2 }, front: 6, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', going = move === 'walk' || move === 'run';

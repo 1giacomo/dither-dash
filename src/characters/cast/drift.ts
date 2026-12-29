@@ -20,6 +20,7 @@ const WIDE = ['.....aaaaaaaa.....', '..aaaaaaaaaaaaaa..', 'aaaaaaaaaaaaaaaaaa', 
 
 export const drift: Creature = {
   id: 'drift', name: 'Drift', ...COAT.jelly, offset: 15.1, back: 3, onWall: 1,
+  dance: { tempo: 1.3, steps: ['float', 'wave', 'squash', 'spin'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 9, lift: 3 }, front: 7, stand: [2, 6] },
   build(f, pose) {
     const { move } = pose, up = move === 'jump', down = move === 'fall', sliding = move === 'slide', still = move === 'idle';

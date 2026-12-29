@@ -22,6 +22,7 @@ const EDGE = 13, ROUND = 38;
 
 export const meg: Creature = {
   id: 'meg', name: 'Meg', ...COAT.elephant, offset: 57.8, back: 4,
+  dance: { tempo: 1.6, steps: ['stomp', 'step', 'chorus', 'sway'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', f = new Frame(), y = 2 - pose.bob + (pose.thud > 0.4 ? 2 : 0);

@@ -29,6 +29,7 @@ const BODY = [
 
 export const mono: Creature = {
   id: 'mono', name: 'Mono', ...COAT.panda, offset: 16.8, back: 3, onWall: 3,
+  dance: { tempo: 1.8, steps: ['negative', 'squash', 'groove', 'headstand'] },
   legs: { walk: { stride: 14, stance: 7, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 6, stand: [0, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', sitting = move === 'idle' || move === 'win' || move === 'hurt';

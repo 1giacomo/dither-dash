@@ -42,6 +42,7 @@ const FAR_WING = [
 
 export const echo: Creature = {
   id: 'echo', name: 'Echo', color: COLOR.bat, shade: COLOR.batShade, offset: 6.4, back: 1, onWall: 1,
+  dance: { tempo: 1.7, steps: ['chorus', 'spin', 'sway', 'cheer'] },
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 3 }, front: 6, stand: [2, 5] },
   build(out, pose) {
     const hanging = pose.move === 'slide', f = new Frame(), air = pose.move === 'jump' || pose.move === 'fall';

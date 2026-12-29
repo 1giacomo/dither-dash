@@ -28,6 +28,7 @@ const DARK = Array.from({ length: 6 }, () => 'nnnnnnnnnn');
 
 export const beta: Creature = {
   id: 'beta', name: 'Beta', ...COAT.egg, offset: 12.6, back: 2, onWall: 2,
+  dance: { tempo: 1.9, steps: ['squash', 'twist', 'hop', 'headstand'] },
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 4 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide';

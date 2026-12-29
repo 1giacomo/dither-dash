@@ -22,6 +22,7 @@ const WALK: Gait = { stride: 12, stance: 6, lift: 1 }, RUN: Gait = { stride: 24,
 
 export const hang: Creature = {
   id: 'hang', name: 'Hang', ...COAT.sloth, offset: 54.4, back: 2, onWall: 2,
+  dance: { tempo: 0.9, steps: ['sway', 'limbo', 'cheer'] },
   legs: { walk: WALK, run: RUN, front: 6, stand: [1, 6] },
   build(out, live) {
     // the picture stays where it was until the next one is ready

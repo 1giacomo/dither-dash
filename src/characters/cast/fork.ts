@@ -28,6 +28,7 @@ const WALK: Gait = { stride: 20, stance: 10, lift: 2 }, RUN: Gait = { stride: 34
 
 export const fork: Creature = {
   id: 'fork', name: 'Fork', ...COAT.moose, offset: 22.9, back: 5,
+  dance: { tempo: 1.5, steps: ['stomp', 'headbang', 'step', 'sway'] },
   legs: { walk: WALK, run: RUN, front: 8, stand: [0, 6] },
   build(out, pose) {
     const { move } = pose, sliding = move === 'slide', f = new Frame(), air = move === 'jump' || move === 'fall';

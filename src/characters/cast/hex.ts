@@ -29,6 +29,7 @@ const FACE = {
 
 export const hex: Creature = {
   id: 'hex', name: 'Hex', ...COAT.amethyst,
+  dance: { tempo: 2.0, steps: ['windmill', 'robot', 'shuffle', 'headstand'] },
   offset: 2.9, back: 0,
   legs: {
     walk: { stride: 20, stance: 10, lift: 2 },

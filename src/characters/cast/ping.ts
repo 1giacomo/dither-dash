@@ -29,6 +29,7 @@ const JOEY = ['e...e', 'ee.ee', 'wwwww', 'wwwww', '.www.'];
 
 export const ping: Creature = {
   id: 'ping', name: 'Ping', ...COAT.kangaroo, offset: 61.1, back: 2, onWall: 3,
+  dance: { tempo: 2.5, steps: ['hop', 'headbang', 'chorus', 'twist'] },
   legs: { walk: { stride: 16, stance: 10, lift: 2 }, run: { stride: 40, stance: 10, lift: 5 }, front: 6, stand: [0, 3] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', going = move === 'walk' || move === 'run';

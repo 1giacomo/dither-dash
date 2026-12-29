@@ -23,6 +23,7 @@ const BODY = [
 
 export const zip: Creature = {
   id: 'zip', name: 'Zip', ...COAT.hamster, offset: 35.6, back: 3, onWall: 3,
+  dance: { tempo: 2.6, steps: ['squash', 'hop', 'windmill', 'groove'] },
   legs: { walk: { stride: 10, stance: 5, lift: 1 }, run: { stride: 18, stance: 6, lift: 2 }, front: 6, stand: [1, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', still = move === 'idle';

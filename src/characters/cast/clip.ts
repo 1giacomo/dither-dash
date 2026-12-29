@@ -11,6 +11,7 @@ const WALK: Gait = { stride: 8, stance: 4, lift: 1 }, RUN: Gait = { stride: 14, 
 
 export const clip: Creature = {
   id: 'clip', name: 'Clip', ...COAT.crab, offset: 7.7, back: 2,
+  dance: { tempo: 2.6, steps: ['step', 'twist', 'stomp', 'robot'] },
   legs: { walk: { stride: 16, stance: 8, lift: 1 }, run: { stride: 28, stance: 10, lift: 2 }, front: 6, stand: [0, 6] },
   build(f, pose) {
     const moving = pose.move === 'walk' || pose.move === 'run', air = pose.move === 'jump' || pose.move === 'fall', sliding = pose.move === 'slide';

@@ -20,6 +20,7 @@ const WALK: Gait = { stride: 14, stance: 8, lift: 2 }, RUN: Gait = { stride: 26,
 
 export const alpha: Creature = {
   id: 'alpha', name: 'Alpha', ...COAT.chameleon, offset: 19.9, back: 5,
+  dance: { tempo: 1.5, steps: ['sway', 'negative', 'wave', 'moonwalk'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), { move } = pose, air = move === 'jump' || move === 'fall', going = move === 'walk' || move === 'run';

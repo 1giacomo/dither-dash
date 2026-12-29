@@ -16,6 +16,7 @@ const HEAD = [
 
 export const sync: Creature = {
   id: 'sync', name: 'Sync', ...COAT.seal, offset: 64.7, back: 3, onWall: 3,
+  dance: { tempo: 1.7, steps: ['sway', 'wave', 'cheer', 'float'] },
   legs: { walk: { stride: 14, stance: 7, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 7, stand: [0, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', sliding = move === 'slide', going = move === 'walk' || move === 'run', b = new Frame();

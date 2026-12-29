@@ -116,6 +116,11 @@ export function mountCharacterSelect(
     cards[to]?.button.focus();
   });
 
+  const hint = document.createElement('p');
+  hint.className = 'hint character-hint';
+  hint.textContent = 'Press F to make them dance, here and in the game.';
+  grid.append(hint);
+
   mark(options.current);
   root.append(grid);
   request = requestAnimationFrame(frame);
