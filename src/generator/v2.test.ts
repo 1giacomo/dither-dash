@@ -25,7 +25,7 @@ function wayOf(level: Level, inputs: readonly InputFrame[]): Way {
 // A power-up may well help around them: it is a bonus. The limits leave room for a busy computer
 describe('pieces that work together', () => {
   for (const id of ['first-light', 'last-fragments', 'insert-coin', 'neon-roofs']) {
-    it(`cannot be left out: ${id}`, { timeout: 300_000 }, () => {
+    it(`cannot be left out: ${id}`, () => {
       let teams = 0;
       for (let seed = 1; seed <= 4; seed++) {
         const level = generate({ map: mapById(id), seed, difficulty: 0.5 });
@@ -41,7 +41,7 @@ describe('pieces that work together', () => {
       expect(teams).toBeGreaterThan(0);
     });
   }
-  it('portals are always the way on', { timeout: 300_000 }, () => {
+  it('portals are always the way on', () => {
     let portals = 0;
     for (const map of MAPS) {
       const level = generate({ map, seed: 5, difficulty: 0.6 });
@@ -55,7 +55,7 @@ describe('pieces that work together', () => {
 });
 
 describe('a way the player always takes', () => {
-  it('gets closed, and another one stays open', { timeout: 300_000 }, () => {
+  it('gets closed, and another one stays open', () => {
     let closed = 0;
     const maps = ['sugar-rush', 'cloud-nine', 'first-snow', 'last-fragments', 'pyramids', 'neon-roofs'];
     for (const id of maps) {
@@ -71,7 +71,7 @@ describe('a way the player always takes', () => {
     }
     expect(closed).toBeGreaterThanOrEqual(3);
   });
-  it('is the same answer every time', { timeout: 300_000 }, () => {
+  it('is the same answer every time', () => {
     const level = generate({ map: mapById('cloud-nine'), seed: 701, difficulty: 0.5 }), close = wayOf(level, solve(level).inputs);
     expect(evolve(level, 'harder', 1, { close })).toEqual(evolve(level, 'harder', 1, { close }));
   });
@@ -82,7 +82,7 @@ describe('a proof with wall jumps', () => {
     const w = createWorld(level);
     return inputs.reduce((n, input) => n + stepWorld(w, input).filter(e => e.type === 'walljump').length, 0);
   };
-  it('does not sneak them into a run that must do without', { timeout: 300_000 }, () => {
+  it('does not sneak them into a run that must do without', () => {
     let checked = 0;
     for (const map of MAPS) for (let seed = 1; seed <= 2; seed++) {
       const level = generate({ map, seed, difficulty: 0.9 }), proof = solve(level).inputs;

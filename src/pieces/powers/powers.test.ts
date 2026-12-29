@@ -196,6 +196,29 @@ describe('jetpack', () => {
     expect(powerEvents(events, 'use')).toHaveLength(1);
     expect(from - w.player.y).toBeGreaterThan(6 * TILE);
   });
+  it('leaves a jump off a wall exactly as it is with empty hands, also when it is pressed early, and climbs only after it', () => {
+    let early = 0, climbed = 0;
+    for (let press = 10; press < 32; press++) {
+      const jet = having(JETPACK, at('block.wall', 5, 3, { rows: 10 }));
+      play(jet, press, t => keys({ right: true, run: true, jump: t < 9 }));
+      if (jet.player.wall || jet.player.wallCoyote) continue; // at the wall already
+      const bare = cloneWorld(jet), { powerLeft } = jet.player, input = keys({ right: true, run: true, jump: true });
+      give(bare.player, 0, 0);
+      let off = false;
+      for (let t = 0; t < 30; t++) {
+        const plain = play(bare, 1, input), events = play(jet, 1, input);
+        if (jet.player.powerLeft < powerLeft) break;
+        expect(events, `pressed at ${press}, tick ${t}`).toEqual(plain);
+        for (const n of ['x', 'y', 'vx', 'vy'] as const) expect(jet.player[n]).toBe(bare.player[n]);
+        off ||= events.some(e => e.type === 'walljump');
+      }
+      if (!off) continue;
+      early++;
+      if (jet.player.powerLeft < powerLeft) climbed++;
+    }
+    expect(early).toBeGreaterThan(2);
+    expect(climbed).toBeGreaterThan(2);
+  });
   it('waits while a leap carries the player from wall to wall', () => {
     const walls = [at('block.wall', 0, 2, { rows: 11 }), at('block.wall', 6, 2, { rows: 11 })];
     const w = having(JETPACK, ...walls), plain = world(...walls);

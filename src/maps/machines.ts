@@ -12,7 +12,7 @@ const bare = (map: MapDef, start: Tile, goal: Tile, short = false): Level => ({ 
 const own = (level: Level) => level.pieces.filter(p => pieceDef(p.type).home).map(({ id: _, ...rest }) => JSON.stringify(rest)).sort();
 
 /** Checks what every map brings along. Split over a few test files, so that they run side by side. */
-export const checkMachines = (part: number, of: number): void => MAPS.filter((_, i) => i % of === part).forEach(map => describe(`the machine on ${map.name}`, { timeout: 60_000 }, () => {
+export const checkMachines = (part: number, of: number): void => MAPS.filter((_, i) => i % of === part).forEach(map => describe(`the machine on ${map.name}`, () => {
   it('fits: on the screen, clear of the ground and of every start and goal, and harmless to begin with', () => {
     for (const start of map.starts) for (const goal of map.goals) {
       for (const short of [false, true]) {

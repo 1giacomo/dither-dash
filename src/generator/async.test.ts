@@ -9,14 +9,14 @@ const fresh = async () => { vi.resetModules(); return import('./async'); };
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the async versions', () => {
-  it('do the work right here when there are no workers', { timeout: 30_000 }, async () => {
+  it('do the work right here when there are no workers', async () => {
     const { generateAsync, evolveAsync, solveAsync } = await fresh();
     const level = await generateAsync(options);
     expect(level).toEqual(generate(options));
     expect(await evolveAsync(level, 'harder', 2)).toEqual(evolve(level, 'harder', 2));
     expect(await solveAsync(level)).toEqual(solve(level));
   });
-  it('get the same from a worker', { timeout: 30_000 }, async () => {
+  it('get the same from a worker', async () => {
     const scope = { onmessage: null as null | ((e: { data: unknown }) => void), postMessage: (_: unknown) => {} };
     const asked: Question[] = [];
     vi.stubGlobal('Worker', class {
@@ -36,7 +36,7 @@ describe('the async versions', () => {
     expect(asked).toHaveLength(2);
     await expect(solveAsync({ ...a, mapId: 'nowhere' })).rejects.toThrow('nowhere');
   });
-  it('carry on here when the worker breaks', { timeout: 30_000 }, async () => {
+  it('carry on here when the worker breaks', async () => {
     vi.stubGlobal('Worker', class {
       onerror: (() => void) | null = null;
       postMessage() { queueMicrotask(() => this.onerror?.()); }

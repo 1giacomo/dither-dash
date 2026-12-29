@@ -30,3 +30,4 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 - `src/sim`, `src/motion`, `src/pieces/**` logic and `src/generator` must run without a browser. Only `draw` functions touch the canvas.
 - Drawing follows `docs/design-system.md`. Never blend, blur or use alpha: dither. World colors come from `T` in `src/design/theme.ts`, read while drawing.
 - New pieces, maps and characters go into their folder's list. `/design.html` and the tests pick them up from there.
+- Merges to `main` go live under a sub-path: load files with imports or `new URL(…, import.meta.url)`, never from `/…`. Releases: `README.md`.

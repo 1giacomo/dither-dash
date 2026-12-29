@@ -40,3 +40,23 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Menu, Options or + | Menu and pause |
 
 `npm run check` runs the type checker and the tests.
+
+## Releases
+
+Every pull request runs the types, all tests and a build on GitHub. Every merge
+to `main` runs them again and, only when all are green, puts the game on GitHub
+Pages. Then the live site is checked: both pages, their scripts and the worker
+that builds the levels. It is all in `.github/workflows/release.yml`.
+
+A release is done when "Check the live site" is green. If that one is red, the
+new version is out but broken: revert the merge, and the old one goes back up.
+
+To check a build here, with any path in place of `/some/where/`:
+
+```bash
+npm run build
+npx vite preview --base /some/where/
+node scripts/smoke.mjs http://127.0.0.1:4173/some/where/
+```
+
+GitHub Pages is switched on here. A copy of this repository needs it once: Settings → Pages → Source → GitHub Actions.
