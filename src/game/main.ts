@@ -94,6 +94,7 @@ const playMode = (id: ModeId): boolean => {
     // Infinite goes on where it was, unless another world was chosen meanwhile
     if (mode === start) mapChanged = flow.mapId !== null && flow.mapId !== game.level.mapId;
   }
+  visitors();
   save({ mode: id });
   if (!menu.open) void begin();
   return true;
