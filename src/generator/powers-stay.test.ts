@@ -15,12 +15,14 @@ import { climbs } from './walls';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
 
-/** A generated level with a power-up in it. */
-function gifted(mapId: string, seed: number, difficulty: number): Level {
-  const level = generate({ map: mapById(mapId), seed, difficulty });
-  level.pieces = level.pieces.filter(p => !isPower(p));
-  expect(offerPower(new Board(level), new Rng(seed), winningRuns(level)!, { margin: safety(difficulty), walls: climbs(difficulty) })).toBeTruthy();
-  return level;
+/** A generated level with a power-up in it: the first from this seed on that has a good place for one. */
+function gifted(mapId: string, from: number, difficulty: number): Level {
+  for (let seed = from; seed < from + 8; seed++) {
+    const level = generate({ map: mapById(mapId), seed, difficulty });
+    level.pieces = level.pieces.filter(p => !isPower(p));
+    if (offerPower(new Board(level), new Rng(seed), winningRuns(level)!, { margin: safety(difficulty), walls: climbs(difficulty) })) return level;
+  }
+  throw new Error(`no place for a power-up in ${mapId}`);
 }
 const power = (l: Level): Piece | undefined => l.pieces.find(isPower);
 
