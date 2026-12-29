@@ -13,6 +13,7 @@ import { ring } from './ring';
 import { sapling } from './sapling';
 import { scales } from './scales';
 import { sign } from './sign';
+import { soda } from './soda';
 import { train } from './train';
 import { tide } from './tide';
 import { windows } from './window';
@@ -20,6 +21,6 @@ import { windows } from './window';
 /** One thing for every map that no other map has. Where they are is up to src/maps/layouts.ts. */
 export const LANDMARKS: PieceDef<any>[] = [
   daybreak, scales, sapling, train, balloon, sign,
-  cake, crane, gondola, glowcap, invaders, ring,
+  cake, soda, crane, gondola, glowcap, invaders, ring,
   windows, giant, tide, paternoster, lamp,
 ];

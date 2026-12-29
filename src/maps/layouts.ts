@@ -127,7 +127,7 @@ export const MAPS: readonly MapDef[] = [
       ...rows(1, '.#####.....###..................'),
       ...rows(3, EMPTY),
       ...rows(2, '......................#########.'),
-      '.............====.......######..',
+      '............======..............',
       ...rows(2, EMPTY),
       '~'.repeat(COLS),
     ],
@@ -166,19 +166,23 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(30, 5), at(27, 5)],
     goals: [at(1, 3), at(5, 3)],
   },
-  // right to left over one long cake, faster than it is eaten
+  // right to left: up with the soda, then over a long cake, faster than it is eaten. The ledge high up is only for those who fly far
   {
     id: 'sugar-rush', name: 'Sugar rush', theme: theme.CANDY, backdrop: candy.backdrop, scene: candy.scene,
     base: [
-      ...rows(7, EMPTY),
-      ...rows(1, '..........====..................'),
+      ...rows(4, EMPTY),
+      ...rows(1, '............======..............'),
+      ...rows(3, EMPTY),
       ...rows(1, '...........................#####'),
       ...rows(8, '#####......................#####'),
       '#####~~~~~~~~~~~~~~~~~~~~~~#####',
     ],
-    landmarks: [{ type: 'landmark.cake', col: 5, row: 12, cols: 22, rows: 5, params: { bite: 0.3, rest: 1.25 }, short: { col: 21, cols: 6 } }],
+    landmarks: [
+      { type: 'landmark.cake', col: 5, row: 12, cols: 16, rows: 5, params: { bite: 0.4, rest: 1.25 }, short: { col: 15, cols: 6 } },
+      { type: 'landmark.soda', col: 23, row: 14, rows: 3, params: { high: 8, throw: 5, phase: 0.3 } },
+    ],
     starts: [at(30, 7), at(27, 7)],
-    goals: [at(1, 8), at(4, 8), at(12, 6)],
+    goals: [at(1, 8), at(4, 8), at(13, 3)],
   },
   // right to left over somebody who is asleep, with his breath
   {

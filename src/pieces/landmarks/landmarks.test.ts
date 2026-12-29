@@ -177,7 +177,56 @@ describe('the fork', () => {
       before = now;
     }
     expect(order).toEqual(Array.from({ length: whole }, (_, i) => i));
-    expect(Math.max(...worldOn('sugar-rush').pieces.map(rt => rt.def.colliders(rt)[0]!.x))).toBeGreaterThan(24 * 16);
+    const [first, last] = [parts(worldOn('sugar-rush'))[0]!, parts(worldOn('sugar-rush')).at(-1)!];
+    expect(first.x).toBeGreaterThan(last.x);
+  });
+});
+
+describe('the soda fountain', () => {
+  const SODA = 1, HOLD = { ...IDLE, left: true };
+  const ready = () => { const w = worldOn('sugar-rush'); return { w, can: parts(w, SODA)[0]!, high: w.pieces[SODA]!.piece.params.high! * 16 }; };
+  const pushes = (w: World) => !!w.pieces[SODA]!.def.force!(w.pieces[SODA]!, w.player, w);
+  /** Falls into the stream at this height as soon as it is all the way up. Returns how far above its end the feet get. */
+  function fall(up: number, side = 0, input = IDLE) {
+    const { w, can, high } = ready(), x = can.x + can.w / 2 - PLAYER_W / 2, hang = () => Object.assign(w.player, { x: x + side, y: can.y - high - PLAYER_H + 1, vx: 0, vy: 0 });
+    for (hang(); !pushes(w); hang()) stepWorld(w, IDLE);
+    Object.assign(w.player, { x: x + side, y: can.y - up - PLAYER_H, vx: 0, vy: 200 });
+    let top = Infinity;
+    for (let i = 0; i < 90 && !w.player.dead; i++) { stepWorld(w, input); top = Math.min(top, w.player.y + PLAYER_H); if (w.player.vy > 0 && top < can.y - high) break; }
+    return { over: can.y - high - top, drift: w.player.x - x - side };
+  }
+  it('throws up whoever touches the stream, no matter where, and further than its end', () => {
+    for (const up of [8, 40, 80, 120]) expect(fall(up).over, `${up} px above the can`).toBeGreaterThan(4 * 16);
+    for (const side of [-16, 16]) expect(fall(60, side).over, `${side} px beside the middle`).toBeGreaterThan(4 * 16);
+  });
+  it('leaves steering to the player', () => {
+    expect(fall(60).drift).toBe(0);
+    expect(fall(60, 0, HOLD).drift).toBeLessThan(-2 * 16);
+  });
+  it('pushes exactly where it is drawn, and only while it runs', () => {
+    const { w, can, high } = ready(), mid = can.x + can.w / 2;
+    let quiet = 0, wet = 0;
+    for (let i = 0; i < 600; i++) {
+      stepWorld(w, IDLE);
+      Object.assign(w.player, { x: mid - PLAYER_W / 2, y: can.y - PLAYER_H, vx: 0, vy: 0 });
+      if (pushes(w)) wet++; else quiet++;
+      w.player.y = can.y - high - PLAYER_H - 1;
+      expect(pushes(w)).toBe(false);
+      w.player.y = can.y - 40;
+      w.player.x = mid - 12 - PLAYER_W;
+      expect(pushes(w)).toBe(false);
+      w.player.x = mid + 12;
+      expect(pushes(w)).toBe(false);
+    }
+    expect(quiet).toBeGreaterThan(200);
+    expect(wet).toBeGreaterThan(200);
+  });
+  it('lifts off whoever waits on the can', () => {
+    const { w, can, high } = ready();
+    Object.assign(w.player, { x: can.x + can.w / 2 - PLAYER_W / 2, y: can.y - PLAYER_H, vx: 0, vy: 0 });
+    let top = Infinity;
+    for (let i = 0; i < 300; i++) { stepWorld(w, IDLE); top = Math.min(top, w.player.y + PLAYER_H); }
+    expect(can.y - high - top).toBeGreaterThan(4 * 16);
   });
 });
 
