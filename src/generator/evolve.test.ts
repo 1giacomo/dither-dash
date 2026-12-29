@@ -75,13 +75,13 @@ describe('evolve', () => {
       expect(solve(level).solved).toBe(true);
     }
     expect(level.pieces.length).toBeLessThanOrEqual(21);
-  }, 30_000); // ten levels, and other tests run beside it
+  });
 });
 
 describe('a margin that was proven before', () => {
   // seeds where a hazard used to leave only a pixel-perfect way through
   for (const [id, seed] of [['first-light', 18], ['happy-trees', 17], ['happy-trees', 20]] as const) {
-    it(`is kept when a level gets harder: ${id}, seed ${seed}`, { timeout: 30_000 }, () => {
+    it(`is kept when a level gets harder: ${id}, seed ${seed}`, () => {
       const level = generate({ map: mapById(id), seed, difficulty: 0.3 });
       expect(solve(level, { margin: 3 }).solved).toBe(true);
       expect(solve(evolve(level, 'harder', seed), { margin: 3 }).solved).toBe(true);

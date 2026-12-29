@@ -24,7 +24,7 @@ function plays(l: Level, inputs: ReturnType<typeof solve>['inputs']) {
   return { won: w.player.finished, used };
 }
 
-describe('the solver and power-ups', { timeout: 60_000 }, () => {
+describe('the solver and power-ups', () => {
   for (const key of ['jetpack', 'glider', 'airjump', 'dash', 'blink']) it(`finds the way that needs it, and says so: ${key}`, () => {
     const l = level(at(`power.${key}`, 25, 11, { params: { amount: 3 } })), r = solve(l);
     expect(solve(l, { powers: false }).solved).toBe(false);
@@ -68,7 +68,7 @@ describe('the solver and power-ups', { timeout: 60_000 }, () => {
   });
 });
 
-describe('closing a way that needs a power-up', { timeout: 60_000 }, () => {
+describe('closing a way that needs a power-up', () => {
   // steps all the way across, and a jetpack to fly over them
   const steps = level(at('platform.plain', 20, 12), at('platform.plain', 14, 11), at('platform.plain', 9, 11), at('power.jetpack', 25, 11));
   const jetpack = steps.pieces.find(isPower)!;
@@ -97,7 +97,7 @@ describe('closing a way that needs a power-up', { timeout: 60_000 }, () => {
   });
 });
 
-describe('harder and easier, for a level that somebody built', { timeout: 60_000 }, () => {
+describe('harder and easier, for a level that somebody built', () => {
   it('leave a level alone that is about a power-up', () => {
     const gap = level(at('power.jetpack', 25, 11, { params: { amount: 3 }, origin: 'edited' }));
     for (const way of ['harder', 'easier'] as const) expect(evolve(gap, way, 1)).toEqual(gap);
