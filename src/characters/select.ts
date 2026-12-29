@@ -2,6 +2,7 @@ import '../design/ui.css';
 import './select.css';
 import { PLAYER_H, PLAYER_W } from '../core/constants';
 import type { CharacterDef, PlayerState, View } from '../core/types';
+import { capSentence } from '../design/caps';
 import { bayer, ditherField } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { SUNSET, withTheme } from '../design/theme';
@@ -118,7 +119,7 @@ export function mountCharacterSelect(
 
   const hint = document.createElement('p');
   hint.className = 'hint character-hint';
-  hint.textContent = 'Press F to make them dance, here and in the game.';
+  hint.append(...capSentence('[F] makes them dance, here and in the game.'));
   grid.append(hint);
 
   mark(options.current);

@@ -14,3 +14,7 @@
 .theme[aria-pressed=true] { border-color: var(--gold); }
 .theme .bars { display: flex; height: 48px; }
 .theme .bars i { flex: 1; }
+.caps { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; margin-bottom: 24px; }
+.caps > strong { flex-basis: 100%; font-weight: 600; }
+.caps .pair { display: grid; grid-template-columns: auto auto; gap: 4px 8px; align-items: end; justify-content: start; }
+.caps .pair > span { grid-column: 1 / -1; color: var(--dim); font-size: 12px; }
