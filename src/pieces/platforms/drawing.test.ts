@@ -53,7 +53,7 @@ describe('drawing', () => {
     id: `test ${material}`, material: material as Theme['material'], sky: ['sky', 'sky', 'sky'],
     edge: 'edge', light: 'light', mid: 'mid', dark: 'dark', deep: 'deep', line: 'line', outline: 'outline', void: 'void', voidSpark: 'spark',
   });
-  const MATERIALS = ['rock', 'sandstone', 'tile', 'wood', 'cloud', 'brick', 'metal', 'candy', 'something new'];
+  const MATERIALS = ['rock', 'sandstone', 'tile', 'wood', 'cloud', 'brick', 'metal', 'candy', 'window', 'something new'];
   const TESTS = MATERIALS.map(testTheme);
   /** What a world is made of, and what looks the same in all of them: warnings, lamps and plates. */
   const WORLD = ['edge', 'light', 'mid', 'dark', 'deep', 'line', 'outline'];

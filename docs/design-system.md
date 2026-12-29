@@ -27,7 +27,7 @@ A map has a theme: sky, ground, material. While drawing, read it from `T`:
 | `T.outline` | Dark rim around pieces and characters. Needed on bright skies. |
 | `T.void`, `T.voidSpark` | The deadly void. |
 
-`T.material` is what things are made of: rock, sandstone, tile, wood, cloud, brick, metal. It changes the texture of ground, platforms and blocks, never their shape.
+`T.material` is what things are made of: rock, sandstone, tile, wood, cloud, brick, metal, candy, window, earth. It changes the texture of ground, platforms and blocks, never their shape.
 
 Read `T` inside drawing functions only, never at the top of a file: it changes with the map.
 Check every new piece in a dark world and in a bright one: `/design.html?theme=clouds`.
@@ -48,6 +48,14 @@ Never use transparency, blur or smooth gradients. Mix two colors with the patter
 ## Text and panels
 
 Pixel text (`drawText`) in the level. HTML panels use `src/design/ui.css`: monospace, sentence case, square corners, one gold action per panel. Buttons say what they do.
+
+## The menu (`src/game/menu.ts`)
+
+One board in front of a real world: who, where, what. Whoever is chosen stands below it, big, on the ground of the chosen world, next to spikes and the flag.
+
+- **Characters** are drawn bigger than their frames, so ears and tails stick out. All of them stand in one row, however many there are. A long row slides and keeps the chosen one in its middle. Whoever has not been met yet is a dark shape at the end.
+- **Maps** are pictures without words. The name of the one being looked at stands above them.
+- Gold means chosen, or the one thing to press next. Everything else stays quiet.
 
 ## Keys and buttons (`src/design/caps.ts`)
 

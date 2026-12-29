@@ -1,3 +1,3 @@
 import { checkMachines } from './machines';
 
-checkMachines(1, 3);
+checkMachines(1, 5);

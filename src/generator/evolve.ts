@@ -337,7 +337,7 @@ function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): Run {
   return run;
 }
 
-/** Deadly pieces, the most likely killer first. */
+/** Deadly pieces, the most likely killer first. Never what the map brought along: a tide can kill, but the map is built around it. */
 function suspects(board: Board, run: Run, deaths: readonly Vec[]): Piece[] {
   const score = (p: Piece): number => {
     const hazards = probe(p).hazards;
@@ -347,7 +347,7 @@ function suspects(board: Board, run: Run, deaths: readonly Vec[]): Piece[] {
     const onTheWay = run.path.some(v => near(v) < 2 * TILE) ? 0.4 : 0;
     return kills * 2 + onTheWay + pieceDef(p.type).danger * 0.5;
   };
-  return board.pieces.map(p => ({ p, s: score(p) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.p);
+  return board.pieces.filter(p => !pieceDef(p.type).home).map(p => ({ p, s: score(p) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.p);
 }
 
 const distance = (r: Rect, v: Vec): number =>
@@ -412,7 +412,7 @@ export function mend(board: Board, rng: Rng): Run | null {
     const s = solve(board.level, { maxStates: STATES });
     if (s.solved && calmStart(board.level)) return s;
     const end = lastPoint(board.level, s.closest);
-    const near = board.pieces.filter(p => probe(p).hazards.length && distance(pieceRect(p), end) < 4 * TILE)
+    const near = board.pieces.filter(p => !pieceDef(p.type).home && probe(p).hazards.length && distance(pieceRect(p), end) < 4 * TILE)
       .sort((a, b) => distance(pieceRect(a), end) - distance(pieceRect(b), end))[0];
     if (near && i % 2 === 0) { board.remove(near); continue; }
     const goal = { x: board.level.goal.col * TILE, y: board.level.goal.row * TILE }, far = Math.hypot(goal.x - end.x, goal.y - end.y) || 1;

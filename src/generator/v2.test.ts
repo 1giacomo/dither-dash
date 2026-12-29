@@ -41,16 +41,17 @@ describe('pieces that work together', () => {
       expect(teams).toBeGreaterThan(0);
     });
   }
-  it('portals are always the way on', () => {
+  // one test per map, so that a failure says which one
+  describe('portals are always the way on', () => {
     let portals = 0;
-    for (const map of MAPS) {
+    it.each(MAPS.map(m => [m.id, m] as const))('%s', (id, map) => {
       const level = generate({ map, seed: 5, difficulty: 0.6 });
       for (const p of level.pieces.filter(p => leads(pieceDef(p.type)))) {
         portals++;
-        expect(solve(without(level, p.id), { powers: false, maxStates: 400 }).solved, `${map.id}: the portal can be ignored`).toBe(false);
+        expect(solve(without(level, p.id), { powers: false, maxStates: 400 }).solved, `${id}: the portal can be ignored`).toBe(false);
       }
-    }
-    expect(portals).toBeGreaterThan(0);
+    });
+    it('and there are some', () => expect(portals).toBeGreaterThan(0));
   });
 });
 
@@ -82,15 +83,17 @@ describe('a proof with wall jumps', () => {
     const w = createWorld(level);
     return inputs.reduce((n, input) => n + stepWorld(w, input).filter(e => e.type === 'walljump').length, 0);
   };
-  it('does not sneak them into a run that must do without', () => {
+  describe('does not sneak them into a run that must do without', () => {
     let checked = 0;
-    for (const map of MAPS) for (let seed = 1; seed <= 2; seed++) {
-      const level = generate({ map, seed, difficulty: 0.9 }), proof = solve(level).inputs;
-      if (!jumps(level, proof)) continue;
-      checked++;
-      const plain = solve(level, { walls: false, maxStates: 1500 });
-      if (plain.solved) expect(jumps(level, plain.inputs)).toBe(0);
-    }
-    expect(checked).toBeGreaterThan(0);
+    it.each(MAPS.map(m => [m.id, m] as const))('%s', (_, map) => {
+      for (let seed = 1; seed <= 2; seed++) {
+        const level = generate({ map, seed, difficulty: 0.9 }), proof = solve(level).inputs;
+        if (!jumps(level, proof)) continue;
+        checked++;
+        const plain = solve(level, { walls: false, maxStates: 1500 });
+        if (plain.solved) expect(jumps(level, plain.inputs)).toBe(0);
+      }
+    });
+    it('and some of them use the walls', () => expect(checked).toBeGreaterThan(0));
   });
 });

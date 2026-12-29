@@ -238,7 +238,24 @@ const candy: Look = {
   },
 };
 
-const LOOKS: Partial<Record<string, Look>> = { rock, sandstone, tile, wood, cloud, brick, metal, candy };
+/** Grey plastic with a bevel. Blocks are buttons, or windows with a title. */
+const window: Look = {
+  plank: (x, y, w) => {
+    if (x === 0 || y === 2) return T.light;
+    return x === w - 1 || y === 5 ? T.deep : x % 16 === 15 ? T.dark : T.mid;
+  },
+  block: (x, y, w, h, _seed, motif) => {
+    const tx = motif === 'one' ? x & 15 : x, ty = motif === 'one' ? y & 15 : y, right = motif === 'one' ? 15 : w - 1, bottom = motif === 'one' ? 15 : h - 1;
+    if (tx === 0 || ty <= 2) return T.light;
+    if (tx === right || ty === bottom) return T.deep;
+    if (tx === right - 1 || ty === bottom - 1) return T.dark;
+    if (motif === 'one') return ty > 5 && ty < 11 && tx > 4 && tx < 11 && (ty === 6 || ty === 10 || tx === 5 || tx === 10) ? T.deep : T.mid;
+    if (ty < 9 && tx > 1) return ty === 8 ? T.dark : T.line;
+    return ty % 5 === 2 && tx > 3 && tx < right - 3 && noise(x >> 2, y) > 0.3 ? T.dark : T.mid;
+  },
+};
+
+const LOOKS: Partial<Record<string, Look>> = { rock, sandstone, tile, wood, cloud, brick, metal, candy, window };
 
 /** The look of the world being drawn. Anything unknown is made of rock. */
 export const look = (): Look => LOOKS[T.material] ?? rock;

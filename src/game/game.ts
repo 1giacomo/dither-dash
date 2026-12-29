@@ -5,7 +5,7 @@ import { glitch } from '../design/glitch';
 import { generate, pack, type Way } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { timeScale } from '../pieces/powers/act';
-import { createWorld, stepPieces, stepWorld } from '../sim/world';
+import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { drawWorld, type Ended } from './render';
 
@@ -23,6 +23,10 @@ export class Game implements GameApi {
   paused = false;
   speed = 1;
   shown: GameApi['shown'] = null;
+  /** Where a restart begins: a moment to practice from, see practice.ts. null = at the start. */
+  from: World | null = null;
+  /** This run began there, so it is not a whole one. */
+  practising = false;
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
   private g: CanvasRenderingContext2D;
@@ -59,6 +63,7 @@ export class Game implements GameApi {
   set mode(mode) {
     if (mode === this._mode) return;
     this._mode = mode;
+    this.from = null;
     this.restart();
     this.emit('mode', mode);
   }
@@ -67,6 +72,7 @@ export class Game implements GameApi {
 
   setLevel(level: Level): void {
     this.level = level;
+    this.from = null;
     this.restart();
     this.emit('level', level);
   }
@@ -80,7 +86,8 @@ export class Game implements GameApi {
     return level;
   }
   restart(): void {
-    this.world = createWorld(this.level);
+    this.world = this.from ? cloneWorld(this.from) : createWorld(this.level);
+    this.practising = !!this.from;
     this.world.god = this._god;
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
@@ -90,10 +97,13 @@ export class Game implements GameApi {
     this.setStatus('playing');
   }
   stepOnce(): void { this.tick(); }
-  /** How the player got to where they are. null = they took too long to call it a way, or a power-up had to save them. */
+  /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, or they only practiced. */
   get way(): Way | null {
-    return this.keys.length < MEMORY && !this.saved ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
+    return this.keys.length < MEMORY && !this.saved && !this.practising ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
   }
+
+  /** The keys of this run, packed. Unlike `way`, also when a power-up saved it. null = it took too long to remember. */
+  get tape(): number[] | null { return this.keys.length < MEMORY ? pack(this.keys) : null; }
 
   toLevel(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect();
@@ -127,6 +137,7 @@ export class Game implements GameApi {
     if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
     const playing = this.status === 'playing', input = playing ? this.readInput() : IDLE;
     const events = stepWorld(this.world, input);
+    this.emit('tick', this.world);
     if (playing && this.keys.length < MEMORY) {
       const { x, y, grounded, groundPiece } = this.world.player;
       // a jump key that was held since before the start does nothing until it is let go

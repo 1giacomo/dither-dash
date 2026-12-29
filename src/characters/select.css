@@ -1,18 +1,9 @@
-/* Portraits in a grid. Big cards while everybody fits into one row, else small ones. Colours and the button come from design/ui.css. */
-.character-select {
-  --big: 146px; --small: 98px; --gap: 8px;
-  /* what one row of big cards needs; anything left over, times a lot, is more than --big */
-  --row: calc(var(--count) * (var(--big) + var(--gap)) - var(--gap));
-  display: grid; gap: var(--gap);
-  grid-template-columns: repeat(auto-fill, clamp(var(--small), (100% - var(--row) + 1px) * 999, var(--big)));
+/* Everybody in one row. The canvas draws all of it, the buttons on top are only there to be pressed. --u: one level pixel. */
+/* never wider than it has to be, so that what stands beside it stands close */
+.character-row { position: relative; height: calc(34 * var(--u)); width: calc(var(--long) * var(--u)); max-width: 100%; }
+.character-row canvas { position: absolute; inset: 0 auto auto 0; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.character-buttons { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 4px; }
+.character-buttons button {
+  position: absolute; top: calc(13 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u));
+  padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer;
 }
-.character-card {
-  container-type: inline-size; min-height: 0; padding: 0; overflow: hidden;
-  font-size: 12px; line-height: 16px; text-align: center;
-}
-/* whole steps only, so the pixels stay square */
-.character-card canvas { display: block; width: 96px; height: 60px; image-rendering: pixelated; }
-@container (min-width: 144px) { .character-card canvas { width: 144px; height: 90px; } }
-.character-hint { grid-column: 1 / -1; margin: 0; }
-/* no keyboard, no key */
-@media (pointer: coarse) { .character-hint { display: none; } }
