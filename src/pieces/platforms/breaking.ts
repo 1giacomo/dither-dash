@@ -8,7 +8,7 @@ type G = CanvasRenderingContext2D;
 
 /** How something comes apart. Everything unknown breaks like rock. */
 const WAYS: Partial<Record<string, 'sand' | 'splinters' | 'puffs' | 'shards' | 'sparks' | 'bricks'>> = {
-  sandstone: 'sand', wood: 'splinters', cloud: 'puffs', tile: 'shards', metal: 'sparks', brick: 'bricks', candy: 'shards',
+  sandstone: 'sand', wood: 'splinters', cloud: 'puffs', tile: 'shards', metal: 'sparks', brick: 'bricks', candy: 'shards', window: 'shards',
 };
 const way = () => WAYS[T.material] ?? 'chunks';
 /** Clouds have no cracks. They get holes. */

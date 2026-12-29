@@ -41,7 +41,8 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Left or right button (X or B), any shoulder button | Run |
 | View, Share or − | Start again |
 | Press the right stick | New scenario |
-| Up on the D-pad | Practice flag. In the first moments after help has come: another kind of help, or none |
+| Up on the D-pad | Practice flag |
+| Press the left stick | While the question is there: another kind of help, or none. Or play as whoever has just joined |
 | Right stick up, or any other way | Dance, small gestures |
 | LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |

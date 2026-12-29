@@ -1,3 +1,4 @@
+import { HEIGHT } from '../core/constants';
 import { bayer } from '../design/dither';
 import { noise } from '../design/glitch';
 import { T, type Material } from '../design/theme';
@@ -152,6 +153,39 @@ const paint: Record<Material, (s: Spot) => Shade> = {
     if (layer < 12) return noise(x >> 1, y >> 1) < 0.1 ? 2.2 : 3;
     if (layer < 15) return 4;
     return noise(x, y) < 0.06 ? 2.7 : layer === 26 ? 1 : 2;
+  },
+
+  /** A window of an old computer: title bar, then something to read. The bottom of the screen is the task bar. */
+  window({ x, y, depth, side, under }) {
+    const right = side === 15 - (x & 15);
+    if (y >= HEIGHT - 32) { // buttons, one per program
+      const ix = x % 48, iy = y - (HEIGHT - 32);
+      if (iy < 5 || iy > 26 || ix < 2 || ix > 45) return 3;
+      if (iy === 5 || ix === 2) return 4;
+      if (iy === 26 || ix === 45) return 1.5;
+      return iy > 13 && iy < 17 && ix > 8 && ix < 12 + noise(x / 48 | 0, 8) * 28 && ix % 5 ? 1 : 3;
+    }
+    if (side < 2 || under < 2) return right || under < 2 ? 2 : 4;
+    if (depth < 12) {
+      if (depth < 4 || side < 3) return 3;
+      if (right && side > 4 && side < 12) return depth > 5 && depth < 10 && (side === 6 || side === 10 || depth === 6 || depth === 9) ? 1 : 3;
+      return T.sky[4] ?? 1;
+    }
+    if (depth < 14 || side < 4 || under < 4) return depth === 13 ? 2 : 3;
+    const line = depth % 6, word = noise(x >> 3, (depth / 6 | 0) + 20);
+    return line < 2 && side > 8 && under > 6 && word > 0.25 ? 2 : 4;
+  },
+
+  /** Grass, then soil with roots and stones in it. */
+  earth({ x, y, depth }) {
+    const grass = 4 + Math.floor(noise(x >> 1, 6) * 7);
+    if (depth < grass) return depth < grass - 3 ? T.edge : pick([T.edge, T.outline], 0.4, x, y);
+    const cx = x >> 4, cy = y >> 4, ox = 4 + noise(cx, cy + 40) * 8, oy = 4 + noise(cx + 9, cy + 40) * 8, r = 2 + noise(cx + 4, cy + 44) * 3;
+    const far = Math.hypot((x & 15) - ox, ((y & 15) - oy) * 1.3);
+    const tone = 3.3 - 1.7 * ease(8, 100, depth);
+    if (depth > 14 && noise(cx + 2, cy + 50) < 0.4 && far < r) return far > r - 1 ? tone - 1.3 : tone + ((y & 15) < oy ? 0.8 : 0.2);
+    if (depth < 30 && noise(x, 12) < 0.12 && depth < grass + 4 + noise(x, 13) * 16) return tone - 1.2; // roots
+    return tone - (noise(x >> 1, y >> 1) < 0.12 ? 0.8 : 0) - (Math.sin(y / 5 + soft(x / 20, 3) * 5) > 0.8 ? 0.4 : 0);
   },
 };
 

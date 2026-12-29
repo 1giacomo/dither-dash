@@ -17,7 +17,7 @@ export const CONTROLS = {
   drop: { does: 'Drop through thin platforms', keys: ['S', '↓'], pad: ['stick down'] },
   restart: { does: 'Start again', keys: ['R'], pad: ['select'] },
   next: { does: 'New scenario', keys: ['N'], pad: ['r3'] },
-  help: { does: 'Right after help: another kind, or none', keys: ['H'], pad: ['up'] },
+  help: { does: 'Right after help: another kind, or none', keys: ['H'], pad: ['l3'] },
   practice: { does: 'Practice flag, on and off', keys: ['C'], pad: ['up'] },
   dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
   gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },

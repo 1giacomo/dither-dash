@@ -61,7 +61,7 @@ export class Flow {
       const playing = this.active && game.mode === 'play';
       if (playing) {
         if (this.twist?.kind === 'dark') drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
-        if (!game.paused && this.golden.follow(game.world)) this.say(`${LEVELS} levels without falling`);
+        if (!game.paused && !game.practising && this.golden.follow(game.world)) this.say(`${LEVELS} levels without falling`);
         this.golden.draw(g, view);
       }
       this.effects.draw(g, view);
@@ -203,7 +203,7 @@ export class Flow {
     evolveAhead(before, 'easier', randomSeed(), { deaths, difficulty, help: otherKind(kind) })
       .then(other => offer.add({ kind: 'other', level: other, difficulty, twist }), () => {}); // then there is one less to choose from
   }
-  /** Is the choice on the screen right now? Only then does up on the D-pad mean it, and the practice flag at any other time. */
+  /** Is the choice on the screen right now? Only then does a gamepad make it: the left stick gets pressed by accident. */
   get asks(): boolean {
     const { game } = this;
     return !!this.offer && !this.pending && !game.practising && !game.paused && game.mode === 'play' && game.status === 'playing' && game.world.time < TOLD;

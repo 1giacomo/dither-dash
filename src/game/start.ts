@@ -4,6 +4,7 @@ import type { Game } from './game';
 import type { Mode } from './modes';
 import { lessonLevels, readyLevels } from './ready';
 import { firstRun, nextRun, readRun, type Run } from './run';
+import type { Saved } from './storage';
 import type { Title } from './title';
 
 export interface StartOptions {
@@ -17,6 +18,9 @@ export interface StartOptions {
   /** Somebody took over this character. */
   onCharacter(character: CharacterDef): void;
 }
+
+/** Has nobody played here yet? Looking at the page alone is no visit, although it leaves something behind: when the next stranger comes. */
+export const isFirstVisit = (saved: Saved): boolean => !saved.infinite && !saved.mode && !saved.character;
 
 /** The mode Infinite: from opening the page to the first round, back to round 1, and away to another mode and back. */
 export class Start implements Mode {

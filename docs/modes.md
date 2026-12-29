@@ -46,7 +46,7 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | A D, arrows, Space, Shift, S | stick, A, X, down | move, jump, run, drop |
 | R | Select | this level from the start |
 | N | R3 | another level (Infinite). On the title: a new run, asks once |
-| H | D-pad up, in the first 3 seconds, while the question is on the screen | after help has come: another kind, or none (Infinite) |
+| H | L3, in the first 3 seconds, while the question is on the screen | after help has come: another kind, or none (Infinite) |
 | Esc | Start | menu. In a level of the Story: back to the board |
 | Tab | | debug mode |
 | F | right stick up | dance |

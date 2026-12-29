@@ -201,7 +201,7 @@ describe('the next level', () => {
       flow.choose();
       expect([prizeCount('stubborn'), game.level === now]).toEqual([0, true]);
     });
-    it('is asked at the beginning of a try, so that up on the d-pad is free for the practice flag afterwards', async () => {
+    it('is asked at the beginning of a try, and not while one practices', async () => {
       const game = Object.assign(fakeGame(), { world: { time: 0 }, paused: false, practising: false });
       const flow = new Flow(game as unknown as Game);
       game.level = { ...level(1), pieces: [saw] };
@@ -248,10 +248,34 @@ describe('the next level', () => {
   });
 });
 
+describe('behind the title', () => {
+  it('there is dust and there are sparks, but nothing counts', () => {
+    const game = fakeGame(), flow = new Flow(game as unknown as Game), sparks = vi.spyOn(flow.effects, 'sim'), died = vi.spyOn(flow.rounds, 'died'), won = vi.spyOn(flow.rounds, 'won');
+    game.die();
+    expect(sparks).not.toHaveBeenCalled(); // another mode is on
+    flow.demo = true;
+    game.die(); game.win({ path: [] });
+    expect(sparks).toHaveBeenCalledTimes(2);
+    expect([died.mock.calls.length, won.mock.calls.length, flow.pending]).toEqual([0, 0, null]);
+  });
+});
+
 describe('when another mode is played', () => {
   beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('there is no help to choose there', async () => {
+    const game = fakeGame(), flow = new Flow(game as unknown as Game);
+    flow.begin({ ...newRun(), difficulty: 0.5, lessons: [] });
+    for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+    ready[asked.findIndex(a => a.what === 'evolve')]!({ ...level(1), pieces: [{ ...makePiece('platform.plain', 1, 9, 9), origin: 'helper' }] });
+    await vi.advanceTimersByTimeAsync(700);
+    const helped = game.level;
+    flow.stop();
+    game.level = level(5);
+    flow.choose();
+    expect([helped.pieces.length, game.level.seed, flow.asks]).toEqual([1, 5, false]);
+  });
   it('nothing that was on its way arrives, and nothing counts, until it is back', async () => {
     const game = fakeGame() as ReturnType<typeof fakeGame> & { look?: string | null }, kept: number[] = [];
     const flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.round));

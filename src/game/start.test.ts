@@ -5,7 +5,7 @@ import type { Flow as FlowType } from './flow';
 import type { Game } from './game';
 import { lessonLevels, READY } from './ready';
 import { readRun, type Run } from './run';
-import { Start } from './start';
+import { isFirstVisit, Start } from './start';
 import type { Title } from './title';
 
 vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn(), generateAhead: vi.fn(() => new Promise(() => {})), generateAsync: vi.fn(() => new Promise(() => {})) }));
@@ -53,6 +53,11 @@ describe('opening the page', () => {
     expect(lessonOf(seen[4]!)).toBeUndefined();
     expect([flow.rounds.round, flow.rounds.difficulty]).toEqual([6, 0.2]);
     expect(kept.at(-1)).toMatchObject({ round: 6, best: 6, lessons: [], level: { mapId: seen[4] } });
+  });
+
+  it('is a first visit until somebody has played, also for whoever only looked at the page before', () => {
+    for (const saved of [{}, { meeting: { wait: 3 } }]) expect(isFirstVisit(saved), JSON.stringify(saved)).toBe(true);
+    for (const saved of [{ infinite: run }, { mode: 'story' as const }, { character: 'fib' }]) expect(isFirstVisit(saved), Object.keys(saved)[0]).toBe(false);
   });
 
   it('for somebody who has played, but has no run: gentle levels, and their own character', () => {

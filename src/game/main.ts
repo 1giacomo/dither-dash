@@ -21,7 +21,7 @@ import { Practice } from './practice';
 import { readyLevels } from './ready';
 import { roster } from './roster';
 import { drawSign } from './signs';
-import { Start } from './start';
+import { isFirstVisit, Start } from './start';
 import { load, save } from './storage';
 import { StoryMode } from './story';
 import { iconPainter, Tab } from './tab';
@@ -56,8 +56,7 @@ const flow = new Flow(game, text => { $('#announce').textContent = text; }, infi
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
 const start = new Start({
-  // when the next stranger comes is written down on opening the page already, so that alone is no visit
-  game, flow, title, saved: saved.infinite, first: Object.keys(saved).every(k => k === 'meeting'), cast: () => roster.mine(), chosen,
+  game, flow, title, saved: saved.infinite, first: isFirstVisit(saved), cast: () => roster.mine(), chosen,
   onCharacter: c => save({ character: c.id }),
 });
 const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id }); };
@@ -196,13 +195,13 @@ const askGamepads = () => {
   }
   for (const what of presses) {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
-    if (what === 'flag') { if (flow.asks) flow.choose(); else practice.press(); continue; }
+    if (what === 'flag') { practice.press(); continue; }
     if (menu.open) { menu.press(what); continue; }
     if (game.mode === 'play' && mode.press?.(what)) continue;
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
     if (what === 'select') mode.restart();
-    if (what === 'l3') company.card.accept();
+    if (what === 'l3' && !company.card.accept() && flow.asks) flow.choose();
     if (what === 'r3') mode.skip?.();
   }
 };
