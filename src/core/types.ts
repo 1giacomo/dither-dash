@@ -146,6 +146,12 @@ export interface PieceDef<S extends PieceState = PieceState> {
   params?: ParamSpec[];
   /** Must rest against something solid on the side its rotation points away from (spikes). */
   needsSurface?: boolean;
+  /**
+   * The id of the only map it belongs to. Such a landmark is put there by the map
+   * itself (see `MapDef.landmarks`); the generator builds around it and never
+   * adds, swaps or removes one.
+   */
+  home?: string;
   /** Every pixel it can ever reach, moving parts and its effect on the player included. */
   reach(piece: Piece): Rect;
   /**
@@ -188,6 +194,8 @@ export interface MapDef {
   /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
   starts: Tile[];
   goals: Tile[];
+  /** What only this map has: in every one of its levels, always in the same place. */
+  landmarks?: readonly Landmark[];
   /** Its colors and material. */
   theme: Theme;
   /** Painted once into a WIDTH × HEIGHT canvas behind everything. */
@@ -198,6 +206,14 @@ export interface MapDef {
    * stand on or to fear. When view.calm is true, nothing rushes or flashes.
    */
   scene?(g: CanvasRenderingContext2D, view: View): void;
+}
+
+/** A piece that is part of a map. What is left out has its default. */
+export interface Landmark {
+  type: string;
+  col: number; row: number;
+  cols?: number; rows?: number;
+  params?: Record<string, number>;
 }
 
 /** One complete, playable scenario. Plain data, safe to JSON.stringify. */

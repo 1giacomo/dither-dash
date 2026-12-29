@@ -2,7 +2,7 @@ import { PLAYER_H, PLAYER_W } from '../core/constants';
 import { overlaps } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { GenerateOptions, InputFrame, Level, MapDef, Piece, Tile, Vec } from '../core/types';
-import { occupied, pieceDef } from '../pieces';
+import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { probe } from './probe';
 import { buildRoute } from './route';
@@ -45,7 +45,7 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
   const drafts: Draft[] = [], tame: Level[] = [];
   for (let attempt = 0; attempt < 24; attempt++) {
     const { start, goal } = ends(map, rng);
-    const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt);
+    const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: landmarksOf(map) }, new Rng(rng.int(0, 0xffffffff)), attempt);
     if (draft) drafts.push(draft);
     if (drafts.length < DRAFTS && !(draft && draft.score >= goodEnough(difficulty))) continue;
     drafts.sort((a, b) => b.score - a.score);
@@ -146,7 +146,7 @@ function prune(board: Board, run: Run, rng: Rng, margin: number): Run {
   let left = 2;
   for (const p of rng.shuffle(board.pieces)) {
     if (!left || board.pieces.length <= 3) break;
-    if (pieceDef(p.type).role !== 'support') continue;
+    if (pieceDef(p.type).role !== 'support' || pieceDef(p.type).home) continue;
     board.remove(p);
     const next = check(board, run, margin);
     if (next) { run = next; left--; } else board.pieces.push(p);
@@ -184,7 +184,7 @@ export function interest(level: Level, path: readonly Vec[]): number {
 /** Plain steps, close together. Boring, but it always works. */
 function simplest({ map, seed, difficulty }: GenerateOptions, rng: Rng): Level {
   for (let i = 0; i < 200; i++) {
-    const level: Level = { mapId: map.id, seed, difficulty, start: rng.pick(map.starts), goal: rng.pick(map.goals), pieces: [] };
+    const level: Level = { mapId: map.id, seed, difficulty, start: rng.pick(map.starts), goal: rng.pick(map.goals), pieces: landmarksOf(map) };
     const theme = pickTheme(rng, 0), plain = { ...theme, special: theme.plain, gadgets: [] };
     if (buildRoute(new Board(level), plain, rng, { difficulty: i < 100 ? 0 : 0.5, detours: 0, maxPieces: 14, margin: 1 }) && beatable(level, i >= 100)) return tidy(level);
   }

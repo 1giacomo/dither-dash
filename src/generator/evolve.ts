@@ -2,12 +2,12 @@ import { HEIGHT, PLAYER_H, PLAYER_W, TILE } from '../core/constants';
 import { pieceRect } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/types';
-import { pieceDef, PIECES } from '../pieces';
+import { pieceDef } from '../pieces';
 import { Board, sizeRange, variant } from './board';
 import { beatable, care, check, safety, STATES, type Run } from './generate';
 import { probe } from './probe';
 import { replay, solve, track } from './solve';
-import { isPlain, pickTheme } from './theme';
+import { isPlain, LOOSE, pickTheme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
 import { climbs } from './walls';
 
@@ -61,7 +61,7 @@ function harder(board: Board, run: Run, rng: Rng): void {
   const { difficulty } = board.level;
   const theme = pickTheme(rng, difficulty), known = (role: string) => {
     const used = new Set(board.pieces.map(p => p.type));
-    return PIECES.filter(d => d.role === role && used.has(d.type));
+    return LOOSE.filter(d => d.role === role && used.has(d.type));
   };
   // one new idea now and then, otherwise more of what this level is about
   const hazards = rng.chance(0.5) || known('hazard').length < 2 ? [...theme.hazards, ...known('hazard')] : known('hazard');
@@ -109,7 +109,8 @@ const nastier: Change = (board, run, rng) => {
   const { difficulty } = board.level, old = rng.pick(board.pieces.length ? board.pieces : [null]);
   if (!old || old.origin === 'edited') return null;
   const was = pieceDef(old.type);
-  const defs = PIECES.filter(d => {
+  if (was.home) return null;
+  const defs = LOOSE.filter(d => {
     if (d.role !== was.role || d.type === was.type || d.danger <= was.danger || d.danger > was.danger + 0.5 || d.needsSurface !== was.needsSurface) return false;
     const { min, max } = sizeRange(d, old.rot);
     return (d.rotations ?? [0]).includes(old.rot) && min.cols <= old.cols && min.rows <= old.rows && max.cols >= Math.min(old.cols, 2);
@@ -179,7 +180,7 @@ function help(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): boolean
 
 /** A helper platform a little below this point, as close as it fits. */
 function bridge(board: Board, run: Run | null, rng: Rng, at: Vec): Run | null {
-  const plain = PIECES.filter(d => isPlain(d) && (d.maxSize ?? d.size).cols >= 2);
+  const plain = LOOSE.filter(d => isPlain(d) && (d.maxSize ?? d.size).cols >= 2);
   // thin ones first: one can jump up through them
   const thin = plain.filter(d => probe({ ...variant(d, new Rng(1), 0), col: 12, row: 8 }).rest.every(c => c.kind === 'oneway'));
   const defs = thin.length ? thin : plain;

@@ -1,10 +1,11 @@
-import type { Piece, PieceDef, Rect, Rot } from '../core/types';
+import type { MapDef, Piece, PieceDef, Rect, Rot } from '../core/types';
 import { GADGETS } from './gadgets';
 import { HAZARDS } from './hazards';
+import { LANDMARKS } from './landmarks';
 import { PLATFORMS } from './platforms';
 
 /** Every component in the game. Add new ones in the folder they belong to, not here. */
-export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS];
+export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS, ...LANDMARKS];
 
 const byType = new Map(PIECES.map(d => [d.type, d]));
 
@@ -29,3 +30,9 @@ export function makePiece(type: string, id: number, col: number, row: number, ro
     origin: 'generated',
   };
 }
+
+/** Fresh copies of what a map brings along. Every level on it begins with these. */
+export const landmarksOf = (map: MapDef): Piece[] => (map.landmarks ?? []).map(({ type, col, row, params, ...size }, i) => {
+  const piece = makePiece(type, i + 1, col, row);
+  return { ...piece, ...size, params: { ...piece.params, ...params } };
+});

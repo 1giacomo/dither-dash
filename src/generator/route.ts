@@ -23,6 +23,8 @@ interface Stop {
   x: number;
   /** Got there over a wall. */
   climb?: boolean;
+  /** Something the map brought along. */
+  mark?: Piece;
 }
 
 export interface RouteOptions {
@@ -37,7 +39,7 @@ export interface RouteOptions {
 /** Ticks per tile in the guide's estimate. */
 const PER_TILE = 6.4;
 /** States one jump may cost, and the last stretch to the goal. */
-const HOP_STATES = 350, CLIMB_STATES = 800, LAST_STATES = 800;
+const HOP_STATES = 350, CLIMB_STATES = 800, RIDE_STATES = 1200, LAST_STATES = 800;
 
 /**
  * Adds things to stand on until there is a way from start to goal. Every step
@@ -67,6 +69,7 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
 
   const faces = new Map(walls ? board.baseSpans.map(b => [b, facesOf(board.map, b)]) : []);
   const trail: Stop[] = [{ spans: [first], pieces: [], inputs: [], x: standIn(level.start).x }], usedBase = new Set<Span>([first]);
+  const marks = board.pieces.filter(p => pieceDef(p.type).home), usedMarks = new Set<Piece>(), missed = new Map<Piece, number>();
   let patience = 6, aim = 0;
   while (trail.length <= o.maxPieces + 6) {
     const from = trail[trail.length - 1]!, ground = board.solids();
@@ -78,7 +81,7 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
     }
 
     const placed = trail.reduce((n, s) => n + s.pieces.length, 0);
-    const options: { spans: Span[]; pieces: Piece[]; at: Span; score: number; climb?: boolean }[] = [];
+    const options: { spans: Span[]; pieces: Piece[]; at: Span; score: number; climb?: boolean; mark?: Piece }[] = [];
     // ground that is already there
     for (const b of board.baseSpans) {
       if (usedBase.has(b)) continue;
@@ -87,6 +90,17 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
       const score = Math.min(gain, 8) + rng.range(0, 4);
       if (hop(from, [b], ground)) options.push({ spans: [b], pieces: [], at: b, score });
       else if (walls && from.spans.some(a => climbable(faces.get(b)!, a, difficulty))) options.push({ spans: [b], pieces: [], at: b, score, climb: true });
+    }
+    // what only this map has: worth a ride whenever it leads somewhere
+    for (const mark of marks) {
+      if (usedMarks.has(mark) || (missed.get(mark) ?? 0) >= 2) continue; // trying it is expensive
+      // how high up it may take somebody is the map's business, so no ceiling here
+      const known = probe(mark), spans = spread(known.spans), gain = (here - valueOf(field, spans)) / PER_TILE;
+      if (!spans.length || (gain < 1 && !known.bounce)) continue;
+      // one that pulls the player up can be out of reach for a jump
+      const near = (s: Span) => Math.abs((s.x0 + s.x1) / 2 - from.x), pulled = pieceDef(mark.type).force && known.spans.reduce((a, b) => (near(b) < near(a) ? b : a));
+      const at = pulled ? (near(pulled) < 6 * TILE ? pulled : undefined) : hop(from, spans, ground);
+      if (at) options.push({ spans, pieces: [], mark, at, score: Math.min(gain, 8) + 2.5 + rng.range(0, 4) });
     }
     // something to climb, once or twice
     const climbed = trail.filter(s => s.climb).length;
@@ -122,23 +136,26 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
       if (patience-- <= 0 || trail.length < 2) return null;
       for (let i = 0; i < 2 && trail.length > 1; i++) {
         const gone = trail.pop()!;
-        if (gone.pieces.length) gone.pieces.forEach(p => board.remove(p)); else usedBase.delete(gone.spans[0]!);
+        if (gone.mark) usedMarks.delete(gone.mark);
+        else if (gone.pieces.length) gone.pieces.forEach(p => board.remove(p));
+        else usedBase.delete(gone.spans[0]!);
       }
     }
 
-    function take({ spans, pieces, at, climb }: (typeof options)[number]): boolean {
+    function take({ spans, pieces, at, climb, mark }: (typeof options)[number]): boolean {
       for (const p of pieces) board.add(p);
-      const piece = pieces[0];
+      const piece = mark ?? pieces[0];
       const tile = { col: Math.max(0, Math.min(COLS - 1, Math.floor((at.x0 + at.x1 + PLAYER_W) / 2 / TILE))), row: Math.ceil(at.y / TILE) - 1 };
       const run = proceed(level, from.inputs, {
         tile,
         there: (p, on) => (piece ? on === piece.id : on === 0 && Math.abs(p.y + PLAYER_H - at.y) < 1 && p.x >= at.x0 - 1 && p.x <= at.x1 + 1),
-      }, { maxStates: climb ? CLIMB_STATES : HOP_STATES, margin, walls });
+      }, { maxStates: mark || from.mark ? RIDE_STATES : climb ? CLIMB_STATES : HOP_STATES, margin, walls }); // a ride takes its time
       if (run.solved) {
-        trail.push({ spans, pieces, inputs: run.inputs, x: run.end?.x ?? at.x0, ...(climb ? { climb } : {}) });
-        if (!piece) usedBase.add(at);
+        trail.push({ spans, pieces, inputs: run.inputs, x: run.end?.x ?? at.x0, ...(climb ? { climb } : {}), ...(mark ? { mark } : {}) });
+        if (mark) usedMarks.add(mark); else if (!piece) usedBase.add(at);
         return true;
       }
+      if (mark) missed.set(mark, (missed.get(mark) ?? 0) + 1);
       for (const p of pieces) board.remove(p);
       return false;
     }

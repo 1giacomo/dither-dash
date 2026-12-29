@@ -17,6 +17,9 @@ export interface Theme {
   tall: PieceDef[];
 }
 
+/** Everything the generator may put anywhere. Landmarks belong to their map, which has placed them already. */
+export const LOOSE: readonly PieceDef<any>[] = PIECES.filter(d => !d.home);
+
 const kinds = new Map<string, { inert: boolean; bounce: boolean; stands: boolean; tall: boolean }>();
 /** What the default version of a piece is like. */
 export function kind(def: PieceDef): { inert: boolean; bounce: boolean; stands: boolean; tall: boolean } {
@@ -43,14 +46,14 @@ export function pickTheme(rng: Rng, difficulty: number): Theme {
     // the harder the level, the more the nasty ones get picked
     return from.map(d => ({ d, w: rng.next() + d.danger * (difficulty - 0.4) * 0.8 })).sort((a, b) => b.w - a.w).slice(0, count).map(x => x.d);
   };
-  const supports = PIECES.filter(d => d.role === 'support');
+  const supports = LOOSE.filter(d => d.role === 'support');
   const plain = supports.filter(isPlain), special = supports.filter(d => !isPlain(d));
   const climbing = climbs(difficulty) && rng.chance(0.3 + 0.4 * difficulty);
   return {
     tall: climbing ? supports.filter(d => kind(d).tall) : [],
     plain: rng.shuffle(plain).slice(0, 2),
     special: some(special, difficulty < 0.15 ? 1 : rng.int(1, difficulty < 0.6 ? 2 : 3), 0.2 + 0.8 * difficulty),
-    hazards: some(PIECES.filter(d => d.role === 'hazard'), difficulty < 0.15 ? 1 : difficulty < 0.6 ? 2 : 3, 0.35 + 0.65 * difficulty),
-    gadgets: some(PIECES.filter(d => d.role === 'gadget'), difficulty < 0.3 ? 1 : 2, 0.25 + 0.75 * difficulty),
+    hazards: some(LOOSE.filter(d => d.role === 'hazard'), difficulty < 0.15 ? 1 : difficulty < 0.6 ? 2 : 3, 0.35 + 0.65 * difficulty),
+    gadgets: some(LOOSE.filter(d => d.role === 'gadget'), difficulty < 0.3 ? 1 : 2, 0.25 + 0.75 * difficulty),
   };
 }
