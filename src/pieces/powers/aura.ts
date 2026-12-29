@@ -4,7 +4,7 @@ import { bayer, ditherPattern, ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
-import { blinkTarget, canUse, isFrozen, wantsJump } from './act';
+import { blinkTarget, canUse, isFrozen, POWER, wantsJump } from './act';
 import { AIR_JUMP, BLINK, DASH, GLIDER, JETPACK, powerKind, SAVE, SHIELD, SLOW, STAR } from './kinds';
 
 /**
@@ -204,7 +204,8 @@ export function drawPowerBehind(g: CanvasRenderingContext2D, c: CharacterDef, w:
 
   if (p.power === JETPACK) {
     if (p.powerOn) {
-      const long = view.calm ? 9 : 8 + Math.floor(noise(beat, 3) * 7), at = facing > 0 ? x - 4 : x + W + 1;
+      // lit from the start of the jump, but small until it is the jetpack that carries them
+      const full = p.vy >= -POWER.rise - 1 && !p.leap, long = (full ? 8 : 4) + (view.calm ? 1 : Math.floor(noise(beat, 3) * (full ? 7 : 3))), at = facing > 0 ? x - 4 : x + W + 1;
       flame(g, at, y + 11, long, view.calm, beat);
     }
   }

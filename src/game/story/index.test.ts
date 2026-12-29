@@ -24,7 +24,7 @@ describe('the story as a mode', () => {
   let p: ReturnType<typeof page>, mode: StoryMode;
   beforeEach(() => {
     p = page();
-    mode = new StoryMode({ game: p.game as unknown as Game, announce() {}, pad: () => null });
+    mode = new StoryMode({ game: p.game as unknown as Game, announce() {} });
     mode.enter();
   });
   const goal = () => (mode.story as unknown as { walker: { goal: number } }).walker.goal;

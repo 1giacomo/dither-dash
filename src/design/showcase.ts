@@ -9,6 +9,7 @@ import { give } from '../pieces/powers/act';
 import { drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
 import { DASH, POWERS, SAVE, STAR } from '../pieces/powers/kinds';
 import { createPlayer } from '../sim/world';
+import { capElement, capWord, drawCapText, PAD_PARTS, PADS } from './caps';
 import { ditherRamp, ditherRect } from './dither';
 import { glitch } from './glitch';
 import { COLOR } from './palette';
@@ -74,6 +75,26 @@ section('Controls', 'Square corners, one gold primary action per panel. Classes:
     <div class="row"><button class="button primary">Shuffle</button><button class="button" aria-pressed="true">Selected</button><button class="button">Restart</button></div>
   </div>`));
 
+// Keys and buttons
+const caps = section('Keys and buttons', 'capElement(name) on the page, drawCap(g, name, x, y, pressed) in the level. Pressed ones sink in and turn gold. In a sentence: capSentence and drawCapText, with the name in square brackets.');
+const KEYS = ['WASD', 'Arrows', 'Space', 'Shift', 'Tab', 'Esc', 'Q', 'E', 'R', 'N', 'F', '1', '2', '3', '←', '→', '↑', '↓'];
+const PAD_NAMES = { xbox: 'Xbox and others', dualsense: 'DualSense', dualshock: 'DualShock', nintendo: 'Nintendo' };
+for (const [title, names] of [['Keyboard', KEYS], ...PADS.map(kind => [PAD_NAMES[kind], PAD_PARTS.map(part => `${kind} ${part}`)] as const)] as const) {
+  const row = el(`<div class="caps"><strong>${title}</strong></div>`);
+  for (const name of names) {
+    const both = el(`<span class="pair"><span>${capWord(name)}</span></span>`);
+    both.prepend(capElement(name), capElement(name, true));
+    row.append(both);
+  }
+  caps.append(row);
+}
+const spoken = canvas(320, 40), spokenBox = el('<div class="wide"></div>');
+ditherRamp(spoken, { x: 0, y: 0, w: 320, h: 40 }, [COLOR.night, COLOR.plum, COLOR.crimson]);
+drawCapText(spoken, 'Hold [Space] in the air', 80, 13, (text, x, y) => drawText(spoken, text, x, y, COLOR.ink), 'center');
+drawCapText(spoken, '[xbox l2] [xbox r2] choose', 240, 12, (text, x, y) => drawText(spoken, text, x, y, COLOR.ink), 'center');
+spokenBox.append(spoken.canvas);
+caps.append(spokenBox);
+
 // Themes
 const looks = section('Themes', 'Every map has its own colors and material. Red hazards, the golden goal and the dark rim around the player stay the same everywhere. Pick one to see characters and components in it.');
 const picker = el('<div class="grid"></div>');
@@ -93,6 +114,9 @@ for (const c of CHARACTERS) {
   card.prepend(g.canvas);
   cast.append(card);
   loops.push(time => {
+    // there are many of them: only those one can see
+    const { top, bottom } = g.canvas.getBoundingClientRect();
+    if (bottom < 0 || top > innerHeight) return;
     sky(g);
     const p = createPlayer({ x: 10, y: 14 });
     p.grounded = true;

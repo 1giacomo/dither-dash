@@ -33,7 +33,7 @@ const SMALL = [
 ];
 
 export const paste: Creature = {
-  id: 'paste', name: 'Paste', ...COAT.duck, offset: 29.7, back: 2, onWall: 2,
+  id: 'paste', name: 'Paste', ...COAT.duck, offset: 29.7, back: 1, onWall: 2,
   dance: { tempo: 2.1, steps: ['chorus', 'groove', 'step', 'chorus'] },
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 22, stance: 7, lift: 3 }, front: 6, stand: [2, 5] },
   build(out, pose) {

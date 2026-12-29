@@ -2,7 +2,8 @@ import type { ParamSpec } from '../../core/types';
 
 /**
  * Every power-up by number, because the player's state is made of numbers.
- * One rule for all that need a key: jump, pressed in mid-air, uses it.
+ * One rule for all that need a key: jump, pressed in mid-air, uses it. The
+ * jetpack starts by itself when the jump before it is still held.
  */
 export const JETPACK = 1, GLIDER = 2, AIR_JUMP = 3, DASH = 4, BLINK = 5, STAR = 6, SHIELD = 7, SAVE = 8, FREEZE = 9, SLOW = 10;
 
@@ -28,7 +29,7 @@ const times = (label: string, max: number, usual: number): ParamSpec =>
   ({ key: 'amount', label, min: 1, max, step: 1, default: usual });
 
 export const POWERS: readonly PowerKind[] = [
-  { id: JETPACK, key: 'jetpack', name: 'Jetpack', how: 'Hold jump in the air', lasts: 'fuel', amount: seconds('Fuel', 0.4, 4, 1.2) },
+  { id: JETPACK, key: 'jetpack', name: 'Jetpack', how: 'Keep holding jump', lasts: 'fuel', amount: seconds('Fuel', 0.4, 4, 1.6) },
   { id: GLIDER, key: 'glider', name: 'Glider', how: 'Hold jump in the air', lasts: 'fuel', amount: seconds('Gliding time', 0.4, 5, 1.5) },
   { id: AIR_JUMP, key: 'airjump', name: 'Double jump', how: 'Jump in the air', lasts: 'uses', amount: times('Extra jumps', 5, 2) },
   { id: DASH, key: 'dash', name: 'Dash', how: 'Jump in the air', lasts: 'uses', amount: times('Dashes', 5, 3) },

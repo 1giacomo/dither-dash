@@ -64,7 +64,7 @@ export interface PlayerState {
   power: number;
   /** What is left of it, in seconds or in uses, and how much there was to begin with. */
   powerLeft: number; powerFull: number;
-  /** Flying or gliding with it right now. */
+  /** Flying or gliding with it right now, or about to: a jump with the jetpack that is still held. */
   powerOn: boolean;
   /** Seconds left of a dash. Negative = to the left. */
   dash: number;

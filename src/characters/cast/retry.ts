@@ -26,7 +26,7 @@ const HEAP = [
 const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 32, stance: 9, lift: 3 };
 
 export const retry: Creature = {
-  id: 'retry', name: 'Retry', ...COAT.boneCat, offset: 127.4, back: 3,
+  id: 'retry', name: 'Retry', ...COAT.boneCat, offset: 127.4, back: 1,
   dance: { tempo: 1.5, steps: ['sway', 'moonwalk', 'float', 'squash'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
@@ -57,7 +57,7 @@ export const retry: Creature = {
     const kick = air ? Math.round(pose.rise * 2) : 0;
     if (air) f.pitch(-kick);
     // the head is always the last to find out
-    face(2 - Math.round(Math.max(0, pose.speed) * pose.glitch * 2) + slip(pose, 722, 3), y - 9 + kick - pose.stretch + (move === 'run' ? 1 : 0));
+    face(2 - Math.round(Math.max(0, pose.speed) * pose.glitch) + slip(pose, 722, 2), y - 9 + kick - pose.stretch + (move === 'run' ? 1 : 0));
     out.add(sliding ? f.ontoWall() : f);
   },
   // too dignified for jumping

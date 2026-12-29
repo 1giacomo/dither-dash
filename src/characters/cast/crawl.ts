@@ -6,7 +6,7 @@ import { eye, moodOf, now, slip, wave } from './kit';
 
 /** A furry spider that only wants to be hugged. The number of its legs is an estimate. */
 export const crawl: Creature = {
-  id: 'crawl', name: 'Crawl', ...COAT.spider, offset: 44.5, back: 5,
+  id: 'crawl', name: 'Crawl', ...COAT.spider, offset: 44.5, back: 3,
   dance: { tempo: 2.0, steps: ['step', 'cheer', 'wave', 'twist'] },
   legs: { walk: { stride: 12, stance: 6, lift: 2 }, run: { stride: 20, stance: 7, lift: 3 }, front: 6, stand: [0, 6] },
   build(out, pose) {
