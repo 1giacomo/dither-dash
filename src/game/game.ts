@@ -43,7 +43,7 @@ export class Game implements GameApi {
   private went: Vec[] = [];
   private used = new Set<number>();
   private stale = true;
-  /** A shield or a save point kept them alive. Nobody can count on going that way again. */
+  /** A shield kept them alive. Nobody can count on going that way again. */
   private saved = false;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
@@ -149,8 +149,7 @@ export class Game implements GameApi {
       if (e.type === 'die' || e.type === 'finish') this.ended = { won: e.type === 'finish', x: e.x, y: e.y, at: this.time };
       if (e.type === 'die') { this.tear = 1; this.setStatus('dead'); }
       if (e.type === 'finish') this.setStatus('won');
-      if (e.type === 'power' && (e.what === 'hit' || e.what === 'load')) this.saved = true;
-      if (e.type === 'power' && e.what === 'load') this.tear = 0.6;
+      if (e.type === 'power' && e.what === 'hit') this.saved = true;
     }
   }
 

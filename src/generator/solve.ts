@@ -170,10 +170,10 @@ export function track(level: Level, inputs: readonly InputFrame[]): SolveResult[
 }
 
 /**
- * A shield or a save point kept the player alive. No proof may count on that:
+ * A shield kept the player alive. No proof may count on that:
  * with a bigger margin it happens where it would not in the real game.
  */
-const wasHit = (events: readonly SimEvent[]): boolean => events.some(e => e.type === 'power' && (e.what === 'hit' || e.what === 'load'));
+const wasHit = (events: readonly SimEvent[]): boolean => events.some(e => e.type === 'power' && e.what === 'hit');
 /** Ticks the pieces have been moving. Less than world.tick when they were frozen for a while. */
 const clockOf = (w: World): number => Math.round(w.time * 60);
 
@@ -306,7 +306,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       for (const k in now) if (now[k] !== then[k]) hash = (Math.imul(hash, 31) + coarse(now[k]!) + i * 7 + 1) & 0xfff;
     }
     if (p.power || p.dash || p.safe) {
-      const mine = p.power * 64 + (p.powerOn || p.dash ? 32 : 0) + (p.safe ? 16 : 0) + Math.min(15, Math.ceil((p.powerLeft / (p.powerFull || 1)) * (fine ? 12 : 6)));
+      const mine = p.power * 64 + (p.powerOn || p.dash ? 32 : 0) + (p.safe ? 16 : 0) + Math.min(15, Math.ceil((p.power ? p.powerLeft / (p.powerFull || 1) : p.safe) * (fine ? 12 : 6)));
       hash = (Math.imul(hash, 31) + Math.imul(mine + 1, 0x9e3779b1 >>> 8)) & 0xfff;
     }
     return key * 4096 + hash;

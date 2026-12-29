@@ -16,6 +16,7 @@ import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
 import type { Mode, ModeId } from './modes';
+import { drawOffscreen } from './offscreen';
 import { Practice } from './practice';
 import { roster } from './roster';
 import { load, save } from './storage';
@@ -54,6 +55,7 @@ const practice = new Practice(game, () => mode.restart(), text => { $('#announce
 const closeCalls = new CloseCalls();
 game.underlay(() => notice(game.mode === 'play' ? game.world : null));
 game.overlay((g, view) => closeCalls.draw(g, game.world, view));
+game.overlay((g, view) => { if (game.mode === 'play') drawOffscreen(g, game.world.player, game.character, view); });
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
 const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };

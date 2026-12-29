@@ -1,6 +1,7 @@
 import { PLAYER_H, PLAYER_W } from '../core/constants';
 import type { InputFrame, PlayerState, View, World } from '../core/types';
 import { T } from '../design/theme';
+import { isFrozen } from '../pieces/powers/act';
 import { gaze } from './cast/kit';
 import { frameOf, type Creature } from './creature';
 import { drawDanceOf, moved, knees, rows } from './dance';
@@ -89,6 +90,7 @@ export function moodIn(world: World, idle: number, cold: boolean): Mood {
 }
 
 function nearestBlade(world: World): Mood['look'] {
+  if (isFrozen(world.player)) return null; // nothing to be wary of
   const { x, y } = world.player, cx = x + PLAYER_W / 2, cy = y + PLAYER_H / 2;
   let least = WARY, found: Mood['look'] = null;
   for (const rt of world.pieces) {

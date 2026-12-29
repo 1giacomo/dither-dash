@@ -3,7 +3,7 @@ import { overlaps, playerRect, touches } from '../../core/geometry';
 import type { Collider, InputFrame, PlayerState, SimEvent, Vec, World } from '../../core/types';
 import { stepPlayer } from '../../motion/step-player';
 import { TUNING as T } from '../../motion/tuning';
-import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SAVE, SHIELD, SLOW } from './kinds';
+import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SHIELD, SLOW } from './kinds';
 
 /**
  * What power-ups do. All of it happens around the normal movement, never inside
@@ -21,8 +21,7 @@ export const POWER = {
   blink: 64,            // px, 4 tiles
   blinkLeast: 12,       // px, no blink for less than this
   landing: 0.05,        // s before landing in which a jump is meant for the ground
-  grace: 0.9,           // s to get away after the shield took a hit
-  loaded: 1,            // s of safety after coming back to a save point
+  grace: 0.9,           // s to get away after the shield took a hit, or a freeze is over
   slow: 0.5,            // how fast everything runs in slow motion
 } as const;
 
@@ -32,6 +31,8 @@ export const timeScale = (p: Readonly<PlayerState>): number => (p.power === SLOW
 
 /** Everything a power-up of this kind starts with. */
 export function give(p: PlayerState, power: number, amount: number): void {
+  // whoever stands in the middle of a saw when it thaws gets time to leave
+  if (isFrozen(p) && power !== FREEZE) p.safe = Math.max(p.safe, POWER.grace);
   p.power = power;
   p.powerLeft = p.powerFull = amount;
   p.powerOn = false;
@@ -67,12 +68,27 @@ export function canUse(w: World, colliders: readonly Collider[], input: InputFra
  */
 function meansWall(p: Readonly<PlayerState>, colliders: readonly Collider[], input: InputFrame): boolean {
   if (!colliders.some(c => c.kind === 'solid' && c.x < p.x + PLAYER_W + REACH && c.x + c.w > p.x - REACH && c.y < p.y + PLAYER_H + REACH && c.y + c.h > p.y - REACH)) return false;
-  const q = { ...p, jumpHeld: false }, held = { ...input, jump: true }, owners = colliders.map(() => 0);
+  return foresee({ ...p, jumpHeld: false }, colliders, input) === 'walljump';
+}
+
+/** What the normal movement makes of a remembered jump before it is forgotten. Moves `q`. */
+function foresee(q: PlayerState, colliders: readonly Collider[], input: InputFrame): 'jump' | 'walljump' | null {
+  const held = { ...input, jump: true }, owners = colliders.map(() => 0);
   do {
-    if (stepPlayer(q, held, colliders, owners, { x: 0, y: 0 }, STEP).events.some(e => e.type === 'walljump')) return true;
-    if (q.dead || q.grounded || colliders.some(c => c.kind === 'hazard' && touches(playerRect(q), c))) return false;
+    for (const { type } of stepPlayer(q, held, colliders, owners, { x: 0, y: 0 }, STEP).events) if (type === 'jump' || type === 'walljump') return type;
+    if (q.dead || q.grounded || colliders.some(c => c.kind === 'hazard' && touches(playerRect(q), c))) return null;
   } while (q.buffer > 0);
-  return false;
+  return null;
+}
+
+/**
+ * For gadgets that answer to a jump in mid-air: is the ground or a wall about to answer
+ * to it anyway? A gadget doesn't see the keys, so it takes the player to go on as they fly.
+ */
+export function answersItself(w: World): boolean {
+  const p = w.player, dir = p.running || p.vx * p.facing > 0 ? p.facing : 0;
+  const colliders = [...w.base, ...w.pieces.flatMap(rt => rt.def.colliders(rt))];
+  return foresee({ ...p }, colliders, { ...REST, left: dir < 0, right: dir > 0, run: p.running }) !== null;
 }
 
 /** So close above safe ground that jump means the ground. */
@@ -158,7 +174,7 @@ export function usePower(w: World, input: InputFrame, colliders: readonly Collid
       spend(1);
       break;
     }
-    case SHIELD: case SAVE: break;
+    case SHIELD: break;
     case SLOW: spend(STEP / POWER.slow); break; // counted in the seconds a person feels
     default: spend(STEP);
   }
@@ -175,7 +191,7 @@ export function usePower(w: World, input: InputFrame, colliders: readonly Collid
       force.y = towards(p, 0, input.jump);
     }
   }
-  if (p.power && p.power !== SAVE && p.powerLeft <= 0 && !p.dash) lose(p, events);
+  if (p.power && p.powerLeft <= 0 && !p.dash) lose(p, events);
   return events;
 }
 

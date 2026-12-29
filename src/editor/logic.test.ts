@@ -274,6 +274,10 @@ describe('loading', () => {
       at('spike', 1, 5, 5, { params: { speed: 1e9 } }), at('box', 1, 5, 5, { cols: 30 }), at('spike', 3, 5, 5, { params: {} }))));
     expect(r).toMatchObject({ fixed: 4, level: { pieces: [{ params: { speed: 50 } }, { id: 2, cols: 4 }, { params: { speed: 20 } }] } });
   });
+  it('leaves out what is no longer in the game', () => {
+    const l = level(at('box', 1, 5, 5)), save = { id: 2, type: 'power.save', col: 3, row: 3, cols: 1, rows: 1, rot: 0, params: {}, origin: 'edited' };
+    expect(parseLevel(JSON.stringify({ ...l, pieces: [save, ...l.pieces] }))).toEqual({ level: l, fixed: 0 });
+  });
   it('reads seeds', () => {
     expect(parseSeed(' 42 ')).toBe(42);
     for (const text of ['', '-1', '1.5', 'abc', '99999999999', '4294967296', '1e3']) expect(parseSeed(text)).toBeNull();

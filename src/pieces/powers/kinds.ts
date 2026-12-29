@@ -3,9 +3,9 @@ import type { ParamSpec } from '../../core/types';
 /**
  * Every power-up by number, because the player's state is made of numbers.
  * One rule for all that need a key: jump, pressed in mid-air, uses it. The
- * jetpack starts by itself when the jump before it is still held.
+ * jetpack starts by itself when the jump before it is still held. 8 was the save point.
  */
-export const JETPACK = 1, GLIDER = 2, AIR_JUMP = 3, DASH = 4, BLINK = 5, STAR = 6, SHIELD = 7, SAVE = 8, FREEZE = 9, SLOW = 10;
+export const JETPACK = 1, GLIDER = 2, AIR_JUMP = 3, DASH = 4, BLINK = 5, STAR = 6, SHIELD = 7, FREEZE = 9, SLOW = 10;
 
 export interface PowerKind {
   id: number;
@@ -36,7 +36,6 @@ export const POWERS: readonly PowerKind[] = [
   { id: BLINK, key: 'blink', name: 'Blink', how: 'Jump in the air', lasts: 'uses', amount: times('Blinks', 5, 2) },
   { id: STAR, key: 'star', name: 'Invincible', how: '', lasts: 'time', amount: seconds('Time', 0.5, 5, 1) },
   { id: SHIELD, key: 'shield', name: 'Shield', how: '', lasts: 'once', amount: times('Hits it takes', 3, 1) },
-  { id: SAVE, key: 'save', name: 'Save point', how: '', lasts: 'once' },
   { id: FREEZE, key: 'freeze', name: 'Freeze', how: '', lasts: 'time', amount: seconds('Time', 0.5, 8, 3) },
   { id: SLOW, key: 'slow', name: 'Slow motion', how: '', lasts: 'time', amount: seconds('Time', 0.5, 8, 4) },
 ];
