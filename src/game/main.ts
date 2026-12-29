@@ -1,6 +1,6 @@
 import '../design/ui.css';
 import './game.css';
-import { CHARACTERS } from '../characters';
+import type { CharacterDef } from '../core/types';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
 import { MAPS } from '../maps';
@@ -8,12 +8,14 @@ import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { inHand } from './controls';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
 import type { Mode, ModeId } from './modes';
 import { readyLevels } from './ready';
 import { roster } from './roster';
+import { drawSign } from './signs';
 import { Start } from './start';
 import { load, save } from './storage';
 import { iconPainter, Tab } from './tab';
@@ -28,10 +30,9 @@ let padId: string | null = null;
 let padTouched = false;
 const usePad = (id: string | null) => {
   if (id === padId) return;
-  padId = id;
+  padId = inHand.pad = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
-  title.pad = flow.pad = id !== null;
 };
 const gamepads = new Gamepads({
   onUse: id => { usePad(id); padTouched = true; },
@@ -43,18 +44,21 @@ const gamepads = new Gamepads({
   },
 });
 const chosen = roster.mine().find(c => c.id === saved.character) ?? null;
-const game = new Game(canvas, chosen ?? CHARACTERS[0]!, together(keyboard, gamepads), readyLevels()[0]);
+const game = new Game(canvas, chosen ?? roster.mine()[0]!, together(keyboard, gamepads), readyLevels()[0]);
 const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite, mode: 'infinite' }));
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
 const start = new Start({
-  game, flow, title, saved: saved.infinite, first: !Object.keys(saved).length, cast: roster.mine, chosen,
+  game, flow, title, saved: saved.infinite, first: !Object.keys(saved).length, cast: () => roster.mine(), chosen,
   onCharacter: c => save({ character: c.id }),
 });
+const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id }); };
+roster.onChange(() => { if (!roster.has(game.character.id)) playAs(roster.mine()[0]!); });
 mountEditor(game, $('#editor'));
 
 const tab = new Tab(document, iconPainter(document), () => game.calm);
 game.overlay(() => tab.show(game.character));
+game.underlay((g, view) => drawSign(g, game.level, view));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
 const modes: Partial<Record<ModeId, Mode>> = { infinite: start };
@@ -82,7 +86,8 @@ const begin = async () => {
 const menu = new Menu($('#menu'), {
   characters: root => mountCharacterSelect(root, {
     current: game.character.id,
-    onPick: c => { game.character = c; save({ character: c.id }); },
+    who: roster.mine(),
+    onPick: playAs,
   }),
   maps: root => mountMapSelect(root, {
     current: flow.mapId,
@@ -129,7 +134,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') mode.skip?.();
   if (e.code === 'KeyH') flow.choose();
   const pick = roster.mine()[Number(e.key) - 1];
-  if (pick) { game.character = pick; save({ character: pick.id }); }
+  if (pick) playAs(pick);
 });
 
 // Any key or click: the keyboard is back in use. Capturing, because menus keep some keys to themselves.
@@ -166,4 +171,7 @@ canvas.focus();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow, title, playMode });
+Object.assign(window, {
+  game, flow, title, playMode,
+  everybody: () => roster.everybody(), nobody: () => roster.nobody(),
+});

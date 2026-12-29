@@ -13,7 +13,8 @@ const STATES: Partial<Record<Move, Partial<PlayerState>>> = {
 };
 const player = (over: Partial<PlayerState>): PlayerState => ({ ...createPlayer({ x: 0, y: 0 }), grounded: true, ...over });
 
-for (const animal of Object.values(cast)) describe(animal.name, () => {
+/** What everybody who has been drawn has to get right. Several files share the work, so that it can be done side by side. */
+export const checkCast = (part: number, parts: number): void => Object.values(cast).filter((_, i) => i % parts === part).forEach(animal => describe(animal.name, () => {
   const picture = (move: Move, x: number, time: number, calm = false, glitch = 0.35): string[] => {
     const cells: string[] = [];
     frameOf(animal, poseOf(player({ ...STATES[move], x }), { time, calm }, animal.legs, animal.offset, { glitch })).each((cx, cy, v) => cells.push(`${cx},${cy},${v}`));
@@ -48,4 +49,4 @@ for (const animal of Object.values(cast)) describe(animal.name, () => {
     for (let time = 0; time < 13; time += 0.05) looks.add(picture('idle', 0, time, true, 1).join());
     expect(looks.size).toBeLessThanOrEqual(2);
   });
-});
+}));

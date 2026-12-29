@@ -5,14 +5,14 @@ import { chain, eye, moodOf, now, slip, wave } from './kit';
 
 /** A balloon on a very short string. Knows where it is, give or take a rounding error. */
 export const float: Creature = {
-  id: 'float', name: 'Float', ...COAT.balloon, offset: 105.7, back: 2, onWall: 2,
+  id: 'float', name: 'Float', ...COAT.balloon, offset: 105.7, back: 2, onWall: 3,
   dance: { tempo: 1.3, steps: ['float', 'squash', 'sway', 'spin'] },
   legs: { walk: { stride: 14, stance: 7, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 6, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', b = new Frame();
     // 0.1 + 0.2 = 0.30000000000000004, and that adds up
     const error = pose.clock ? Math.round(wave(pose, 0.23) * pose.glitch * 1.6) + slip(pose, 610, 3) : 0;
-    const cx = 4 - Math.round(pose.speed * 3) + Math.min(0, error), cy = 2 - pose.stretch - (pose.clock ? Math.round(wave(pose, 0.4) * 0.9 + 0.5) : 0) + (pose.thud > 0.4 ? 3 : 0) + (move === 'jump' ? 1 : 0);
+    const cx = 5 - Math.round(pose.speed) + Math.max(-1, Math.min(0, error)), cy = 2 - pose.stretch - (pose.clock ? Math.round(wave(pose, 0.4) * 0.9 + 0.5) : 0) + (pose.thud > 0.4 ? 3 : 0) + (move === 'jump' ? 1 : 0);
     const flat = pose.thud > 0.4 ? 1 : 0;
     for (let row = -8; row <= 7; row++) {
       // wide at the top, pointed at the bottom

@@ -1,12 +1,14 @@
 import { HEIGHT, PLAYER_H, PLAYER_W, TILE, WIDTH } from '../core/constants';
 import { pieceRect } from '../core/geometry';
 import type { CharacterDef, Piece, SimEvent, Vec, View } from '../core/types';
+import { capTextSize, drawCapText } from '../design/caps';
 import { ditherRect } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { BLINK, powerKind } from '../pieces/powers/kinds';
 import { T } from '../design/theme';
 import { drawText, textWidth } from '../design/text';
+import { withJumpCap } from './controls';
 
 interface Spark { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; color: string; weight: number }
 
@@ -104,10 +106,11 @@ export class Effects {
 
     const { hint } = this, shown = now - hint.at;
     if (shown < HINT) {
-      const up = calm ? 16 : 16 + Math.round(Math.min(1, shown * 3) * 8), lines = hint.how ? [hint.name, hint.how] : [hint.name];
-      const half = Math.max(...lines.map(l => textWidth(l))) / 2 + 4, cx = Math.max(half, Math.min(WIDTH - half, hint.x));
-      const top = hint.y - up - lines.length * 7 < 4 ? hint.y + PLAYER_H + 10 : hint.y - up - lines.length * 7;
-      lines.forEach((line, i) => rimmed(g, line, cx, top + i * 8, i ? COLOR.ink : COLOR.power));
+      const up = calm ? 16 : 16 + Math.round(Math.min(1, shown * 3) * 8), how = hint.how && withJumpCap(hint.how), size = capTextSize(how);
+      const half = Math.max(textWidth(hint.name), size.w) / 2 + 4, cx = Math.max(half, Math.min(WIDTH - half, hint.x)), high = how ? size.h + 10 : 7;
+      const top = hint.y - up - high < 4 ? hint.y + PLAYER_H + 10 : hint.y - up - high;
+      rimmed(g, hint.name, cx, top, COLOR.power);
+      if (how) drawCapText(g, how, cx, top + 8, (text, x, y) => rimmed(g, text, x, y, COLOR.ink, 'left'), 'center');
     }
 
     const arrival = now - this.arrivedAt;
@@ -134,9 +137,9 @@ function corners(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
 }
 
 /** Text that can be read in front of anything. */
-function rimmed(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) drawText(g, text, x + dx, y + dy, T.outline, 1, 'center');
-  drawText(g, text, x, y, color, 1, 'center');
+function rimmed(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, align: 'left' | 'center' = 'center'): void {
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) drawText(g, text, x + dx, y + dy, T.outline, 1, align);
+  drawText(g, text, x, y, color, 1, align);
 }
 
 function banner(g: CanvasRenderingContext2D, text: string, color: string): void {
@@ -171,10 +174,9 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
 }
 
 /** Below the status: which key brings other help, or none. */
-export function drawChoice(g: CanvasRenderingContext2D, key: string, question: string): void {
-  const y = 18, x = 6 + textWidth(key) + 5;
+export function drawChoice(g: CanvasRenderingContext2D, line: string): void {
+  const { w, h } = capTextSize(line);
   g.fillStyle = COLOR.night;
-  g.fillRect(3, y - 3, x + textWidth(question), 11);
-  drawText(g, key, 6, y, COLOR.gold);
-  drawText(g, question, x, y, COLOR.dim);
+  g.fillRect(3, 16, w + 6, h + 4);
+  drawCapText(g, line, 6, 18, (text, x, y) => drawText(g, text, x, y, COLOR.dim));
 }

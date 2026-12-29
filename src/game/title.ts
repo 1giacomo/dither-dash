@@ -1,10 +1,12 @@
 import { HEIGHT, PLAYER_W, ROWS, WIDTH } from '../core/constants';
 import type { CharacterDef, InputFrame, Level, Rect, View } from '../core/types';
+import { capTextSize, drawCapText } from '../design/caps';
 import { ditherRamp } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
 import { T } from '../design/theme';
+import { capsFor, inHand } from './controls';
 import type { Game } from './game';
 import { winning } from './ready';
 
@@ -28,8 +30,6 @@ const NONE: InputFrame = { left: false, right: false, up: false, down: false, ju
 export class Title {
   /** Nobody has pressed anything yet. */
   on = false;
-  /** A gamepad is in hand, not the keyboard. */
-  pad = false;
   private shown: Opening | null = null;
   private turn = 0;
   private wonAt = -1;
@@ -150,22 +150,25 @@ export class Title {
     }
     drawLogo(g, this.top);
     let y = this.top + 5 * SCALE + 16;
-    const { pad, asking } = this, again = pad ? 'R3' : 'N', any = pad ? 'button' : 'key', back = shown.kind === 'back' ? shown : null;
+    const { asking } = this, any = inHand.pad === null ? 'key' : 'button', back = shown.kind === 'back' ? shown : null;
+    const again = `[${capsFor('next')[0]}]`, menu = `[${capsFor('menu')[0]}]`;
     if (back) { rimmed(g, asking ? 'Start over?' : `Round ${back.round}`, WIDTH / 2, y, COLOR.ink, 2); y += 18; }
-    if (calm || asking || time * 1.1 % 1 < 0.75) rimmed(g, asking ? `press ${again} again` : `press any ${any}`, WIDTH / 2, y, COLOR.gold, 2);
-    y += 20;
-    const more: [Choice, string][] = asking && back ? [['play', `any other ${any}  round ${back.round}`]]
-      : [...(back ? [['new', `${again}  new run`] as [Choice, string]] : []), ['menu', `${pad ? 'Start' : 'Esc'}  menu`]];
-    const gap = 20, wide = more.reduce((sum, [, text]) => sum + textWidth(text), gap * (more.length - 1));
+    if (!asking) {
+      if (calm || time * 1.1 % 1 < 0.75) rimmed(g, `press any ${any}`, WIDTH / 2, y, COLOR.gold, 2);
+      y += 18;
+    }
+    const more: [Choice, string][] = asking && back ? [['new', `${again} yes`], ['play', `any other ${any}: on with round ${back.round}`]]
+      : [...(back ? [['new', `${again} new run`] as [Choice, string]] : []), ['menu', `${menu} menu`]];
+    const sizes = more.map(([, text]) => capTextSize(text)), high = Math.max(...sizes.map(s => s.h));
+    const gap = 20, wide = sizes.reduce((sum, s) => sum + s.w, gap * (more.length - 1));
     let x = Math.round((WIDTH - wide) / 2);
-    this.spots = more.map(([choice, text]) => {
-      const w = textWidth(text);
-      rimmed(g, text, x + w / 2, y, COLOR.ink, 1);
-      const box = { x: x - gap / 2, y: y - 8, w: w + gap, h: 21 };
+    this.spots = more.map(([choice, text], i) => {
+      const { w, h } = sizes[i]!;
+      drawCapText(g, text, x, y + ((high - h) >> 1), (word, wx, wy) => rimmed(g, word, wx + textWidth(word) / 2, wy, COLOR.ink, 1));
+      const box = { x: x - gap / 2, y: y - 4, w: w + gap, h: high + 8 };
       x += w + gap;
       return { choice, box };
     });
-    if (asking) this.spots.push({ choice: 'new', box: { x: 0, y: y - 24, w: WIDTH, h: 16 } });
   }
 }
 

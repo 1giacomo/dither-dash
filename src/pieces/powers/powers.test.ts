@@ -79,16 +79,18 @@ describe('picking up', () => {
 });
 
 describe('whoever ignores a power-up moves as if it was not there', () => {
-  // walk, run, jump, short jumps and jumps held all the way, but never a second press in mid-air
-  const script = (t: number): InputFrame => {
+  // walk, run, jump, short jumps and jumps held all the way, but never a second press in mid-air.
+  // Holding on is how a jetpack is used, so whoever ignores that one lets go a little earlier
+  const script = (t: number, long: number): InputFrame => {
     const s = t % 150;
-    return keys({ right: s < 70, left: s >= 80 && s < 145, run: s % 40 < 25, jump: (s >= 10 && s < 40) || (s >= 90 && s < 97) });
+    return keys({ right: s < 70, left: s >= 80 && s < 145, run: s % 40 < 25, jump: (s >= 10 && s < 10 + long) || (s >= 90 && s < 97) });
   };
   for (const kind of POWERS) it(kind.name, () => {
+    const long = kind.id === JETPACK ? 12 : 30;
     const plain = world(), other = having(kind.id);
     play(plain, 3);
     for (let t = 0; t < 600; t++) {
-      stepWorld(plain, script(t)); stepWorld(other, script(t));
+      stepWorld(plain, script(t, long)); stepWorld(other, script(t, long));
       if (plain.player.dead) break; // from here on a save point helps
       const { x, y, vx, vy, grounded } = other.player;
       expect({ x, y, vx, vy, grounded }).toEqual({ x: plain.player.x, y: plain.player.y, vx: plain.player.vx, vy: plain.player.vy, grounded: plain.player.grounded });
@@ -114,47 +116,133 @@ describe('the same inputs give the same result, also from a copy in the middle o
 });
 
 describe('jetpack', () => {
-  it('climbs while jump is held, at its own speed, until the fuel is gone', () => {
-    const w = having(JETPACK);
-    inAir(w);
-    until(w, () => w.player.vy > 0);
-    const from = w.player.y;
-    play(w, 40, JUMP);
+  const FUEL = POWERS.find(k => k.id === JETPACK)!.amount!.default;
+  it('takes over from the jump while the key is still held, without a jolt', () => {
+    const w = having(JETPACK), plain = world(), speeds: number[] = [], events: SimEvent[] = [];
+    play(plain, 3);
+    for (let t = 0; t < 40; t++) {
+      events.push(...stepWorld(w, JUMP));
+      stepWorld(plain, JUMP);
+      speeds.push(w.player.vy);
+      // until then it is the jump everybody knows
+      if (!powerEvents(events, 'use').length) expect(w.player.vy).toBe(plain.player.vy);
+    }
+    expect(powerEvents(events, 'use')).toHaveLength(1);
+    // slower and slower until it climbs at its own speed, and never slower than that
+    speeds.forEach((v, t) => { if (t) expect(v).toBeGreaterThanOrEqual(speeds[t - 1]!); });
+    expect(Math.max(...speeds)).toBeCloseTo(-POWER.rise, 5);
+  });
+  it('climbs until the fuel is gone', () => {
+    const w = having(JETPACK), floor = w.player.y;
+    play(w, 60, JUMP);
     expect(w.player.powerOn).toBe(true);
-    expect(w.player.vy).toBeCloseTo(-POWER.rise, 0);
-    expect(w.player.powerLeft).toBeCloseTo(1.2 - 40 * STEP, 2);
-    const events = play(w, 60, JUMP);
-    expect(powerEvents(events, 'end')).toHaveLength(1);
-    expect(from - w.player.y).toBeGreaterThan(4 * TILE);
+    expect(w.player.powerLeft).toBeCloseTo(FUEL - 48 * STEP, 1);
+    w.player.y = 6 * TILE; // or it would run out of picture before it runs out of fuel
+    const from = w.player.y, events = play(w, 40, JUMP);
+    expect(from - w.player.y).toBeCloseTo(40 * STEP * POWER.rise, 0);
+    expect(floor - w.player.y).toBeGreaterThan(4 * TILE);
+    expect(powerEvents([...events, ...play(w, 60, JUMP)], 'end')).toHaveLength(1);
     expect(w.player.power).toBe(0);
   });
-  it('burns nothing on the ground, in a normal jump, or after letting go', () => {
+  it('leaves a short tap a short hop, which burns nothing', () => {
+    for (const ticks of [1, 4, 8, 12]) {
+      const w = having(JETPACK), plain = world(), tap = (t: number) => keys({ jump: t < ticks });
+      play(plain, 3);
+      expect(highest(w, 60, NONE)).toBe(highest(plain, 60, NONE));
+      const events = play(w, 60, tap);
+      play(plain, 60, tap);
+      expect(w.player.powerLeft).toBe(FUEL);
+      expect(powerEvents(events, 'use')).toHaveLength(0);
+      expect(w.player.landed).toBe(plain.player.landed);
+    }
+  });
+  it('burns nothing on the ground or after letting go', () => {
     const w = having(JETPACK);
-    play(w, 70, JUMP);
-    expect(w.player.powerLeft).toBe(1.2);
-    play(w, 1);
-    inAir(w);
-    until(w, () => w.player.vy > 0);
-    play(w, 5, JUMP);
+    play(w, 25, RIGHT);
+    expect(w.player).toMatchObject({ powerLeft: FUEL, grounded: true });
+    play(w, 30, keys({ left: true }));
+    play(w, 25, JUMP);
     const left = w.player.powerLeft;
-    play(w, 60);
+    expect(left).toBeLessThan(FUEL);
+    play(w, 90);
     expect(w.player.powerLeft).toBe(left);
-    expect(left).toBeLessThan(1.2);
+    expect(w.player.grounded).toBe(true);
+  });
+  it('still starts with a press in mid-air, and catches a fall', () => {
+    const w = having(JETPACK);
+    play(w, 8, JUMP);
+    until(w, () => w.player.vy > 100);
+    expect(w.player.powerLeft).toBe(FUEL);
+    expect(powerEvents(play(w, 1, JUMP), 'use')).toHaveLength(1);
+    play(w, 20, JUMP);
+    expect(w.player.vy).toBeLessThan(0);
+  });
+  it('a jump that is under way when it is picked up stays the jump it was', () => {
+    const w = world(at('power.jetpack', 1, 10)), plain = world();
+    play(w, 3); play(plain, 3);
+    for (let t = 0; t < 60; t++) {
+      stepWorld(w, JUMP); stepWorld(plain, JUMP);
+      expect(w.player.y).toBe(plain.player.y);
+    }
+    expect(w.player).toMatchObject({ power: JETPACK, powerLeft: FUEL });
+  });
+  it('goes on from a jump off a wall as well', () => {
+    const w = having(JETPACK, at('block.wall', 3, 3, { rows: 10 }));
+    play(w, 10, keys({ jump: true, right: true }));
+    play(w, 8, keys({ right: true }));
+    expect(w.player.wall).toBe(1);
+    const from = w.player.y, events = play(w, 60, keys({ jump: true, right: true }));
+    expect(events.some(e => e.type === 'walljump')).toBe(true);
+    expect(powerEvents(events, 'use')).toHaveLength(1);
+    expect(from - w.player.y).toBeGreaterThan(6 * TILE);
+  });
+  it('leaves a jump off a wall exactly as it is with empty hands, also when it is pressed early, and climbs only after it', () => {
+    let early = 0, climbed = 0;
+    for (let press = 10; press < 32; press++) {
+      const jet = having(JETPACK, at('block.wall', 5, 3, { rows: 10 }));
+      play(jet, press, t => keys({ right: true, run: true, jump: t < 9 }));
+      if (jet.player.wall || jet.player.wallCoyote) continue; // at the wall already
+      const bare = cloneWorld(jet), { powerLeft } = jet.player, input = keys({ right: true, run: true, jump: true });
+      give(bare.player, 0, 0);
+      let off = false;
+      for (let t = 0; t < 30; t++) {
+        const plain = play(bare, 1, input), events = play(jet, 1, input);
+        if (jet.player.powerLeft < powerLeft) break;
+        expect(events, `pressed at ${press}, tick ${t}`).toEqual(plain);
+        for (const n of ['x', 'y', 'vx', 'vy'] as const) expect(jet.player[n]).toBe(bare.player[n]);
+        off ||= events.some(e => e.type === 'walljump');
+      }
+      if (!off) continue;
+      early++;
+      if (jet.player.powerLeft < powerLeft) climbed++;
+    }
+    expect(early).toBeGreaterThan(2);
+    expect(climbed).toBeGreaterThan(2);
+  });
+  it('waits while a leap carries the player from wall to wall', () => {
+    const walls = [at('block.wall', 0, 2, { rows: 11 }), at('block.wall', 6, 2, { rows: 11 })];
+    const w = having(JETPACK, ...walls), plain = world(...walls);
+    play(plain, 3);
+    // up to the right wall, then off it with the key let go: jump alone carries them across
+    const script = (t: number) => (t < 40 ? keys({ right: true, jump: t >= 28 && t < 38 }) : keys({ jump: t >= 44 }));
+    let leaps = 0;
+    for (let t = 0; t < 90; t++) {
+      stepWorld(w, script(t)); stepWorld(plain, script(t));
+      if (plain.player.leap) leaps++;
+      if (leaps && !plain.player.leap) break;
+      expect([w.player.x, w.player.y, w.player.vy]).toEqual([plain.player.x, plain.player.y, plain.player.vy]);
+    }
+    expect(leaps).toBeGreaterThan(8);
+    expect(w.player.powerLeft).toBe(FUEL);
+    play(w, 30, JUMP);
+    expect(w.player.powerLeft, 'still held on the other side: now it climbs').toBeLessThan(FUEL);
   });
   it('never carries anyone out of the picture', () => {
     const w = having(JETPACK);
-    inAir(w);
+    play(w, 25, JUMP);
     w.player.y = 40; w.player.powerLeft = 5;
     expect(highest(w, 120, JUMP)).toBeGreaterThan(-8);
     expect(w.player.y).toBeLessThan(16);
-  });
-  it('catches a fall', () => {
-    const w = having(JETPACK);
-    inAir(w);
-    play(w, 12);
-    expect(w.player.vy).toBeGreaterThan(150);
-    play(w, 20, JUMP);
-    expect(w.player.vy).toBeLessThan(0);
   });
 });
 

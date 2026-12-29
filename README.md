@@ -20,7 +20,7 @@ can. Come back later and your character sleeps where you left it.
 | A D or ← → | Move |
 | Space, W or ↑ | Jump (hold for higher). Against a wall: jump off it |
 | Shift | Run |
-| Jump again in mid-air | Use a power-up. Hold it for the jetpack and the glider |
+| Jump again in mid-air | Use a power-up. Hold it for the glider. For the jetpack, just keep holding the first jump |
 | S or ↓ | Drop through thin platforms |
 | 1 2 3 | Change character |
 | R | Start again |

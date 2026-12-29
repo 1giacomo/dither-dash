@@ -3,6 +3,7 @@ import type { Level, SimEvent, Vec } from '../core/types';
 import { evolveAhead, evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
+import { capsFor } from './controls';
 import { drawDark } from './dark';
 import { drawChoice, drawStatus, Effects } from './effects';
 import type { Game } from './game';
@@ -35,8 +36,6 @@ export class Flow {
   readonly effects = new Effects();
   /** Now and then a golden pixel comes along. */
   readonly golden = new Golden();
-  /** A gamepad is in hand, not the keyboard. */
-  pad = false;
   /** null = a different map each time. */
   mapId: string | null = null;
   /** What is odd about this level, until it is beaten. */
@@ -67,7 +66,7 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, this.pad ? 'D-pad up' : 'H', this.offer.question);
+      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, `[${capsFor('help')[0]}] ${this.offer.question}`);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
