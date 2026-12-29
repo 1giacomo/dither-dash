@@ -5,7 +5,7 @@ import { STARTERS } from '../../characters';
 import { makePiece } from '../../pieces';
 import { createWorld, stepWorld } from '../../sim/world';
 import type { GameEvents, Status } from '../api';
-import { Encounters, type Options, type Plan, type Way } from '.';
+import { Encounters, WAYS, type Options, type Plan, type Way } from '.';
 import { LANDS, Package } from './package';
 import { clearing, Stranger } from './stranger';
 
@@ -17,6 +17,7 @@ const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(
 /** Just enough game: a real world, and the player is put where the test wants them. */
 class Host {
   level = LEVEL; world!: World; status: Status = 'playing'; mode: 'play' | 'edit' = 'play';
+  practising = false; from: World | null = null;
   private heard = new Map<string, ((v: any) => void)[]>();
   under: ((g: any, v: View) => void)[] = []; over: ((g: any, v: View) => void)[] = [];
   constructor() { this.world = createWorld(this.level); }
@@ -97,6 +98,29 @@ describe('the package', () => {
     const { host, joined, plan } = await meeting('package');
     host.tick(LANDS, AWAY); host.end(true);
     expect([joined, plan().missed]).toEqual([[], 'bug']);
+  });
+});
+
+describe('the practice flag', () => {
+  it('brings nobody along, and nobody is missed because of it', async () => {
+    for (const way of WAYS) {
+      const { host, met, joined, plan } = await meeting(way);
+      host.tick(LANDS, AWAY);
+      // the flag goes down, and a fall leads back to it
+      host.from = host.world; host.end(false);
+      host.practising = true; host.restart();
+      const nobody = host.draw();
+      host.tick(LANDS, AWAY); host.tick(1, SPOT);
+      expect(host.draw(), 'nobody to be seen').toBe(nobody);
+      host.end(true);
+      expect([joined, plan().missed], way).toEqual([[], undefined]);
+      // and then for real
+      host.from = null; host.practising = false; host.restart();
+      host.tick(LANDS, AWAY); host.tick(1, SPOT);
+      expect(met.now?.here, way).toBe(true);
+      host.end(true);
+      expect(joined, way).toEqual(['bug']);
+    }
   });
 });
 

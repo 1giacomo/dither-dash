@@ -3,13 +3,13 @@ import type { GameApi } from '../api';
 import { roster } from '../roster';
 import { load, save } from '../storage';
 import { Card } from './card';
-import { Encounters, type Plan } from '.';
+import { Encounters, type Host, type Plan } from '.';
 
 /**
  * Puts it all together for the page: strangers turn up while one plays, whoever
  * joins goes into the roster, and the card offers to play as them.
  */
-export function mountCompany(game: GameApi & { readonly paused: boolean }, root: HTMLElement, play: (character: CharacterDef) => void): { encounters: Encounters; card: Card } {
+export function mountCompany(game: GameApi & Host & { readonly paused: boolean }, root: HTMLElement, play: (character: CharacterDef) => void): { encounters: Encounters; card: Card } {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), { meeting } = load();
   const card = new Card(root, {
     onPlay: who => play(roster.all.find(c => c.id === who.id)!),

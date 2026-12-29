@@ -35,12 +35,14 @@ export interface Options {
   /** Where in this level? Left out: the engine looks for a proven place. */
   find?: typeof placeAsync;
 }
-type Host = Pick<GameApi, 'level' | 'world' | 'status' | 'mode' | 'restart' | 'on' | 'overlay' | 'underlay'>;
+/** practising, from: see ../practice.ts. */
+export type Host = Pick<GameApi, 'level' | 'world' | 'status' | 'mode' | 'restart' | 'on' | 'overlay' | 'underlay'> & { readonly practising: boolean; readonly from: World | null };
 
 /**
  * Meeting somebody new. Watches the game from outside, whatever mode is being
  * played: counts the rounds, lets one stranger turn up at a time, and says when
- * they joined. How often is decided in often.ts.
+ * they joined. How often is decided in often.ts. Nothing counts from the practice
+ * flag, so nobody shows up there: they wait for the next run from the start.
  */
 export class Encounters {
   private readonly schedule: Schedule;
@@ -68,8 +70,8 @@ export class Encounters {
     game.on('tick', world => this.tick(world));
     game.on('level', () => this.arrived());
     game.on('status', status => {
-      if (game.mode !== 'play') return;
-      if (status === 'dead' && this.current && !this.current.died()) this.over(false);
+      if (game.mode !== 'play' || game.practising) return;
+      if (status === 'dead' && !game.from && this.current && !this.current.died()) this.over(false);
       if (status === 'won') this.won();
     });
   }
@@ -83,7 +85,7 @@ export class Encounters {
     if (on && this.guest) void this.prepare();
   }
 
-  private get seen(): Encounter | null { return this.current ?? this.leaving; }
+  private get seen(): Encounter | null { return this.game.practising ? null : this.current ?? this.leaving; }
   /** For tests and the console. */
   get now(): { way: Way; who: string; here: boolean } | null { return this.guest && { way: this.guest.way, who: this.guest.who.id, here: !!this.current }; }
 
@@ -122,6 +124,7 @@ export class Encounters {
       // the same level once more, and somebody is due
       if (this.arrange()) void this.prepare();
     }
+    if (this.game.practising) return;
     if (this.ready && !this.current && world.tick <= LATE) {
       this.current = this.ready;
       this.ready = null;
