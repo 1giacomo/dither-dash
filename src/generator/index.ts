@@ -5,7 +5,8 @@
 export { generate } from './generate';
 export { evolve, type EvolveOptions } from './evolve';
 export { replay, solve, track, type Solution, type SolveOptions } from './solve';
-export { evolveAsync, generateAhead, generateAsync, solveAsync } from './async';
+export { evolveAsync, generateAhead, generateAsync, placeAsync, solveAsync } from './async';
+export { canFetch, findPlace, type PlaceOptions } from './places';
 export { Director, type Advice } from './director';
 export { Habits } from './habits';
 export type { Way } from './block';

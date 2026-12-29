@@ -1,9 +1,9 @@
 import type { CharacterDef, View } from '../core/types';
 import * as cast from './cast';
 import { facingOf, frameOf, type Creature } from './creature';
-import { danceOnKey, drawDanceOf, party } from './dance';
 import { drawDeathOf, drawWinOf } from './effects';
-import { moveOf, poseOf } from './pose';
+import { drawIdle, idleKeys } from './idle';
+import { poseOf } from './pose';
 
 export { DEATH_TIME, WIN_TIME } from './effects';
 
@@ -43,11 +43,11 @@ export const CREATURES: readonly Creature[] = [...STARTERS, ...STRANGERS.common,
 const character = (c: Creature): CharacterDef => ({
   id: c.id, name: c.name, color: c.color, shade: c.shade,
   draw(g, player, view) {
-    if (party.on && moveOf(player) === 'idle') return drawDanceOf(g, c, player.x, player.y, player.facing, view);
+    if (drawIdle(g, c, player, view)) return;
     frameOf(c, poseOf(player, view, c.legs, c.offset)).paint(g, Math.round(player.x), Math.round(player.y), facingOf(player), c);
   },
 });
-if (typeof window !== 'undefined') danceOnKey(window);
+if (typeof window !== 'undefined') idleKeys(window);
 export const CHARACTERS: readonly CharacterDef[] = CREATURES.map(character);
 
 type Effect = (g: CanvasRenderingContext2D, character: CharacterDef, x: number, y: number, age: number, view: View) => void;

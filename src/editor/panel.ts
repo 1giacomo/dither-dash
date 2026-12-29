@@ -262,7 +262,7 @@ function pieceControls(ed: Editor, id: number) {
 
 // ── Test ──────────────────────────────────────────────────────────────────
 
-const pauseButton = (ed: Editor): Part => toggle('Pause', () => ed.game.paused, on => { ed.game.paused = on; ed.changed(); });
+const pauseButton = (ed: Editor): Part => toggle('Pause', () => ed.game.paused, on => { ed.held = ed.game.paused = on; ed.changed(); });
 
 function playerReadout(ed: Editor): Part {
   const cells = { Player: h('dd'), Position: h('dd'), Tile: h('dd'), Speed: h('dd'), Grounded: h('dd'), Time: h('dd') };
