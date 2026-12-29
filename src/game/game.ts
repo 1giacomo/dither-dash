@@ -4,6 +4,7 @@ import type { CharacterDef, InputFrame, Level, View, World } from '../core/types
 import { glitch } from '../design/glitch';
 import { generate } from '../generator';
 import { MAPS, mapById } from '../maps';
+import { timeScale } from '../pieces/powers/act';
 import { createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { drawWorld, type Ended } from './render';
@@ -115,6 +116,7 @@ export class Game implements GameApi {
       if (e.type === 'die' || e.type === 'finish') this.ended = { won: e.type === 'finish', x: e.x, y: e.y, at: this.time };
       if (e.type === 'die') { this.tear = 1; this.setStatus('dead'); }
       if (e.type === 'finish') this.setStatus('won');
+      if (e.type === 'power' && e.what === 'load') this.tear = 0.6;
     }
   }
 
@@ -125,7 +127,7 @@ export class Game implements GameApi {
     this.last = now;
     if (!this.paused) {
       this.time += passed;
-      this.owed += passed * this.speed;
+      this.owed += passed * this.speed * timeScale(this.world.player);
       while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);

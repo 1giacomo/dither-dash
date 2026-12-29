@@ -5,6 +5,9 @@ import { STEP, TILE } from '../core/constants';
 import type { World } from '../core/types';
 import { MAPS, drawBase } from '../maps';
 import { PIECES, makePiece } from '../pieces';
+import { give } from '../pieces/powers/act';
+import { drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
+import { DASH, POWERS, SAVE, STAR } from '../pieces/powers/kinds';
 import { createPlayer } from '../sim/world';
 import { ditherRamp, ditherRect } from './dither';
 import { glitch } from './glitch';
@@ -123,6 +126,38 @@ for (const def of PIECES) {
   });
 }
 parts.append(shelf);
+
+// Power-ups
+const boosts = section('Power-ups', 'Carried, in use, and about to run out. They are drawn around the character, so they fit every one of them.');
+const boosters = el('<div class="grid"></div>');
+POWERS.forEach((kind, n) => {
+  const g = canvas(176, 72), card = el(`<div class="card"><strong>${kind.name}</strong><span>${kind.how}</span></div>`);
+  card.prepend(g.canvas);
+  boosters.append(card);
+  loops.push(time => {
+    sky(g);
+    const c = CHARACTERS[(n + Math.floor(time / 3)) % CHARACTERS.length]!, view = { time, calm: calm.matches };
+    const full = kind.amount?.default ?? 1, last = kind.lasts === 'uses' || kind.lasts === 'once' ? 1 : full * 0.15;
+    for (const [x, left, busy] of [[24, full, false], [82, full * 0.7, true], [140, last, false]] as const) {
+      const p = createPlayer({ x, y: 34 });
+      give(p, kind.id, full);
+      p.powerLeft = kind.lasts === 'uses' ? Math.ceil(left) : left;
+      p.powerOn = busy;
+      p.grounded = !busy;
+      p.running = true;
+      if (busy) { p.vx = 150; p.vy = 40; if (kind.id === DASH) p.dash = 0.1; }
+      if (kind.id === STAR) p.safe = left;
+      if (kind.id === SAVE) { p.savedX = x - 18; p.savedY = 34; }
+      const w = { player: p, pieces: [] } as unknown as World;
+      g.save();
+      drawPowerBehind(g, c, w, view);
+      c.draw(g, p, view);
+      drawPowerFront(g, c, w, [], view);
+      g.restore();
+    }
+  });
+});
+boosts.append(boosters);
 
 // Maps
 const atlas = section('Maps', 'The fixed part of every level.');

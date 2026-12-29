@@ -12,6 +12,7 @@ See it live at `/design.html`. The style comes from the dithered sunset: hard pi
 | The goal | `gold` and `ink`, with light around it. |
 | You | A natural color of your own (`fox`, `moss`, `bat`, `radio`, `puffer`, `tiger`), always with a dark outline in `T.outline`. The outline does the work where the sky or the ground has a similar color. A test keeps every character far apart from that outline, and from each other. |
 | Machines | Gadgets: `gold` and `ink` shapes on a dark body. |
+| Power-ups | `power` and `powerShade`, a green-blue nothing else has: the box they lie in, and what they do to the character. What is left blinks `orange` at the end. See `power-ups.md`. |
 
 ## Different in every world (`src/design/theme.ts`)
 

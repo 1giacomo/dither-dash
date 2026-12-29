@@ -209,12 +209,12 @@ export class Editor {
 
   check(): void {
     this.work('Trying to beat it…', () => {
-      const { level } = this, { solved, inputs, path, explored } = solve(level), run = solved ? replay(level, inputs) : [];
+      const { level } = this, { solved, inputs, path, explored, needsPower } = solve(level), run = solved ? replay(level, inputs) : [];
       const tried = `${explored.toLocaleString('en')} positions tried.`;
       const works = run.at(-1)?.finished;
       this.solution = {
         solved: !!works, path, run,
-        text: works ? `It can be beaten in ${((run.length - 1) * STEP).toFixed(1)} s. ${tried}`
+        text: works ? `It can be beaten in ${((run.length - 1) * STEP).toFixed(1)} s${needsPower ? ', but only with a power-up' : ''}. ${tried}`
           : solved ? `The solver found a way, but it does not reach the goal when played again. ${tried}`
           : `No way found. ${tried} There may still be one.`,
       };

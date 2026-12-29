@@ -13,6 +13,8 @@ export const COLOR = {
   dim: '#c9a99f',       // quiet text
   panel: '#1f111b',     // panels
   line: '#4a2b3c',      // hairlines
+  power: '#4df0d2',     // power-ups: lying there, in use, and how much is left. Nothing else
+  powerShade: '#14807e',
   // The six in the game, in natural colors. Their dark rim keeps them readable where the sky or the ground comes close.
   fox: '#ec7430', foxShade: '#8a3418',
   moss: '#7cb342', mossShade: '#3f6b24',

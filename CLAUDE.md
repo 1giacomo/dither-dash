@@ -15,7 +15,7 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 | `src/design` | Palette, themes, dither, glitch, pixel text, UI styles, `/design.html` |
 | `src/sim` | The world: creating, copying and stepping it |
 | `src/motion` | Keyboard and how the player moves |
-| `src/pieces` | Components: `platforms`, `hazards`, `gadgets` |
+| `src/pieces` | Components: `platforms`, `hazards`, `gadgets`, `powers` (see `docs/power-ups.md`) |
 | `src/maps` | The fixed part of levels |
 | `src/characters` | The three characters |
 | `src/generator` | Building levels, solving them, adapting the difficulty |

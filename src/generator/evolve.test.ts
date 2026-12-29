@@ -50,7 +50,8 @@ describe('evolve', () => {
     const helper = next.pieces.find(p => p.origin === 'helper')!;
     expect(helper).toBeDefined();
     expect(Math.abs((helper.col + helper.cols / 2) * 16 - 130)).toBeLessThan(64);
-    expect(next.pieces).toHaveLength(5);
+    // a power-up may come on top
+    expect(next.pieces.filter(p => !p.type.startsWith('power.'))).toHaveLength(5);
     expect(solve(next).solved).toBe(true);
   });
   it('repairs a level that cannot be beaten', () => {

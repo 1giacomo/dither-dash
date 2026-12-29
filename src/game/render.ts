@@ -5,6 +5,9 @@ import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { setTheme, T } from '../design/theme';
 import { drawBase, mapById } from '../maps';
+import { isFrozen } from '../pieces/powers/act';
+import { drawFrost, drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
+import { worldColliders } from '../sim/world';
 
 interface Still { backdrop: HTMLCanvasElement; base: HTMLCanvasElement }
 const stills = new Map<string, Still>();
@@ -17,7 +20,7 @@ const picture = (paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElemen
 };
 
 /** Backdrop and ground never change, so they are painted once per map. */
-function still(map: MapDef): Still {
+function stillOf(map: MapDef): Still {
   let done = stills.get(map.id);
   if (!done) stills.set(map.id, done = { backdrop: picture(g => map.backdrop(g)), base: picture(g => drawBase(g, map)) });
   return done;
@@ -65,18 +68,25 @@ export function drawWorld(
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
   const map = mapById(world.level.mapId);
   setTheme(map.theme);
-  const { backdrop, base } = still(map);
+  const { backdrop, base } = stillOf(map);
   g.drawImage(backdrop, 0, 0);
   if (map.scene) isolated(() => map.scene!(g, view));
   for (const draw of underlays) isolated(() => draw(g, view));
   g.drawImage(base, 0, 0);
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);
-  for (const rt of world.pieces) isolated(() => rt.def.draw(g, rt, view));
+  // frozen pieces don't move at all, not even for decoration
+  const still = isFrozen(world.player) ? { ...view, time: world.time } : view;
+  for (const rt of world.pieces) isolated(() => rt.def.draw(g, rt, rt.def.pickUp ? view : still));
+  isolated(() => drawFrost(g, world, view));
   if (ended) isolated(() => {
     // whoever fell into the void is already below the picture: show it at the edge
     const y = Math.min(ended.y, HEIGHT - PLAYER_H);
     (ended.won ? drawWin : drawDeath)(g, character, ended.x, y, view.time - ended.at, view);
   });
-  else if (world.player.y < HEIGHT + PLAYER_H) isolated(() => character.draw(g, world.player, view));
+  else {
+    isolated(() => drawPowerBehind(g, character, world, view));
+    if (world.player.y < HEIGHT + PLAYER_H) isolated(() => character.draw(g, world.player, view));
+    if (world.player.power || world.player.safe) isolated(() => drawPowerFront(g, character, world, worldColliders(world).colliders, view));
+  }
 }

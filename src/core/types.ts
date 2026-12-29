@@ -59,6 +59,20 @@ export interface PlayerState {
   /** Speed lost at a wall, and seconds in which it comes back if the wall ends. */
   bump: number; bumpTime: number;
 
+  // Power-ups: see src/pieces/powers. Only one at a time, a new one replaces the old one.
+  /** The active power-up, a number from src/pieces/powers/kinds.ts. 0 = none. */
+  power: number;
+  /** What is left of it, in seconds or in uses, and how much there was to begin with. */
+  powerLeft: number; powerFull: number;
+  /** Flying or gliding with it right now. */
+  powerOn: boolean;
+  /** Seconds left of a dash. Negative = to the left. */
+  dash: number;
+  /** Seconds in which hazards can't hurt. The void still can. */
+  safe: number;
+  /** Where a save point brings the player back to. */
+  savedX: number; savedY: number;
+
   dead: boolean;
   finished: boolean;
 }
@@ -124,8 +138,8 @@ export interface PieceRuntime<S extends PieceState = PieceState> {
   state: S;
 }
 
-/** Where a piece is meant to help or to hurt, for the level generator. */
-export type PieceRole = 'support' | 'hazard' | 'gadget';
+/** Where a piece is meant to help or to hurt, for the level generator. power: lies there to be picked up. */
+export type PieceRole = 'support' | 'hazard' | 'gadget' | 'power';
 
 /**
  * A kind of component. Behaviour must be deterministic: no Math.random and no
@@ -162,6 +176,13 @@ export interface PieceDef<S extends PieceState = PieceState> {
   onContact?(rt: PieceRuntime<S>, contact: Contact, world: World): void;
   /** Push or pull on the player, in px/s² (fans, black holes). */
   force?(rt: PieceRuntime<S>, player: Readonly<PlayerState>, world: World): Vec | null;
+  /**
+   * The player touches its tiles (its reach()). Gives them a power-up and returns true if there was one to take.
+   * Must only ever add to what the player can do: whoever ignores it moves exactly as before.
+   */
+  pickUp?(rt: PieceRuntime<S>, player: PlayerState): boolean;
+  /** Would it answer to jump being pressed in mid-air now? Then the press is not meant for a power-up. */
+  takesJump?(rt: PieceRuntime<S>, player: Readonly<PlayerState>): boolean;
   /** Draw in level pixels. The canvas state is saved and restored around it. */
   draw(g: CanvasRenderingContext2D, rt: PieceRuntime<S>, view: View): void;
 }
@@ -215,7 +236,9 @@ export interface Level {
 
 export interface World {
   level: Level;
+  /** Seconds the pieces have been moving. Stands still while a power-up freezes them. */
   time: number;
+  /** Ticks since the start, always counting. */
   tick: number;
   player: PlayerState;
   pieces: PieceRuntime[];
@@ -229,6 +252,11 @@ export type SimEvent =
   | { type: 'jump' | 'land' | 'bounce' | 'finish'; x: number; y: number }
   /** wall: the side the wall is on. The player leaves in the other direction. */
   | { type: 'walljump'; wall: -1 | 1; x: number; y: number }
+  /**
+   * get: picked up. use: jumped, dashed or blinked with it, from (x, y). hit: it took a hit for the player.
+   * load: died at (x, y) and went back to the save point. end: used up.
+   */
+  | { type: 'power'; what: 'get' | 'use' | 'hit' | 'load' | 'end'; power: number; x: number; y: number }
   | { type: 'die'; cause: DeathCause; x: number; y: number };
 
 /** The result of moving the player for one tick. */
@@ -269,4 +297,6 @@ export interface SolveResult {
   path: Vec[];
   /** How many states were tried. */
   explored: number;
+  /** The solver found no way without a power-up. Never true for generated levels. */
+  needsPower?: boolean;
 }

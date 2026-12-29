@@ -2,9 +2,10 @@ import type { Piece, PieceDef, Rect, Rot } from '../core/types';
 import { GADGETS } from './gadgets';
 import { HAZARDS } from './hazards';
 import { PLATFORMS } from './platforms';
+import { POWERUPS } from './powers';
 
 /** Every component in the game. Add new ones in the folder they belong to, not here. */
-export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS];
+export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS, ...POWERUPS];
 
 const byType = new Map(PIECES.map(d => [d.type, d]));
 

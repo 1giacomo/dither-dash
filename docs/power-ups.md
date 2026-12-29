@@ -1,0 +1,66 @@
+# Power-ups
+
+Things that lie in a level. Touch one to pick it up, and it changes what you can do for a moment.
+
+## How they work here
+
+- **One at a time.** A new one replaces the old one. You always know what you have.
+- **No new keys.** What has to be used is used with jump, pressed again in mid-air (hold it for the jetpack and the glider). The ground, a wall and the air-jump gadget come first, so a normal jump never wastes anything.
+- **They only add.** Whoever never uses theirs moves exactly as if they had none. A test compares both, tick by tick.
+- **You see it on the character.** A pack, wings, a bubble or a trail, worked out from the character's own drawing, so it fits all of them.
+- **What is left is above the head:** a small bar, or a dot for each use. It blinks orange when it is about to end.
+- **In generated levels they are always a bonus, never needed.** Before one is placed, the generator proves that the level can be beaten without it, that the same runs still win with it lying there, and that somebody can pick it up and still win.
+- **In debug mode you may build levels that need one.** The solver finds such a way too, and says that it needs a power-up. It never counts on a shield or a save point.
+
+## The ten
+
+| Power-up | What it does | Where the idea comes from |
+|---|---|---|
+| Jetpack | Hold jump in the air to climb. 1.2 s of fuel. Hovers at the top of the screen. | Ultimate Chicken Horse, Spelunky |
+| Glider | Hold jump to fall slowly. 1.5 s. | Cape and leaf in Super Mario, the cape in Spelunky |
+| Double jump | Two more jumps in the air. | Ogmo in Super Meat Boy, multi jump in Ultimate Chicken Horse |
+| Dash | Three dashes of about 3 tiles, straight ahead. | Celeste |
+| Blink | Twice 4 tiles ahead at once, through walls and hazards. Shows where you will end up, and never puts you into something solid or deadly. | Teleporter in Spelunky, Meat Ninja in Super Meat Boy |
+| Invincible | 1 second in which hazards do nothing. | Super Star in Super Mario |
+| Shield | Takes one hit, then gives you 0.9 s to get away. | Common in the genre |
+| Save point | Die once and go on from where you picked it up. | Checkpoints, made into something you carry |
+| Freeze | Everything but you stands still for 3 s. | Slow time in Ultimate Chicken Horse, taken further |
+| Slow motion | Everything runs at half speed for 4 s, you too. More time to think. | The Slowatch in Ultimate Chicken Horse |
+
+The void still kills you while you are invincible or have a shield. Only the save point helps there.
+
+## What makes them fun
+
+- **They change how you get there, not only whether you survive.** Half of them are for travelling, and open shortcuts through the same level.
+- **A small detour makes them a choice.** The generator puts most of them a little off the way. What lasts only a moment lies right before the danger instead.
+- **Clear beats clever.** The makers of [Lovers in a Dangerous Spacetime](https://gamedeveloper.com/design/game-design-deep-dive-power-ups-in-i-lovers-in-a-dangerous-spacetime-i-) dropped random upgrades that wore off by themselves, because players didn't notice or didn't like them. So: an icon you know before you touch it, the name when you get it, and how to use it the first two times.
+- **You see the end coming.** Super Mario's star flashes and its music hurries at the end. Here the bar blinks and the shine starts to flicker.
+
+## Left out, and why
+
+| Idea | Why not |
+|---|---|
+| Getting tiny | You already fit through every gap that is one tile high. |
+| Magnet boots, climbing gloves | Everybody can already jump up any wall. |
+| Higher jumps, running faster | They change normal movement, so picking one up could spoil a jump you know. Trampolines and boosters do this in one place. |
+| Flying freely for a few seconds, like Celeste's feather | Makes a level on one screen trivial. The jetpack is the short version. |
+| Coin magnet | There are no coins. |
+| Weapons, hammers, breaking blocks | There is nobody to fight, and breaking blocks takes the level apart. |
+| Grappling hook | Needs aiming, so more keys. |
+| Balloon that carries you up | Takes the controls away. |
+
+## Read about
+
+[Ultimate Chicken Horse changelog](https://www.cleverendeavourgames.com/changelog) (jetpack) and [Chimply update](https://www.cleverendeavourgames.com/chimply-press-release) (Slowatch),
+Super Mario's [Super Star](https://www.mariowiki.com/Super_Star) and [list of power-ups](https://www.mariowiki.com/List_of_power-ups),
+[characters of Super Meat Boy](https://supermeatboy.fandom.com/wiki/Unlockable_Characters), and Lovers in a Dangerous Spacetime (above).
+The wikis of Spelunky, Celeste and Super Meat Boy, and the Chimply page, were only read as search summaries, not in full.
+
+## Adding one
+
+1. Number, name and amount in `src/pieces/powers/kinds.ts`, a 10×10 picture in `icons.ts`.
+2. What it does in `act.ts`: before the player moves (`usePower`), or when a hazard touches them (`takeHit`).
+3. How it looks on the character in `aura.ts`.
+4. When the generator should offer it, in `src/generator/powers.ts`.
+
+The debug mode, `/design.html` and the tests pick it up from the list.

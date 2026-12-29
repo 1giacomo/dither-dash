@@ -4,6 +4,7 @@ import { Rng } from '../core/rng';
 import type { GenerateOptions, InputFrame, Level, MapDef, Piece, Tile, Vec } from '../core/types';
 import { occupied, pieceDef } from '../pieces';
 import { Board } from './board';
+import { addPowers } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { replay, solve } from './solve';
@@ -18,9 +19,20 @@ export const care = (difficulty: number): { margin: number; walls: boolean } => 
 /** The same for the last check. What is solved within this is also solved with the solver's usual, bigger limit. */
 const FINAL_STATES = 5000;
 
-/** The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too. */
-export const beatable = (level: Level, walls = climbs(level.difficulty)): boolean =>
-  solve(level, { maxStates: FINAL_STATES }).solved && (walls || !canClimb || solve(level, { walls, maxStates: FINAL_STATES }).solved);
+/**
+ * The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too.
+ * Returns the runs that did it, or null. Never with the help of a power-up: those are a bonus.
+ */
+export function winningRuns(level: Level, walls = climbs(level.difficulty)): InputFrame[][] | null {
+  const runs: InputFrame[][] = [];
+  for (const o of walls || !canClimb ? [{}] : [{}, { walls }]) {
+    const found = solve(level, { ...o, powers: false, maxStates: FINAL_STATES });
+    if (!found.solved) return null;
+    runs.push(found.inputs);
+  }
+  return runs;
+}
+export const beatable = (level: Level, walls?: boolean): boolean => !!winningRuns(level, walls);
 /** How much danger a level may hold. */
 const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
 /** What a finished level should at least have of it. The gentlest may be harmless. */
@@ -76,14 +88,15 @@ function finish({ level, board, theme, run: found }: Draft, rng: Rng): Level | n
   const steps = level.pieces.length;
   addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
   // So far every proof had a head start. If the solver needs one, debug mode would call the level impossible.
-  let restored = false;
-  for (let off = 1; !beatable(level); off *= 2) {
+  let restored = false, runs = winningRuns(level);
+  for (let off = 1; !runs; off *= 2, runs = winningRuns(level)) {
     // take back the newest trouble, more of it each time, then what was pruned. After that there is nothing left to try
     if (restored) return null;
     if (level.pieces.length > steps) level.pieces.length = Math.max(steps, level.pieces.length - off);
     else if (level.pieces.length < bare.length) { board.reset(bare); restored = true; }
     else return null;
   }
+  addPowers(board, rng, runs, margin, climbs(difficulty));
   return tidy(level);
 }
 

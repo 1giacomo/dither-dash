@@ -4,7 +4,8 @@ import { Rng } from '../core/rng';
 import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/types';
 import { pieceDef, PIECES } from '../pieces';
 import { Board, sizeRange, variant } from './board';
-import { beatable, care, check, safety, STATES, type Run } from './generate';
+import { care, check, safety, STATES, winningRuns, type Run } from './generate';
+import { isPower, offerPower } from './powers';
 import { probe } from './probe';
 import { replay, solve, track } from './solve';
 import { isPlain, pickTheme } from './theme';
@@ -27,15 +28,45 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const difficulty = Math.max(0, Math.min(1, options.difficulty ?? level.difficulty + step));
   const next: Level = { ...structuredClone(level), difficulty };
   const board = new Board(next), rng = new Rng(seed ^ 0x5bd1e995);
+  // Power-ups are a bonus: all the work is done as if there were none, then they come back
+  const powers = next.pieces.filter(isPower);
+  board.reset(next.pieces.filter(p => !isPower(p)));
   // Not beatable at all, which only happens to edited levels: that comes first.
   const run = proof(next, difficulty) ?? mend(board, rng);
-  if (!run) return next;
-  const before = [...next.pieces], walls = climbs(difficulty) || !beatable(next, false);
+  if (!run) { board.reset([...board.pieces, ...powers]); return next; }
+  const before = [...next.pieces], walls = climbs(difficulty) || !winningRuns(next, false);
   if (direction === 'harder') harder(board, run, rng);
   else easier(board, run, rng, options.deaths ?? []);
   // the last word: a proof that starts from nothing
-  if (!beatable(next, walls)) board.reset(before);
+  if (!winningRuns(next, walls)) board.reset(before);
+  // harder can also mean that a power-up is gone
+  if (direction === 'easier' || rng.chance(0.6)) putBack(board, powers, walls);
+  // stuck: now and then there is something to pick up as well
+  if (direction === 'easier' && !powers.length && rng.chance(GIFTS)) give(board, rng, walls, options.deaths ?? []);
   return next;
+}
+
+/** How often a player who is stuck gets a power-up. */
+const GIFTS = 0.35;
+
+function give(board: Board, rng: Rng, walls: boolean, deaths: readonly Vec[]): void {
+  const { level } = board, runs = winningRuns(level, walls);
+  if (runs) offerPower(board, rng, runs, { margin: Math.min(...runs.map(inputs => kept(level, { inputs }))), walls, deaths });
+}
+
+/** The power-ups from before, as long as they fit and the level can be beaten with them lying there. */
+function putBack(board: Board, powers: readonly Piece[], walls: boolean): void {
+  if (!powers.length) return;
+  const runs = winningRuns(board.level, walls);
+  // no proof to compare with: only happens to levels changed by hand, and those keep what was put there
+  if (!runs) { board.reset([...board.pieces, ...powers]); return; }
+  for (const p of powers) {
+    if (!board.fits(p) && p.origin !== 'edited') continue;
+    const id = p.id;
+    board.add(p);
+    if (!board.pieces.some(o => o !== p && o.id === id)) p.id = id;
+    if (!runs.every(r => replay(board.level, r))) board.remove(p);
+  }
 }
 
 /** A winning run, careful if possible, any run if not. */
@@ -50,7 +81,7 @@ function proof(level: Level, difficulty: number): Run | null {
  * Margin this run keeps already: a level that was tight before must not count as broken.
  * Ask before changing the board: a piece in the way of the run would make it 0.
  */
-const kept = (level: Level, run: Run): number =>
+const kept = (level: Level, run: Pick<Run, 'inputs'>): number =>
   [safety(level.difficulty), 1].find(m => replay(level, run.inputs, m)) ?? 0;
 
 // ── Harder ────────────────────────────────────────────────────────────────
