@@ -1,6 +1,6 @@
-import { COLOR } from '../../design/palette';
 import { leg, type Creature } from '../creature';
 import { Frame, SHADE } from '../frame';
+import { COAT } from './coat';
 import { eye, now, slip, wave } from './kit';
 
 /** Three small things that travel as one. They have never agreed on the order. */
@@ -11,7 +11,7 @@ const SHAPES = [
 ] as const;
 
 export const stack: Creature = {
-  id: 'stack', name: 'Stack', color: COLOR.mint, shade: COLOR.mintShade, offset: 11.2, back: 2, onWall: 3,
+  id: 'stack', name: 'Stack', ...COAT.trio, offset: 11.2, back: 2, onWall: 3,
   legs: { walk: { stride: 14, stance: 7, lift: 2 }, run: { stride: 26, stance: 8, lift: 3 }, front: 7, stand: [1, 6] },
   build(f, pose) {
     const { move } = pose, hurt = move === 'hurt', win = move === 'win';

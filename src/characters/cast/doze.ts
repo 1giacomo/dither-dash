@@ -1,6 +1,6 @@
-import { COLOR } from '../../design/palette';
 import { leg, type Creature } from '../creature';
 import { CLEAR, Frame, INK, MAIN } from '../frame';
+import { COAT } from './coat';
 import { chain, eye, now, slip, wave, type Mood } from './kit';
 
 /** An owl that is up far too early. Its face does not always turn together with its head. */
@@ -27,7 +27,7 @@ const BODY = [
 const CLAW = ['a.a'];
 
 export const doze: Creature = {
-  id: 'doze', name: 'Doze', color: COLOR.blue, shade: COLOR.blueShade, offset: 5.2, back: 3, onWall: 3,
+  id: 'doze', name: 'Doze', ...COAT.owl, offset: 5.2, back: 3, onWall: 3,
   legs: { walk: { stride: 12, stance: 6, lift: 1 }, run: { stride: 20, stance: 7, lift: 2 }, front: 6, stand: [1, 6] },
   build(out, pose) {
     const sliding = pose.move === 'slide', f = sliding ? new Frame() : out;

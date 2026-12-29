@@ -1,4 +1,4 @@
-import { COLOR } from '../../design/palette';
+import { COAT } from './coat';
 import { slip, wave } from './kit';
 import { bend, leg, type Creature } from '../creature';
 import { Frame, MAIN, SHADE } from '../frame';
@@ -28,7 +28,7 @@ const FACE = {
 };
 
 export const hex: Creature = {
-  id: 'hex', name: 'Hex', color: COLOR.violet, shade: COLOR.violetShade,
+  id: 'hex', name: 'Hex', ...COAT.amethyst,
   offset: 2.9, back: 0,
   legs: {
     walk: { stride: 20, stance: 10, lift: 2 },

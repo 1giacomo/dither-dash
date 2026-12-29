@@ -1,9 +1,9 @@
 import { bayer } from '../../design/dither';
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
 import { leg, type Creature } from '../creature';
 import { CLEAR, Frame, MAIN, SHADE } from '../frame';
 import type { Gait } from '../pose';
+import { COAT } from './coat';
 import { chain, eye, now, slip, step, wave, type Mood } from './kit';
 
 /** A cat that could not care less. Parts of it did not bother to load. */
@@ -33,7 +33,7 @@ const PAW = ['aa', 'aa'], FAR = ['ee', 'ee'];
 const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 32, stance: 9, lift: 3 };
 
 export const nil: Creature = {
-  id: 'null', name: 'Null', color: COLOR.mint, shade: COLOR.mintShade, offset: 1.7, back: 3,
+  id: 'null', name: 'Null', ...COAT.greycat, offset: 1.7, back: 3,
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(f, pose) {
     const lying = pose.move === 'idle' || pose.move === 'win' || pose.move === 'hurt', breath = pose.stretch;

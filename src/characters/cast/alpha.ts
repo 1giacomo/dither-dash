@@ -1,8 +1,8 @@
 import { bayer } from '../../design/dither';
-import { COLOR } from '../../design/palette';
 import type { Creature } from '../creature';
 import { Frame, INK, MAIN, SHADE } from '../frame';
 import type { Gait } from '../pose';
+import { COAT } from './coat';
 import { chain, eye, now, slip, step, wave, type Mood } from './kit';
 
 /** A chameleon, certain that nobody can see it. */
@@ -19,7 +19,7 @@ const CURL = ['..aaaa....', '.aabbaa...', 'aa....aa..', 'ab.aa..b..', 'ab.ab..b.
 const WALK: Gait = { stride: 14, stance: 8, lift: 2 }, RUN: Gait = { stride: 26, stance: 9, lift: 3 };
 
 export const alpha: Creature = {
-  id: 'alpha', name: 'Alpha', color: COLOR.mint, shade: COLOR.mintShade, offset: 19.9, back: 5,
+  id: 'alpha', name: 'Alpha', ...COAT.chameleon, offset: 19.9, back: 5,
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), { move } = pose, air = move === 'jump' || move === 'fall', going = move === 'walk' || move === 'run';

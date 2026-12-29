@@ -1,7 +1,7 @@
-import { COLOR } from '../../design/palette';
 import type { Creature } from '../creature';
 import { Frame } from '../frame';
 import { footAt, type Gait } from '../pose';
+import { COAT } from './coat';
 import { arc, eye, now, slip, type Mood } from './kit';
 
 /** A frog at peace with everything. Its eyes have stopped talking to each other. */
@@ -18,7 +18,7 @@ const BODY = [
 const HOP: Gait = { stride: 24, stance: 10, lift: 4 }, LEAP: Gait = { stride: 46, stance: 11, lift: 7 };
 
 export const bug: Creature = {
-  id: 'bug', name: 'Bug', color: COLOR.green, shade: COLOR.greenShade, offset: 3.1, back: 2,
+  id: 'bug', name: 'Bug', ...COAT.frog, offset: 3.1, back: 2,
   legs: { walk: HOP, run: LEAP, front: 6, stand: [0, 6] },
   build(out, pose) {
     const f = new Frame(), hopping = pose.move === 'walk' || pose.move === 'run';
