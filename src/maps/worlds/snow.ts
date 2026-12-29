@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, once, paint, px, slip, soft, sprite, trouble, wrap, type G } from './paint';
+import { dots, ease, paint, px, slip, soft, trouble, wrap, type G } from './paint';
 
 /** T.sky: high sky, sky, pale sky, first sun, far rock, near rock and trees, snow. */
 type Sky = [string, string, string, string, string, string, string];
@@ -47,26 +47,9 @@ export function backdrop(g: G): void {
   paint(g, [white, pale, sky], (x, y) => (y < 254 + Math.sin(x / 46) * 4 + Math.sin(x / 17) * 1.5 ? null : 0.2 + ease(250, 288, y)), { x: 0, y: 246, w: 512, h: 42 });
 }
 
-const cabin = once(() => sprite(26, 30, g => {
-  const [, , pale, sun, , near] = T.sky as readonly string[] as Sky;
-  px(g, near, 12, 0, 2, 12);
-  px(g, near, 0, 10, 26, 18);
-  px(g, '#b5743c', 1, 11, 24, 16);
-  px(g, near, 3, 13, 20, 8);
-  px(g, sun, 4, 14, 8, 6);
-  px(g, sun, 14, 14, 8, 6);
-  px(g, pale, 1, 9, 24, 2);
-  px(g, near, 17, 16, 3, 4);
-}));
-/** The cable car's rope hangs a little. */
-const rope = (x: number): number => 40 + x * 0.12 + Math.sin((x / 512) * Math.PI) * 16;
-
-/** Snow in the wind, and a cable car that has seen better days. */
+/** Snow in the wind. The gondola lift is a real one: see src/pieces/landmarks. */
 export function scene(g: G, { time, calm }: View): void {
-  const near = T.sky[5]!, white = T.sky[6]!;
-  for (let x = 0; x < 512; x++) px(g, near, x, rope(x));
-  const ride = calm ? 0.36 : 0.5 - 0.5 * Math.cos(time * 0.11 + 1.2), x = Math.round(ride * 360);
-  g.drawImage(cabin(), x, Math.round(rope(x + 13)));
+  const white = T.sky[6]!;
   const gust = calm ? 0 : ease(0.4, 1, Math.sin(time * 0.45));
   for (let i = 0; i < 70; i++) {
     const near = noise(i, 1), t = calm ? 0 : time, y = wrap(noise(i, 2) * 300 + t * (14 + near * 26), 296) - 4;

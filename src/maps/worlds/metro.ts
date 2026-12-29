@@ -2,7 +2,7 @@ import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { drawText, textWidth } from '../../design/text';
 import { T } from '../../design/theme';
-import { dots, ease, once, paint, px, slip, sprite, trouble, type G } from './paint';
+import { dots, ease, paint, px, trouble, type G } from './paint';
 
 /** T.sky: tunnel, dark tiles, tiles, frames, steel, lamplight, station green, route orange. */
 const LAMPS = [54, 150, 246, 342, 438];
@@ -85,57 +85,10 @@ function clock(g: G, x: number, y: number, face: string, ink: string, frame: str
   px(g, ink, x, y, 4, 1);
 }
 
-const CAR = 150;
-/** One car, in the same dim light as the walls: it is far behind the platforms. */
-const car = once(() => sprite(CAR, 64, g => {
-  const [black, dim, tile, frame, steel, lamp, , orange] = T.sky as readonly string[] as [string, string, string, string, string, string, string, string];
-  px(g, frame, 1, 2, CAR - 2, 54);
-  dots(g, steel, 0.55, 1, 4, CAR - 2, 26);
-  px(g, steel, 3, 1, CAR - 6, 2);
-  px(g, orange, 1, 38, CAR - 2, 5);
-  dots(g, dim, 0.4, 1, 43, CAR - 2, 13);
-  for (const x of [8, 32, 72, 118]) {
-    px(g, black, x - 1, 11, 22, 19);
-    px(g, lamp, x, 12, 20, 17);
-    dots(g, orange, 0.18, x, 12, 20, 17);
-    const who = noise(x, 4); // somebody on the way home
-    if (who > 0.3) { px(g, tile, x + 4 + who * 8, 18, 5, 5); px(g, tile, x + 2 + who * 8, 23, 9, 6); }
-  }
-  for (const x of [54, 100]) { px(g, black, x - 1, 9, 16, 45); px(g, frame, x, 10, 14, 43); px(g, lamp, x + 2, 13, 4, 14); px(g, lamp, x + 8, 13, 4, 14); px(g, black, x + 7, 10, 1, 43); }
-  px(g, black, 4, 56, CAR - 8, 4);
-  for (const x of [14, 26, CAR - 34, CAR - 22]) px(g, tile, x, 57, 8, 6);
-  px(g, black, 0, 6, 1, 50);
-}));
-
-const BEAMS = 8;
-/** Its headlight in the dusty tunnel, reaching further in each frame. */
-const beams = once(() => Array.from({ length: BEAMS }, (_, f) => sprite(400, 78, g =>
-  paint(g, [null, T.sky[5]!], (x, y) => {
-    const reach = 90 + f * 42, half = 9 + x * 0.09, off = Math.abs(y - 40);
-    return (0.12 + f * 0.05) * ease(reach, 0, x) * ease(half, half * 0.3, off);
-  }, { x: 0, y: 0, w: 400, h: 78 }))));
-
-/** The last train. It doesn't stop, and the picture hardly survives it. */
+/** One lamp has had it. The last train is a real one: see src/pieces/landmarks. */
 export function scene(g: G, { time, calm }: View): void {
-  const y = 187, every = 11, dark = T.sky[0];
-  if (calm) { // it waits at the platform
-    for (let i = 0; i < 4; i++) g.drawImage(car(), -30 + i * CAR, y);
-    columns(g);
-    return;
-  }
-  const at = time % every, PASS = 2.4;
-  if (at > every - 0.9) { // its light comes first
-    g.drawImage(beams()[Math.floor(ease(every - 0.9, every, at) * (BEAMS - 0.01))]!, 0, 178);
-    columns(g);
-  }
-  if (at < PASS) {
-    const x = -CAR * 5 + (at / PASS) * (512 + CAR * 5);
-    for (let i = 0; i < 5; i++) g.drawImage(car(), Math.round(x + i * CAR), y + (Math.floor(time * 20 + i) % 3 ? 0 : 1));
-    columns(g);
-    const t = Math.floor(time * 20);
-    for (let i = 0; i < 7; i++) slip(g, 0, 178 + Math.floor(noise(t, i) * 74), 512, 1 + Math.floor(noise(t, i + 9) * 5), (noise(t, i + 20) - 0.5) * 44);
-  }
-  // one lamp has had it
+  if (calm) return;
+  const dark = T.sky[0];
   const t = trouble(time, 5, 0.7, 2);
   if (t !== null && noise(t, 1) > 0.4) {
     px(g, dark, LAMPS[3]! - 13, 83, 26, 2);

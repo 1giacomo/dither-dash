@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, once, paint, px, sprite, stamp, trouble, wrap, type G } from './paint';
+import { dots, ease, once, paint, sprite, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: high sky, sky, pale sky, warm horizon, cream, blush, deep blue. */
 type Sky = [string, string, string, string, string, string, string];
@@ -44,29 +44,11 @@ export function backdrop(g: G): void {
 const drifters = once(() => ([[86, 26, 31], [64, 20, 37], [104, 30, 44], [54, 16, 52]] as const).map(([w, h, seed]) =>
   sprite(Math.ceil(w * 1.2), Math.ceil(h * 1.5), g => cloud(g, w * 0.6, h * 1.5 - 1, w, h, seed, [T.sky[1], T.sky[2], T.sky[4]!]))));
 
-/** A balloon with stripes and a basket. */
-const balloon = once(() => ([['#dd9f96', 15], ['#4d7ba8', 10]] as const).map(([, r], which) => sprite(r * 2 + 2, r * 3 + 6, g => {
-  const color = which ? T.sky[6]! : T.sky[5]!, cream = T.sky[4]!, dark = T.line;
-  paint(g, [color, cream], (x, y) => {
-    const dy = (y - r - 1) / r, half = dy < 0.25 ? Math.sqrt(1 - Math.min(1, dy * dy)) : 0.97 * (1 - (dy - 0.25) / 1.15);
-    const dx = (x - r - 0.5) / r;
-    if (dy > 1.25 || Math.abs(dx) > half) return null;
-    return Math.floor((dx / Math.max(0.12, half)) * 2.5 + 2.5) % 2 ? 0.95 : 0.1;
-  }, { x: 0, y: 0, w: r * 2 + 2, h: r * 3 });
-  px(g, dark, r - 2, r * 2.35, 1, 5);
-  px(g, dark, r + 2, r * 2.35, 1, 5);
-  px(g, dark, r - 2, r * 2.35 + 5, 5, 4);
-})));
-
 const BIRD = [['#...#', '.#.#.', '..#..'], ['.....', '##.##', '..#..']];
 
-/** Clouds drift by, and sometimes one loses a slice. Two balloons take their time. */
+/** Clouds drift by, and sometimes one loses a slice. The balloon is a real one: see src/pieces/landmarks. */
 export function scene(g: G, { time, calm }: View): void {
   const slow = calm ? 0 : time;
-  [[250, 120, 4], [470, 60, -3]].forEach(([x, y, speed], i) => {
-    const b = balloon()[i]!;
-    g.drawImage(b, Math.round(wrap(x! + slow * speed!, 580) - 34), Math.round(y! + Math.sin(slow * 0.7 + i * 2) * 5));
-  });
   drifters().forEach((c, i) => {
     const x = Math.round(wrap(noise(i, 1) * 640 + slow * (5 + i * 2.5), 660) - 130), y = [24, 92, 150, 58][i]!;
     const t = calm ? null : trouble(time, 6.5, 0.5, i * 1.6);
