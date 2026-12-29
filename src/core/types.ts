@@ -70,8 +70,6 @@ export interface PlayerState {
   dash: number;
   /** Seconds in which hazards can't hurt. The void still can. */
   safe: number;
-  /** Where a save point brings the player back to. */
-  savedX: number; savedY: number;
 
   dead: boolean;
   finished: boolean;
@@ -280,10 +278,10 @@ export type SimEvent =
   /** wall: the side the wall is on. The player leaves in the other direction. */
   | { type: 'walljump'; wall: -1 | 1; x: number; y: number }
   /**
-   * get: picked up. use: jumped, dashed or blinked with it, from (x, y). hit: it took a hit for the player.
-   * load: died at (x, y) and went back to the save point. end: used up.
+   * get: picked up. use: jumped, dashed or blinked with it, from (x, y).
+   * hit: it took a hit for the player. end: used up.
    */
-  | { type: 'power'; what: 'get' | 'use' | 'hit' | 'load' | 'end'; power: number; x: number; y: number }
+  | { type: 'power'; what: 'get' | 'use' | 'hit' | 'end'; power: number; x: number; y: number }
   | { type: 'die'; cause: DeathCause; x: number; y: number };
 
 /** The result of moving the player for one tick. */

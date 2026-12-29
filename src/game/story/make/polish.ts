@@ -25,8 +25,8 @@ function ticksOf(from: World, at: number, inputs: readonly InputFrame[], most: n
   const w = cloneWorld(from);
   for (let t = at; t < Math.min(inputs.length, most); t++) {
     const events = stepWorld(w, inputs[t]!);
-    // a shield or a save point is nothing to build a best time on
-    if (w.player.dead || events.some(e => e.type === 'power' && (e.what === 'hit' || e.what === 'load'))) return Infinity;
+    // a shield is nothing to build a best time on
+    if (w.player.dead || events.some(e => e.type === 'power' && e.what === 'hit')) return Infinity;
     if (w.player.finished) return t + 1;
   }
   return Infinity;

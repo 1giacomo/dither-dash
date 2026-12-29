@@ -29,8 +29,8 @@ export function momentOf(world: World): World | null {
   trial.god = false;
   for (let t = 0; t < SAFE / STEP; t++) {
     const events = stepWorld(trial, IDLE);
-    // a shield or a save point that helps is no safe place either
-    if (trial.player.dead || !trial.player.grounded || events.some(e => e.type === 'power' && (e.what === 'hit' || e.what === 'load'))) return null;
+    // a shield that helps is no safe place either
+    if (trial.player.dead || !trial.player.grounded || events.some(e => e.type === 'power' && e.what === 'hit')) return null;
   }
   return moment;
 }

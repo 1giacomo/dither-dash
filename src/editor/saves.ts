@@ -3,6 +3,7 @@ import { inGrid } from '../core/geometry';
 import type { Level, Piece, Rot, Tile } from '../core/types';
 import { MAPS } from '../maps';
 import { hasPiece, pieceDef } from '../pieces';
+import { isRetired } from '../pieces/retired';
 import { clamp, fitParam, fitSize } from './edit';
 
 /** Reading levels from outside. Nothing in here trusts what it gets. */
@@ -95,7 +96,7 @@ export function readLevel(data: unknown): Parsed {
       seed: whole(data.seed ?? 0, '"seed"', 0, 0xffffffff),
       difficulty: clamp(difficulty, 0, 1),
       start: tile(data.start, '"start"'), goal: tile(data.goal, '"goal"'),
-      pieces: data.pieces.map(piece),
+      pieces: data.pieces.filter(p => !(isData(p) && isRetired(p.type))).map(piece),
       ...engineNotes(data),
     };
     return { level, fixed };

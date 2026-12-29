@@ -11,9 +11,9 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 - **You see it on the character.** A pack, wings, a bubble or a trail, worked out from the character's own drawing, so it fits all of them.
 - **What is left is above the head:** a small bar, or a dot for each use. It blinks orange when it is about to end.
 - **In generated levels they are always a bonus, never needed.** Before one is placed, the generator proves that the level can be beaten without it, that the same runs still win with it lying there, and that somebody can pick it up and still win.
-- **In debug mode you may build levels that need one.** The solver finds such a way too, and says that it needs a power-up. It never counts on a shield or a save point. Harder and Easier leave such a level as it is, and never take away a power-up that you placed.
+- **In debug mode you may build levels that need one.** The solver finds such a way too, and says that it needs a power-up. It never counts on a shield. Harder and Easier leave such a level as it is, and never take away a power-up that you placed.
 
-## The ten
+## The nine
 
 | Power-up | What it does | Where the idea comes from |
 |---|---|---|
@@ -24,11 +24,12 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 | Blink | Twice 4 tiles ahead at once, through walls and hazards. Shows where you will end up, and never puts you into something solid or deadly. | Teleporter in Spelunky, Meat Ninja in Super Meat Boy |
 | Invincible | 1 second in which hazards do nothing. | Super Star in Super Mario |
 | Shield | Takes one hit, then gives you 0.9 s to get away. | Common in the genre |
-| Save point | Die once and go on from where you picked it up. | Checkpoints, made into something you carry |
-| Freeze | Everything but you stands still for 3 s. | Slow time in Ultimate Chicken Horse, taken further |
+| Freeze | Everything but you stands still for 3 s, and nothing hurts: you walk right through saws, spikes and lasers. What you can stand on, you still can. Then 0.9 s to get away. | Slow time in Ultimate Chicken Horse, taken further |
 | Slow motion | Everything runs at half speed for 4 s, you too. More time to think. | The Slowatch in Ultimate Chicken Horse |
 
-The void still kills you while you are invincible or have a shield. Only the save point helps there.
+The void still kills you, whatever you have.
+
+What is harmless while everything is frozen lies under thick ice in the color of power-ups. The ice flickers and gets thin for the last 0.75 s, so nobody is inside a saw by surprise when it thaws.
 
 ## What makes them fun
 
@@ -46,6 +47,7 @@ The void still kills you while you are invincible or have a shield. Only the sav
 | Higher jumps, running faster | They change normal movement, so picking one up could spoil a jump you know. Trampolines and boosters do this in one place. |
 | Flying freely for a few seconds, like Celeste's feather | Makes a level on one screen trivial. The jetpack is the short version. |
 | Coin magnet | There are no coins. |
+| Save point | Was in the game, and did not make sense on one short screen. Out for now. Levels that still have one load without it. |
 | Weapons, hammers, breaking blocks | There is nobody to fight, and breaking blocks takes the level apart. |
 | Grappling hook | Needs aiming, so more keys. |
 | Balloon that carries you up | Takes the controls away. |

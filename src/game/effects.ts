@@ -91,7 +91,6 @@ export class Effects {
     }
     if (e.what === 'use') this.burst(e.power === BLINK ? 26 : 10, x, e.power === BLINK ? y : e.y + PLAYER_H, now, { speed: e.power === BLINK ? 40 : 60, up: -10, colors, life: 0.4, weight: 40 });
     if (e.what === 'hit') this.burst(34, x, y, now, { speed: 150, up: 10, colors, life: 0.6, weight: 120 });
-    if (e.what === 'load') this.burst(30, x, Math.min(y, HEIGHT - 8), now, { speed: 110, up: 40, colors, life: 0.7, weight: 120 });
     if (e.what === 'end') this.burst(6, x, y, now, { speed: 40, up: 10, colors: [COLOR.powerShade, COLOR.dim], life: 0.35, weight: 90 });
   }
 
