@@ -1,7 +1,9 @@
+import { capElement } from '../design/caps';
 import { ditherRamp } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
-import { labels, type PadPress } from '../motion/gamepad';
+import type { PadPress } from '../motion/gamepad';
+import { capsFor, CONTROLS, type ControlName } from './controls';
 import { nextTo } from './focus';
 
 type Mounted = { destroy(): void };
@@ -13,18 +15,6 @@ export interface MenuOptions {
   /** Back to the game, if there is one. */
   onClose(): void;
 }
-
-const KEYS_HELP: [string, string][] = [
-  ['A D or ← →', 'Move'], ['Space', 'Jump, hold for higher'], ['Shift', 'Run'], ['S or ↓', 'Drop through thin platforms'],
-  ['R', 'Start again'], ['N', 'New scenario'], ['F', 'Dance'], ['Tab', 'Debug mode'], ['Esc', 'This menu'],
-];
-const padHelp = (id: string): [string, string][] => {
-  const { jump, run, select, start } = labels(id);
-  return [
-    ['Stick, D-pad', 'Move'], [jump, 'Jump, hold for higher'], [run, 'Run'], ['Down', 'Drop through thin platforms'],
-    [select, 'Start again'], ['R3', 'New scenario'], [start, 'This menu'],
-  ];
-};
 
 /** The start screen, and the pause screen. */
 export class Menu {
@@ -53,11 +43,13 @@ export class Menu {
 
   /** Shows the keys, or the buttons of the gamepad with this name. */
   help(pad: string | null): void {
-    this.root.querySelector('.keys')!.replaceChildren(...(pad === null ? KEYS_HELP : padHelp(pad)).map(([key, does]) => {
+    this.root.querySelector('.keys')!.replaceChildren(...(Object.keys(CONTROLS) as ControlName[]).flatMap(name => {
+      const caps = capsFor(name, pad);
+      if (!caps.length) return [];
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = key; dd.textContent = does;
+      dt.append(...caps.map(cap => capElement(cap))); dd.textContent = CONTROLS[name].does;
       row.append(dt, dd);
-      return row;
+      return [row];
     }));
   }
 

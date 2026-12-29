@@ -48,3 +48,18 @@ Never use transparency, blur or smooth gradients. Mix two colors with the patter
 ## Text and panels
 
 Pixel text (`drawText`) in the level. HTML panels use `src/design/ui.css`: monospace, sentence case, square corners, one gold action per panel. Buttons say what they do.
+
+## Keys and buttons (`src/design/caps.ts`)
+
+Controls are shown as pictures, never as plain words. A key is a cream `ink` face with `night` letters in the middle, a side in `dim` below it, 2 px high, and a `night` rim of 1 px. Nothing about it is rounded. Pressed, it sinks by the height of its side and turns `gold`. Space is the same cap, only wide. W stands above A S D.
+
+Gamepad buttons are made the same way, only their shape is the real one: round face buttons, shoulder buttons with one corner cut, triggers with two, a cross, sticks in a dark socket. So the key A and the button A never look alike. An arrow beside a stick means push it there, an arrow above that points at it means press it in.
+
+| Where | Call |
+|---|---|
+| In the level | `drawCap(g, 'Space', x, y, pressed)`, in level pixels |
+| In a line of pixel text | `drawCapText(g, 'Hold [Space] in the air', …)` |
+| On the page | `capElement('Space')`, `capSentence('[F] makes them dance')`. `--cap` is the scale, 2 by default |
+
+- **Which cap to show:** ask `capsFor('jump')` in `src/game/controls.ts`. It knows what every key and button does, and whether a keyboard, an Xbox, PlayStation or Nintendo gamepad is in hand. A new control goes into its list `CONTROLS`, and the menu shows it by itself.
+- **For screen readers** each picture keeps its word (`capWord`): "Space", "Cross", "Press the right stick".
