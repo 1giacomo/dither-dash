@@ -278,12 +278,12 @@ describe('the turning bar', () => {
       for (const c of now) { expect(c.y).toBeCloseTo(TOP); expect(c.vy).toBeCloseTo(0); }
     }
   });
-  it('holds only on its tip when it is steep', () => {
+  it('holds only at its top when it is upright', () => {
     const w = worldOf(place('platform.spinner', params));
     run(w, 2.5); // half of the half turn: upright
     const now = solids(w);
-    expect(now).toHaveLength(1);
-    expect(now[0]!.y).toBeCloseTo(TOP + 3 - 40, 0);
+    expect(now).toHaveLength(3);
+    expect(Math.min(...now.map(c => c.y))).toBeCloseTo(TOP + 3 - 40, 0);
   });
   it('carries a rider on its rising tip over the top', () => {
     const w = worldOf(place('platform.spinner', params)), first = solids(w)[0]!;
@@ -291,6 +291,20 @@ describe('the turning bar', () => {
     let best = 999;
     run(w, 2.6, keys(), () => { expect(w.player.grounded || w.tick < 3).toBe(true); best = Math.min(best, feet(w)); });
     expect(best).toBeLessThan(TOP - 30);
+  });
+  it('takes anybody over the top who walks uphill, even late, from anywhere on it', () => {
+    for (const turn of [1, -1]) for (const cols of [3, 5, 7]) for (let off = 6 - cols * 8; off <= cols * 8 - 6; off += 4) {
+      const w = worldOf(place('platform.spinner', { turn, rest: 1.2, time: 2.8 }, { cols })), centre = (COL + cols / 2) * TILE;
+      putPlayer(w, centre + off, TOP - 1);
+      run(w, 0.1);
+      for (let i = 0; i < 7.5 / STEP; i++) {
+        const now = solids(w), first = now[0]!, last = now.at(-1)!, tip = first.y < last.y ? first : last;
+        // only once it is clearly tilted, about 20°
+        const tilted = now.length === 3 || Math.abs(first.y - last.y) > cols * 5, to = middle(tip) - w.player.x - PLAYER_W / 2;
+        run(w, STEP, keys({ left: tilted && to < -4, right: tilted && to > 4 }));
+        expect(w.player.grounded, `${cols} tiles, turn ${turn}, from ${off}, after ${i} ticks`).toBe(true);
+      }
+    }
   });
   it('drops a rider on the sinking side', () => {
     const w = worldOf(place('platform.spinner', params)), last = solids(w).at(-1)!;

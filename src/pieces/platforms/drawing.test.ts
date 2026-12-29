@@ -5,6 +5,7 @@ import { withTheme, type Theme } from '../../design/theme';
 import { THEMES } from '../../maps/themes';
 import { stepWorld } from '../../sim/world';
 import { PLATFORMS } from '.';
+import { PLANK } from './common';
 import { keys, place, run, solids, standOn, worldOf } from './testing';
 
 /** A canvas that can only do what the game may do: whole boxes on whole pixels. */
@@ -98,6 +99,8 @@ describe('drawing', () => {
           if (strange) expect.fail(`${strange} is no color of this world ${where}`);
           let clear = 0, rim = 0, columns = 0;
           for (const b of boxes) for (let x = b.x; x < b.x + b.w; x++) {
+            // on a steep bar the next box up covers part of this one
+            if (boxes.some(o => o.y < b.y && b.y - o.y <= PLANK && x >= o.x && x < o.x + o.w)) continue;
             const bright = (y: number) => ['edge', COLOR.ink, COLOR.night].includes(color(x, y) ?? '');
             columns++;
             // it may shake by a pixel

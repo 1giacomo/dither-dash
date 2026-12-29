@@ -3,8 +3,10 @@ import { PLANK } from './common';
 import { at, paint } from './look';
 import { look } from './material';
 
-/** Steeper than this and you slide off, because the steps get higher than a foot can climb. */
-const STEEP = Math.sin((40 * Math.PI) / 180);
+/** Steeper than this and the bar lets go, except near its top. Up to here one can stand, walk and run on it. */
+const STEEP = Math.sin((70 * Math.PI) / 180);
+/** This many boxes at the top always hold: whoever has nearly made it is carried over. */
+const TOP_BOXES = 3;
 
 /** How far the middle of each box is from the middle of the bar. */
 export function barSpots(length: number, size: number): number[] {
@@ -19,10 +21,11 @@ export function barBoxes(cx: number, cy: number, length: number, size: number, a
     ({ x: cx + out * cos - size / 2, y: cy + out * sin - size / 2, w: size, h: size }));
 }
 
-/** Which of `count` boxes can you stand on? On a steep bar only the very top one. */
+/** Which of `count` boxes can you stand on? On a steep bar only those at the top. */
 export function holding(count: number, angle: number): (i: number) => boolean {
-  const sin = Math.sin(angle), top = sin > 0 ? 0 : count - 1;
-  return Math.abs(sin) < STEEP ? () => true : i => i === top;
+  const sin = Math.sin(angle);
+  if (Math.abs(sin) < STEEP) return () => true;
+  return i => (sin > 0 ? i : count - 1 - i) < TOP_BOXES;
 }
 
 /**

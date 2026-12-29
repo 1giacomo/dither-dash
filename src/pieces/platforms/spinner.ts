@@ -20,7 +20,7 @@ function clock(p: Piece, t: number): { angle: number; untilTurn: number } {
   return { angle: turnOf(p) * Math.PI * halves, untilTurn: rest(p) - now };
 }
 
-/** Too steep to stand on past 40°. Only the tip carries you all the way over the top. */
+/** One can walk on it until it is very steep (see ./bar). Whoever heads for the rising end in time is carried over the top. */
 export const spinner: PieceDef<State> = {
   type: 'platform.spinner', name: 'Turning bar', role: 'support', danger: 0.3,
   size: { cols: 5, rows: 1 }, minSize: { cols: 3, rows: 1 }, maxSize: { cols: 7, rows: 1 },
