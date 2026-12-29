@@ -3,7 +3,7 @@ import { MAPS } from './layouts';
 
 /** The map menu is in ./select, apart from this file, because it needs a browser. */
 export { baseAt, mapColliders } from './base';
-export { drawBase } from './draw-base';
+export { drawAround, drawBase } from './draw-base';
 export { MAPS };
 
 export function mapById(id: string): MapDef {

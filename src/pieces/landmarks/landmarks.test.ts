@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_H, PLAYER_W, STEP } from '../../core/constants';
+import { HEIGHT, PLAYER_H, PLAYER_W, STEP, WIDTH } from '../../core/constants';
 import type { Collider, InputFrame, World } from '../../core/types';
 import { withTheme } from '../../design/theme';
 import { LOOSE } from '../../generator/theme';
@@ -310,7 +310,7 @@ describe('the tide', () => {
     let dry = 0, longest = 0, high = Infinity;
     for (let i = 0; i < 1500; i++) { stepWorld(w, IDLE); dry = wet(w) ? 0 : dry + 1; longest = Math.max(longest, dry); high = Math.min(high, wet(w)?.y ?? Infinity); }
     expect(longest * STEP).toBeGreaterThan(3);
-    expect(high).toBeLessThan(10 * 16);
+    expect(high).toBeLessThan(12 * 16);
   });
   it('lifts the boats and their passengers, who stay dry', () => {
     for (const part of [0, 1]) {
@@ -394,7 +394,7 @@ describe('drawing landmarks', () => {
     for (let i = 0; i < 40; i++) {
       run(w, 0.21);
       for (const calm of [false, true]) for (const rt of w.pieces) {
-        const g = new Strict(512, 288), before = JSON.stringify(rt.state);
+        const g = new Strict(WIDTH, HEIGHT), before = JSON.stringify(rt.state);
         rt.def.draw(g as unknown as CanvasRenderingContext2D, rt, { time: i * 0.37, calm });
         expect(g.drawn).toBeGreaterThan(0);
         expect(JSON.stringify(rt.state)).toBe(before);

@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { clamp, ease, once, paint, px, slip, soft, sprite, trouble, wrap, type G } from './paint';
+import { along, clamp, ease, once, paint, px, room, slip, soft, sprite, trouble, wrap, type G } from './paint';
 
 /** T.sky: black, navy, indigo, three tones of rock from light to dark, white, dusty rose. */
 type Sky = [string, string, string, string, string, string, string, string];
@@ -40,13 +40,13 @@ const rubble = once(() => [[10, 26, 1], [14, 9, 2], [8, 7, 3]].map(([w, h, seed]
 /** Stars twinkle, stones drift, and once in a while the sky slips. */
 export function scene(g: G, { time, calm }: View): void {
   const [, , indigo, light, , , white] = T.sky as readonly string[] as Sky, t = calm ? 0 : time;
-  for (let i = 0; i < 16; i++) {
-    const x = noise(i, 1) * 508, y = noise(i, 2) * 210, beat = noise(i, Math.floor(t * 1.5 + i * 0.3));
+  for (const i of along(32)) {
+    const x = i * 32 + noise(i, 1) * 32, y = room.y + noise(i, 2) * (240 - room.y), beat = noise(i, Math.floor(t * 1.5 + i * 0.3));
     if (Math.hypot(x - PLANET.x, y - PLANET.y) < PLANET.r + 4) continue;
     px(g, beat > 0.5 ? white : indigo, x, y);
     if (beat > 0.8) { px(g, indigo, x - 1, y, 3, 1); px(g, indigo, x, y - 1, 1, 3); px(g, white, x, y); }
   }
-  [[150, 66, 0], [214, 34, 1], [404, 56, 2], [110, 236, 1], [236, 240, 2], [360, 232, 0]].forEach(([x, y, kind], i) =>
+  [[150, 66, 0], [214, 34, 1], [404, 56, 2], [110, 236, 1], [236, 240, 2], [360, 232, 0], [474, 116, 1], [28, 176, 2]].forEach(([x, y, kind], i) =>
     g.drawImage(rubble()[kind!]!, Math.round(x! + Math.sin(t * 0.13 + i) * 9), Math.round(y! + Math.sin(t * 0.4 + i * 2) * 4)));
   if (calm) return;
   const fall = wrap(t, 6.5); // a shooting star

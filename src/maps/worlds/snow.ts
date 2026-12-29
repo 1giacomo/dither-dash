@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, paint, px, slip, soft, trouble, wrap, type G } from './paint';
+import { along, dots, down, ease, paint, pass, px, room, slip, soft, trouble, wrap, type G } from './paint';
 
 /** T.sky: high sky, sky, pale sky, first sun, far rock, near rock and trees, snow. */
 type Sky = [string, string, string, string, string, string, string];
@@ -33,10 +33,10 @@ export function backdrop(g: G): void {
   const [high, sky, pale, sun, far, near, white] = T.sky as readonly string[] as Sky;
   paint(g, [high, sky, pale, sun], (_, y) => 3 * ease(-50, 210, y));
   paint(g, [null, white], (x, y) => { const d = Math.hypot(x - 92, y - 84); return d < 15 ? 1 : 0.55 * ease(70, 15, d); });
-  range(g, [[330, 118, 130], [40, 126, 120], [470, 110, 120], [176, 104, 130]], [pale, sky], pale, white, 134);
-  range(g, [[392, 132, 120], [252, 84, 150], [116, 150, 130]], [high, far], sky, white, 150);
+  range(g, [[330, 118, 130], [40, 126, 120], [470, 110, 120], [176, 104, 130], [590, 114, 130], [-90, 116, 120]], [pale, sky], pale, white, 134);
+  range(g, [[392, 132, 120], [252, 84, 150], [116, 150, 130], [540, 118, 130], [-40, 122, 130]], [high, far], sky, white, 150);
   // two rows of firs, with snow on their branches
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 30 - row * 8; i++) {
+  for (let row = 0; row < 2; row++) for (const i of along(18 + row * 6)) {
     const tall = 20 + row * 12 + noise(i, row + 30) * 16, x = i * (18 + row * 6) + noise(i, row + 31) * 10, base = 262 + row * 14;
     for (let j = 0; j < tall; j++) {
       const w = 1 + (j / tall) * tall * 0.42 * (0.55 + (j % 7) / 14), y = base - tall + j;
@@ -44,20 +44,20 @@ export function backdrop(g: G): void {
       if (j % 7 < 2 && j > 3) px(g, j % 7 ? pale : white, x - w / 2, y, w * 0.45, 1);
     }
   }
-  paint(g, [white, pale, sky], (x, y) => (y < 254 + Math.sin(x / 46) * 4 + Math.sin(x / 17) * 1.5 ? null : 0.2 + ease(250, 288, y)), { x: 0, y: 246, w: 512, h: 42 });
+  paint(g, [white, pale, sky], (x, y) => (y < 254 + Math.sin(x / 46) * 4 + Math.sin(x / 17) * 1.5 ? null : 0.2 + ease(250, 288, y)), down(246));
 }
 
 /** Snow in the wind. The gondola lift is a real one: see src/pieces/landmarks. */
 export function scene(g: G, { time, calm }: View): void {
   const white = T.sky[6]!;
   const gust = calm ? 0 : ease(0.4, 1, Math.sin(time * 0.45));
-  for (let i = 0; i < 70; i++) {
-    const near = noise(i, 1), t = calm ? 0 : time, y = wrap(noise(i, 2) * 300 + t * (14 + near * 26), 296) - 4;
-    const x = wrap(noise(i, 3) * 540 - t * (5 + near * 14) - Math.sin(t * 0.45) * 22 * near + Math.sin(t + i) * 4, 530) - 9;
+  for (let i = 0; i < 90; i++) {
+    const near = noise(i, 1), t = calm ? 0 : time, y = room.y - 4 + wrap(noise(i, 2) * 400 + t * (14 + near * 26), room.h + 8);
+    const x = pass(noise(i, 3) * 900 - t * (5 + near * 14) - Math.sin(t * 0.45) * 22 * near + Math.sin(t + i) * 4, 9);
     const size = near > 0.75 ? 2 : 1;
     px(g, white, x, y, size + gust * near * 4, size);
   }
-  if (gust > 0) for (let i = 0; i < 6; i++) dots(g, white, 0.5 * gust, 512 - wrap(time * (150 + i * 23) + i * 97, 640), 60 + i * 31, 60, 1);
+  if (gust > 0) for (let i = 0; i < 6; i++) dots(g, white, 0.5 * gust, room.x + room.w - wrap(time * (150 + i * 23) + i * 97, room.w + 128), 60 + i * 31, 60, 1);
   const t = calm ? null : trouble(time, 9, 0.4, 4);
   if (t !== null) for (let i = 0; i < 4; i++) slip(g, 170, 90 + Math.floor(noise(t, i) * 90), 170, 4, (noise(t, i + 4) - 0.5) * 34);
 }

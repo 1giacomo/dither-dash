@@ -1,5 +1,5 @@
 import { HEIGHT, WIDTH } from '../../core/constants';
-import type { Rect } from '../../core/types';
+import type { MapDef, Rect, View } from '../../core/types';
 import { bayer, ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { rgb } from '../../design/palette';
@@ -30,21 +30,53 @@ export function canvas(w: number, h: number): G {
   return c.getContext('2d')!;
 }
 
-const SCREEN: Rect = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+/** What is being painted right now, in the world's own pixels. It is larger than the level when the window has room around it. */
+export let room: Rect = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+/** All the way across: a strip, and everything from a height down. */
+export const band = (y: number, h: number): Rect => ({ x: room.x, y, w: room.w, h });
+export const down = (y: number): Rect => band(y, Math.max(1, room.y + room.h - y));
+/** Numbers for things that stand `step` px apart, all the way across. Number i is the same thing in every window. */
+export const along = (step: number): number[] => {
+  const from = Math.floor(room.x / step) - 1;
+  return Array.from({ length: Math.ceil(room.w / step) + 3 }, (_, i) => from + i);
+};
+/** For what drifts across: out on one side, `spare` px further, and back in on the other. */
+export const pass = (v: number, spare: number): number => room.x - spare + wrap(v, room.w + 2 * spare);
+
+interface World { backdrop(g: G): void; scene(g: G, view: View): void }
+/**
+ * Hangs a world behind a map, moved so that both fit together. `area` is the
+ * part of it that `g` shows, in pixels of the level: more than the level when
+ * the scenery goes on around it.
+ */
+export function placed(world: World, dx = 64, dy = 32): Required<Pick<MapDef, 'backdrop' | 'scene'>> {
+  const within = (g: G, area: Rect, draw: () => void): void => {
+    const before = room;
+    room = { ...area, x: area.x - dx, y: area.y - dy };
+    g.save();
+    g.translate(-room.x, -room.y);
+    try { draw(); } finally { g.restore(); room = before; }
+  };
+  const level = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+  return {
+    backdrop: (g, area = level) => within(g, area, () => world.backdrop(g)),
+    scene: (g, view, area = level) => within(g, area, () => world.scene(g, view)),
+  };
+}
 
 /**
  * Paint a shape on top of what is there. `level(x, y)` says how far along
  * `colors` a pixel is, like ditherField. The color null and the level null both
  * leave the pixel alone, so [null, sun] with 0.2 is a faint glow.
  */
-export function paint(g: G, colors: readonly (string | null)[], level: (x: number, y: number) => number | null, box: Rect = SCREEN): void {
+export function paint(g: G, colors: readonly (string | null)[], level: (x: number, y: number) => number | null, box: Rect = room): void {
   const x0 = Math.round(box.x), y0 = Math.round(box.y), w = Math.round(box.w), h = Math.round(box.h);
-  const layer = canvas(w, h), image = layer.createImageData(w, h), palette = colors.map(c => c && rgb(c));
+  const layer = canvas(w, h), image = layer.createImageData(w, h), pixels = new Uint32Array(image.data.buffer);
+  const palette = colors.map(c => { if (!c) return 0; const [r, gr, b] = rgb(c); return (255 << 24 | b << 16 | gr << 8 | r) >>> 0; });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const v = level(x + x0, y + y0);
     if (v === null) continue;
-    const c = palette[Math.floor(clamp(v, 0, colors.length - 1) + bayer((x + x0) & 7, (y + y0) & 7))] ?? null;
-    if (c) image.data.set([c[0], c[1], c[2], 255], (y * w + x) * 4);
+    pixels[y * w + x] = palette[Math.floor(clamp(v, 0, colors.length - 1) + bayer((x + x0) & 7, (y + y0) & 7))] ?? 0;
   }
   layer.putImageData(image, 0, 0);
   g.drawImage(layer.canvas, x0, y0);
@@ -69,7 +101,7 @@ export function stamp(g: G, rows: readonly string[], x: number, y: number, color
 
 /** Push a strip of the finished picture sideways: the signal slipped. */
 export function slip(g: G, x: number, y: number, w: number, h: number, by: number): void {
-  if (by) g.drawImage(g.canvas, x, y, w, h, x + Math.round(by), y, w, h);
+  if (by) g.drawImage(g.canvas, x - room.x, y - room.y, w, h, x + Math.round(by), y, w, h);
 }
 /**
  * Every `every` seconds something goes wrong for `long` seconds: returns a

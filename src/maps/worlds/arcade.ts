@@ -2,7 +2,7 @@ import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { drawText } from '../../design/text';
 import { T } from '../../design/theme';
-import { ease, paint, px, slip, stamp, trouble, wrap, type G } from './paint';
+import { along, down, ease, paint, px, room, slip, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: black, indigo, purple, violet, magenta, yellow, teal, white. */
 type Sky = [string, string, string, string, string, string, string, string];
@@ -12,7 +12,7 @@ export function backdrop(g: G): void {
   const [black, indigo, purple, violet, magenta, yellow, teal, white] = T.sky as readonly string[] as Sky;
   // the glass of the screen: darker towards its corners, with scan lines
   paint(g, [black, indigo, purple], (x, y) => 1.15 * ease(330, 60, Math.hypot(x - 256, (y - 120) * 1.5)) - (y % 3 === 0 ? 0.35 : 0));
-  for (let i = 0; i < 70; i++) px(g, [violet, teal, white][i % 9 ? i % 2 : 2]!, noise(i, 1) * 512, 20 + noise(i, 2) * 180);
+  for (const i of along(7)) px(g, [violet, teal, white][i % 9 ? i & 1 : 2]!, i * 7 + noise(i, 1) * 7, 20 + noise(i, 2) * 180);
   // a floor of lines that run to the horizon
   paint(g, [null, violet, magenta], (x, y) => {
     const depth = (y - HORIZON) / 82;
@@ -20,14 +20,14 @@ export function backdrop(g: G): void {
     const lane = Math.abs(wrap((x - 256) / (0.12 + depth) + 32, 64) - 32), across = Math.log(depth + 0.05) * 5;
     const line = depth > 0.17 && lane < 0.7 / (0.1 + depth) || wrap(across, 1) < 0.1 + 0.05 / (depth + 0.1) * 0.4;
     return line ? 0.75 + 0.35 * (1 - depth) : null;
-  }, { x: 0, y: HORIZON, w: 512, h: 82 });
-  px(g, magenta, 0, HORIZON, 512, 1);
-  drawText(g, '1UP', 22, 24, magenta);
-  drawText(g, '004200', 22, 32, white);
-  drawText(g, 'HIGH SCORE', 490, 24, magenta, 1, 'right');
-  drawText(g, '993300', 490, 32, white, 1, 'right');
-  for (let i = 0; i < 3; i++) stamp(g, SHIP, 22 + i * 12, 44, { '#': teal }); // lives
-  drawText(g, 'CREDIT 0', 490, 44, yellow, 1, 'right');
+  }, down(HORIZON));
+  px(g, magenta, room.x, HORIZON, room.w, 1);
+  drawText(g, '1UP', -42, -8, magenta);
+  drawText(g, '004200', -42, 0, white);
+  drawText(g, 'HIGH SCORE', 554, -8, magenta, 1, 'right');
+  drawText(g, '993300', 554, 0, white, 1, 'right');
+  for (let i = 0; i < 3; i++) stamp(g, SHIP, -42 + i * 12, 12, { '#': teal }); // lives
+  drawText(g, 'CREDIT 0', 554, 12, yellow, 1, 'right');
 }
 
 const SHIP = ['....#....', '...###...', '.#######.', '#########', '##.###.##'];
@@ -52,8 +52,8 @@ export function scene(g: G, { time, calm }: View): void {
   if (calm || t % 1.4 < 0.95) drawText(g, 'INSERT COIN', 256, 160, yellow, 2, 'center');
   if (calm) return;
   // the picture rolls: a tired tube
-  const band = wrap(t * 34, 400) - 40;
-  for (let i = 0; i < 5; i++) slip(g, 0, band + i * 4, 512, 3, Math.sin(i * 1.3 + t * 3) * 3);
+  const roll = room.y - 40 + wrap(t * 34, room.h + 110);
+  for (let i = 0; i < 5; i++) slip(g, room.x, roll + i * 4, room.w, 3, Math.sin(i * 1.3 + t * 3) * 3);
   const bad = trouble(t, 6, 0.4, 3);
-  if (bad !== null) for (let i = 0; i < 6; i++) slip(g, 0, 20 + Math.floor(noise(bad, i) * 230), 512, 2 + Math.floor(noise(bad, i + 7) * 7), (noise(bad, i + 14) - 0.5) * 60);
+  if (bad !== null) for (let i = 0; i < 6; i++) slip(g, room.x, room.y + Math.floor(noise(bad, i) * room.h), room.w, 2 + Math.floor(noise(bad, i + 7) * 7), (noise(bad, i + 14) - 0.5) * 60);
 }

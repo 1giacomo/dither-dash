@@ -2,7 +2,7 @@ import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { drawText } from '../../design/text';
 import { T } from '../../design/theme';
-import { dots, ease, paint, px, slip, stamp, trouble, wrap, type G } from './paint';
+import { along, dots, ease, paint, px, room, slip, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: deep teal, teal, pale teal, ink, title blue, grey, white, folder yellow. */
 type Sky = [string, string, string, string, string, string, string, string];
@@ -14,16 +14,17 @@ const PICTURES = {
 } as const;
 /** Each of them hangs below a ledge of the map. */
 const ICONS = [
-  { x: 32, y: 160, what: 'screen', name: 'MY PC' },
-  { x: 112, y: 208, what: 'bin', name: 'TRASH' },
-  { x: 144, y: 96, what: 'folder', name: 'LEVELS' },
+  { x: -16, y: 160, what: 'screen', name: 'MY PC' },
+  { x: 80, y: 208, what: 'bin', name: 'TRASH' },
+  { x: 112, y: 96, what: 'folder', name: 'LEVELS' },
+  { x: 240, y: 48, what: 'folder', name: 'NOTES' },
 ] as const;
 
 export function backdrop(g: G): void {
   const [deep, teal, pale, ink, blue, grey, white, yellow] = T.sky as readonly string[] as Sky;
   paint(g, [deep, teal, pale], (x, y) => 0.35 + 1.1 * ease(330, 40, Math.hypot(x - 190, (y - 70) * 1.3)) - (y % 4 === 0 ? 0.12 : 0));
   // the wallpaper: big soft tiles
-  for (let y = 0; y < 256; y += 64) for (let x = (y >> 6) % 2 ? 0 : 32; x < 512; x += 64) dots(g, deep, 0.12, x, y, 32, 32);
+  for (let r = Math.floor(room.y / 64); r * 64 < room.y + room.h; r++) for (const i of along(64)) dots(g, deep, 0.12, i * 64 + (r & 1 ? 0 : 32), r * 64, 32, 32);
   for (const { x, y, what, name } of ICONS) {
     stamp(g, PICTURES[what], x + 4, y + 8, { y: yellow, w: white, k: ink, g: grey, b: blue }, 2);
     px(g, deep, x + 16 - name.length * 2 - 2, y + 29, name.length * 4 + 3, 8);
@@ -55,16 +56,16 @@ export function scene(g: G, { time, calm }: View): void {
   // it dragged a small window along the top until it gave up. Everything it left there is flat
   const steps = Math.floor(wrap(t * 5, 40));
   for (let i = 0; i <= Math.min(12, steps); i++) {
-    const x = 54 + i * 9, y = 18 + i * 3;
+    const x = 54 + i * 9, y = -4 + i * 3;
     px(g, ink, x - 1, y - 1, 48, 30);
     px(g, grey, x, y, 46, 28);
     dots(g, deep, 0.45, x, y, 46, 28);
     px(g, deep, x + 2, y + 2, 42, 6);
   }
-  drawText(g, '12 31', 478, 24, white, 1, 'center');
+  drawText(g, '12 31', 552, -20, white, 1, 'center');
   if (calm) return;
   const bad = trouble(t, 5.5, 0.45, 2);
   if (bad === null) return;
-  for (let i = 0; i < 6; i++) slip(g, 0, Math.floor(noise(bad, i) * 250), 512, 2 + Math.floor(noise(bad, i + 7) * 9), (noise(bad, i + 14) - 0.5) * 70);
-  for (let i = 0; i < 8; i++) px(g, [blue, white, ink][i % 3]!, noise(bad, i + 20) * 480, noise(bad, i + 30) * 240, 8 + noise(bad, i + 40) * 28, 3);
+  for (let i = 0; i < 6; i++) slip(g, room.x, room.y + Math.floor(noise(bad, i) * room.h), room.w, 2 + Math.floor(noise(bad, i + 7) * 9), (noise(bad, i + 14) - 0.5) * 70);
+  for (let i = 0; i < 8; i++) px(g, [blue, white, ink][i % 3]!, room.x + noise(bad, i + 20) * room.w, room.y + noise(bad, i + 30) * room.h, 8 + noise(bad, i + 40) * 28, 3);
 }

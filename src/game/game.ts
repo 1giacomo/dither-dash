@@ -7,6 +7,7 @@ import { MAPS, mapById } from '../maps';
 import { timeScale } from '../pieces/powers/act';
 import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
+import { Around } from './around';
 import { drawWorld, type Ended } from './render';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
@@ -48,10 +49,12 @@ export class Game implements GameApi {
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private around: Around;
 
   constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, private readInput: () => InputFrame, level?: Level) {
     canvas.width = WIDTH; canvas.height = HEIGHT;
     this.g = canvas.getContext('2d')!;
+    this.around = new Around(canvas);
     this.setLevel(level ?? generate({ map: MAPS[0]!, seed: randomSeed(), difficulty: 0.2 }));
     addEventListener('resize', () => this.fit());
     this.fit();
@@ -166,7 +169,7 @@ export class Game implements GameApi {
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
     const view: View = { time: this.time, calm: this.calm.matches };
-    drawWorld(this.g, this.world, this.character, view, { underlays: this.underlays, ended: this.ended });
+    drawWorld(this.g, this.world, this.character, view, this.around, { underlays: this.underlays, ended: this.ended });
     if (!view.calm) glitch(this.g, this.tear, this.time);
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };
@@ -177,5 +180,6 @@ export class Game implements GameApi {
     const scale = Math.max(1, Math.floor(Math.min(room.clientWidth / WIDTH, room.clientHeight / HEIGHT) * dpr));
     this.canvas.style.width = `${(WIDTH * scale) / dpr}px`;
     this.canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
+    this.around.fit(scale / dpr);
   }
 }

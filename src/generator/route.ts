@@ -1,4 +1,4 @@
-import { COLS, PLAYER_H, PLAYER_W, TILE } from '../core/constants';
+import { COLS, PLAYER_H, PLAYER_W, ROWS, TILE } from '../core/constants';
 import { goalRect, overlaps, pieceRect, standIn } from '../core/geometry';
 import type { Rng } from '../core/rng';
 import type { InputFrame, Piece, PieceDef, Tile } from '../core/types';
@@ -244,7 +244,7 @@ function detours(board: Board, rng: Rng, count: number, fieldTo: (t: Tile) => Fi
   const direct = toGoal(...px(start)), out: { tile: Tile; along: number }[] = [];
   const pieces = board.pieces.map(pieceRect);
   for (let i = 0; i < 60 && out.length < count; i++) {
-    const tile = { col: rng.int(2, COLS - 3), row: rng.int(3, 14) };
+    const tile = { col: rng.int(2, COLS - 3), row: rng.int(3, ROWS - 4) };
     const [x, y] = px(tile), box = { x: x - TILE, y: y - TILE, w: 3 * TILE, h: 3 * TILE };
     if (baseAt(board.map, tile.col, tile.row) !== '.' || pieces.some(p => overlaps(p, box))) continue;
     const a = fromStart(x, y), b = toGoal(x, y), extra = (a + b - direct) / PER_TILE;
