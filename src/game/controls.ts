@@ -17,8 +17,11 @@ export const CONTROLS = {
   drop: { does: 'Drop through thin platforms', keys: ['S', '↓'], pad: ['stick down'] },
   restart: { does: 'Start again', keys: ['R'], pad: ['select'] },
   next: { does: 'New scenario', keys: ['N'], pad: ['r3'] },
-  dance: { does: 'Dance', keys: ['F'], pad: [] },
+  practice: { does: 'Practice flag, on and off', keys: ['C'], pad: ['up'] },
+  dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
+  gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },
   debug: { does: 'Debug mode', keys: ['Tab'], pad: [] },
+  character: { does: 'Change character, in this menu', keys: ['Q', 'E'], pad: ['l2', 'r2'] },
   menu: { does: 'This menu', keys: ['Esc'], pad: ['start'] },
 } as const satisfies Record<string, Control>;
 export type ControlName = keyof typeof CONTROLS;

@@ -49,6 +49,14 @@ Never use transparency, blur or smooth gradients. Mix two colors with the patter
 
 Pixel text (`drawText`) in the level. HTML panels use `src/design/ui.css`: monospace, sentence case, square corners, one gold action per panel. Buttons say what they do.
 
+## The menu (`src/game/menu.ts`)
+
+One board in front of a real world: who, where, what. Whoever is chosen stands below it, big, on the ground of the chosen world, next to spikes and the flag.
+
+- **Characters** are drawn bigger than their frames, so ears and tails stick out. All of them stand in one row, however many there are. A long row slides and keeps the chosen one in its middle. Whoever has not been met yet is a dark shape at the end.
+- **Maps** are pictures without words. The name of the one being looked at stands above them.
+- Gold means chosen, or the one thing to press next. Everything else stays quiet.
+
 ## Keys and buttons (`src/design/caps.ts`)
 
 Controls are shown as pictures, never as plain words. A key is a cream `ink` face with `night` letters in the middle, a side in `dim` below it, 2 px high, and a `night` rim of 1 px. Nothing about it is rounded. Pressed, it sinks by the height of its side and turns `gold`. Space is the same cap, only wide. W stands above A S D.

@@ -33,3 +33,15 @@ describe('the solver’s run in debug mode', () => {
     expect(shown.time).toBeGreaterThan(real.time);
   });
 });
+
+describe('looking closely while playing', () => {
+  it('starts with a pause made in debug mode, not with the menu’s', () => {
+    const level: Level = { mapId: map.id, seed: 1, difficulty: 0, start: map.starts[0]!, goal: map.goals[0]!, pieces: [] };
+    const game = { level, mode: 'play', shown: null, paused: true, speed: 1, god: false, on() {}, stepOnce() {} } as unknown as GameApi, ed = new Editor(game);
+    expect(ed.bent).toBe(false);
+    ed.step();
+    expect(ed.bent).toBe(true);
+    game.paused = false;
+    expect(ed.bent).toBe(false);
+  });
+});

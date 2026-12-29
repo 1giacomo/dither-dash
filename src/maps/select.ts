@@ -14,6 +14,8 @@ export interface MapSelectOptions {
   current: string | null;
   /** null = any map. */
   onPick(mapId: string | null): void;
+  /** The name of the one that is being looked at: under the mouse, else with the focus, else the chosen one. */
+  onLook?(name: string): void;
 }
 
 /** Previews are a quarter of the level: 4 px per tile. */
@@ -133,9 +135,25 @@ function drawSurprise(g: CanvasRenderingContext2D): void {
   drawText(g, '?', W / 2, H / 2 - 12, COLOR.gold, 5, 'center');
 }
 
+/** Between two pictures, and their frames, in CSS pixels. */
+const GAP = 6, RIM = 4;
+/** Narrower than this, one can't tell what is on a picture, or hit it with a finger. */
+const NARROW = 64;
 /**
- * The map menu: a grid of buttons with little pictures. Tab, arrow keys, Home
- * and End move, Enter and Space pick.
+ * How big the pictures are and how many stand in a row, for this much room. As
+ * big as possible in two rows, and more rows if that is too small. Every pixel
+ * of theirs is a whole number of screen pixels.
+ */
+export function fitPictures(count: number, room: number, dpr: number, wide = W): { scale: number; perRow: number } {
+  const fits = (steps: number) => Math.max(1, Math.floor((room + GAP) / ((wide * steps) / dpr + RIM + GAP)));
+  const least = Math.max(1, Math.ceil((NARROW / wide) * dpr)), two = Math.ceil(count / 2);
+  for (let steps = Math.max(least, Math.round(2 * dpr)); steps >= least; steps--) if (fits(steps) >= two) return { scale: steps / dpr, perRow: two };
+  return { scale: least / dpr, perRow: fits(least) };
+}
+
+/**
+ * The map menu: small pictures of all worlds. Tab, arrow keys, Home and End
+ * move, Enter and Space pick. The names are not written on them: see `onLook`.
  */
 export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): { destroy(): void } {
   const grid = document.createElement('div');
@@ -143,42 +161,56 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): { 
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Map');
 
-  const choices: { id: string | null; button: HTMLButtonElement; draw(): void }[] = [];
+  const choices: { id: string | null; name: string; button: HTMLButtonElement; draw(): void }[] = [];
   const add = (id: string | null, name: string, draw: (g: CanvasRenderingContext2D) => void) => {
-    const button = document.createElement('button'), picture = canvas(W, H), label = document.createElement('span');
+    const button = document.createElement('button'), picture = canvas(W, H);
     button.type = 'button';
-    button.className = 'button';
-    label.textContent = name;
+    button.setAttribute('aria-label', name);
     picture.canvas.setAttribute('aria-hidden', 'true');
-    button.append(picture.canvas, label);
-    button.addEventListener('click', () => { mark(id); options.onPick(id); });
+    button.append(picture.canvas);
+    button.addEventListener('click', () => { mark(id); options.onPick(id); look(); });
     grid.append(button);
-    choices.push({ id, button, draw: () => draw(picture) });
+    choices.push({ id, name, button, draw: () => draw(picture) });
   };
   const mark = (id: string | null) => {
     for (const c of choices) c.button.setAttribute('aria-pressed', String(c.id === id));
   };
+  const look = () => {
+    const at = (test: string) => choices.find(c => c.button.matches(test));
+    options.onLook?.((at(':hover') ?? at(':focus') ?? at('[aria-pressed=true]'))?.name ?? '');
+  };
   for (const map of MAPS) add(map.id, map.name, g => g.drawImage(preview(map), 0, 0));
   add(null, 'Surprise me', drawSurprise);
   mark(options.current);
+  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) grid.addEventListener(event, () => queueMicrotask(look));
+
+  let perRow = 1;
+  const fit = () => {
+    const size = fitPictures(choices.length, grid.parentElement?.clientWidth || W, devicePixelRatio);
+    perRow = size.perRow;
+    grid.style.setProperty('--per-row', String(perRow));
+    grid.style.setProperty('--wide', `${W * size.scale}px`);
+  };
 
   grid.addEventListener('keydown', e => {
     const at = choices.findIndex(c => c.button === document.activeElement);
     if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-    const perRow = getComputedStyle(grid).gridTemplateColumns.split(' ').length, last = choices.length - 1;
+    const last = choices.length - 1;
     const to = e.key === 'ArrowLeft' ? at - 1 : e.key === 'ArrowRight' ? at + 1
       : e.key === 'ArrowUp' ? at - perRow : e.key === 'ArrowDown' ? at + perRow
       : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
-    if (to === null && !['Enter', ' ', 'Tab'].includes(e.key)) return;
-    // the game listens on the window: the same keys would move, jump and open debug mode,
-    // and it would keep Space and Tab from doing their job here
+    if (to === null || !choices[to]) return; // up and down at the edge go on in the menu
+    // these keys belong to the pictures while one of them has the focus, not to the menu around them
     e.stopPropagation();
-    if (to === null) return;
     e.preventDefault();
-    choices[to]?.button.focus();
+    choices[to].button.focus();
   });
 
   root.append(grid);
+  fit();
+  look();
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(root);
 
   // one picture per frame, so the menu opens at once
   let next = 0, frame = requestAnimationFrame(function paint() {
@@ -188,6 +220,7 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): { 
   return {
     destroy() {
       cancelAnimationFrame(frame);
+      sizes.disconnect();
       grid.remove();
     },
   };

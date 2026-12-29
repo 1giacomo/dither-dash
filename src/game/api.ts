@@ -7,6 +7,8 @@ export interface GameEvents {
   level: Level;
   status: Status;
   mode: 'play' | 'edit';
+  /** The world has moved on by one tick. To look at, not to change. */
+  tick: World;
   /** Everything that happened in one tick. */
   sim: SimEvent[];
 }

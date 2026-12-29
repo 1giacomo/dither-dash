@@ -23,7 +23,7 @@ interface Beat {
   u: number;
   legs: Legs;
 }
-interface Figure {
+export interface Figure {
   /** What the creature itself does. It draws that in its own way, tail and ears included. */
   pose?: Partial<Pose>;
   /** What happens to the finished picture. */
@@ -38,25 +38,26 @@ interface Figure {
 // ── What can be done to a picture ─────────────────────────────────────────
 
 /** The picture is bent, turned and squeezed around the middle of the collision box, standing on row 13. */
-const MIDDLE = 4.5, SOLE = 13;
+const MIDDLE = 4.5;
+export const SOLE = 13;
 
-const moved = (f: Frame, dx: number, dy = 0): Frame => {
+export const moved = (f: Frame, dx: number, dy = 0): Frame => {
   if (!dx && !dy) return f;
   const out = new Frame();
   out.add(f, dx, dy);
   return out;
 };
 /** Every row goes sideways by its own amount. */
-function rows(f: Frame, by: (y: number) => number): Frame {
+export function rows(f: Frame, by: (y: number) => number): Frame {
   const out = new Frame();
   f.each((x, y, value) => out.set(x + Math.round(by(y)), y, value));
   return out;
 }
-const lean = (f: Frame, by: number): Frame => rows(f, y => (by * (SOLE - y)) / 14);
+export const lean = (f: Frame, by: number): Frame => rows(f, y => (by * (SOLE - y)) / 14);
 /** Knees bent (+) or on tiptoe (-). */
-const knees = (f: Frame, by: number): Frame => { f.stretch(8, -Math.round(by)); return f; };
+export const knees = (f: Frame, by: number): Frame => { f.stretch(8, -Math.round(by)); return f; };
 /** Narrower and flatter, or wider and taller. */
-function squeeze(f: Frame, kx: number, ky = 1): Frame {
+export function squeeze(f: Frame, kx: number, ky = 1): Frame {
   const out = new Frame(), wide = Math.max(0.22, kx);
   let bottom = -99;
   for (let y = -17; y <= SOLE; y++) for (let x = -30; x < 30; x++) {
@@ -85,7 +86,7 @@ function turned(f: Frame, quarters: number): Frame {
 }
 
 /** One foot up. */
-const onOne = ({ stand }: Legs, which: number, lift: number): [Foot, Foot] =>
+export const onOne = ({ stand }: Legs, which: number, lift: number): [Foot, Foot] =>
   [{ x: stand[0], lift: which ? 0 : lift }, { x: stand[1], lift: which ? lift : 0 }];
 /** Legs as if walking, wherever the body goes. */
 const walking = (legs: Legs, distance: number): Partial<Pose> => ({
@@ -228,22 +229,5 @@ export function drawDanceOf(g: CanvasRenderingContext2D, c: Creature, x: number,
     if (bayer(dx & 7, dy & 7) < (t - 0.5) * 2) return;
     g.fillStyle = value === 4 ? T.outline : COLOR.ink;
     g.fillRect(nx + dx, ny + dy, 1, 1);
-  });
-}
-
-// ── The key ───────────────────────────────────────────────────────────────
-
-/** The physical key that starts and ends the dance. */
-export const DANCE_KEY = 'KeyF';
-/** Whoever stands still while this is on dances. Drawing only: the simulation never hears of it. */
-export const party = { on: false };
-
-/** F starts and stops the dance. Any other key means there is something better to do. */
-export function danceOnKey(target: Pick<Window, 'addEventListener'>): void {
-  target.addEventListener('keydown', e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    const el = e.target as Partial<HTMLElement> | null;
-    if (el?.matches?.('input:not([type=range], [type=checkbox], [type=radio]), textarea, select') || el?.isContentEditable) return; // typing
-    party.on = e.code === DANCE_KEY && !party.on;
   });
 }
