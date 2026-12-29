@@ -10,7 +10,7 @@ import { faults } from './testing';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
 
-describe('power-ups in generated levels', { timeout: 60_000 }, () => {
+describe('power-ups in generated levels', () => {
   const levels = Array.from({ length: 30 }, (_, i) => generate({ map: mapById(['first-light', 'metro', 'happy-trees'][i % 3]!), seed: 500 + i, difficulty: (i % 5) / 4 }));
   const withOne = levels.filter(l => l.pieces.some(isPower));
 
