@@ -85,7 +85,7 @@ describe('somebody who always goes over the top', () => {
         if (!closed(after)) continue;
         shut++;
         expect(isOpen(free, way)).toBe(false);
-        expect(solve(free, { where: overhead(after), maxStates: 900 }).solved).toBe(false);
+        expect(solve(free, { where: overhead(after, 2, 0), maxStates: 2500 }).solved).toBe(false);
         expect(after.pieces.filter(isSky).length).toBe(1);
       }
     }
