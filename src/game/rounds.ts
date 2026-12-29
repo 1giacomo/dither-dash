@@ -1,11 +1,16 @@
 import type { Level, Piece, Vec } from '../core/types';
+import type { Way } from '../generator/block';
 import { Director } from '../generator/director';
+import { Habits } from '../generator/habits';
 import { pieceDef } from '../pieces';
 
 export interface Next {
   /** same: once more. harder / easier: change this scenario. new: a different one. */
   level: 'same' | 'harder' | 'easier' | 'new';
   difficulty: number;
+  /** The player went this way once too often, or around the interesting part: the engine should close it. */
+  close?: Way;
+  why?: 'again' | 'shortcut';
 }
 
 /** The score of one sitting, and what should come next. Knows nothing about the screen. */
@@ -15,19 +20,26 @@ export class Rounds {
   deaths = 0;
   totalDeaths = 0;
 
+  private habits = new Habits();
+
   constructor(private director = new Director()) {}
 
   get difficulty(): number { return this.director.difficulty; }
   /** Where the player died on this level, so help can be put in the right place. */
   get deathSpots(): readonly Vec[] { return this.director.deaths; }
 
-  /** @param edited Levels changed by hand stay as they are: the player is testing something. */
-  won(seconds: number, edited = false): Next {
+  /**
+   * @param edited Levels changed by hand stay as they are: the player is testing something.
+   * @param run How the player got through, and through what.
+   */
+  won(seconds: number, edited = false, run?: { way: Way; level: Level }): Next {
     if (edited) return { level: 'same', difficulty: this.difficulty };
     const { difficulty, fresh } = this.director.won(seconds);
     this.round++;
     this.deaths = 0;
-    return { level: fresh ? 'new' : 'harder', difficulty };
+    const why = run && this.habits.won(run.way, run.level);
+    if (fresh) this.habits.forget();
+    return fresh ? { level: 'new', difficulty } : { level: 'harder', difficulty, ...(why ? { close: run.way, why } : {}) };
   }
 
   died(at: Vec, edited = false): Next {
@@ -41,6 +53,7 @@ export class Rounds {
   /** The player asked for another scenario. */
   skipped(): void {
     this.deaths = 0;
+    this.habits.forget();
     this.director.restart();
   }
   /** The level looks different now. */
@@ -60,7 +73,8 @@ export function changes(before: Level, after: Level): { added: Piece[]; removed:
 }
 
 /** One short line about a change, for the message above the level. */
-export function describeChange(before: Level, after: Level, direction: 'harder' | 'easier'): string {
+export function describeChange(before: Level, after: Level, direction: 'harder' | 'easier', why?: Next['why']): string {
+  if ((after.closed ?? 0) > (before.closed ?? 0)) return why === 'shortcut' ? 'Shortcut closed' : 'Same way again? Closed';
   const { added, removed } = changes(before, after);
   const names = (list: Piece[]) => [...new Set(list.map(p => pieceDef(p.type).name))].slice(0, 2).join(' and ');
   if (added.length) return `${direction === 'harder' ? 'New' : 'Some help'}: ${names(added)}`;

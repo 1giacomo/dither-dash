@@ -35,6 +35,8 @@ export interface GuideInput {
   lifts?: readonly { area: Rect; climb: number }[];
   /** False: pretend there is something to jump from everywhere. */
   needsFooting?: boolean;
+  /** Everywhere else is out of bounds. Takes the top-left corner of the player. */
+  where?: (x: number, y: number) => boolean;
 }
 
 export interface Guide {
@@ -49,7 +51,7 @@ export interface Guide {
  * the goal. It knows walls and that you can only climb near something to jump
  * from. It only steers the search, so it is allowed to be wrong.
  */
-export function guide({ goal, fixed, footing: resting, movers = [], passing = [], lifts = [], needsFooting = true }: GuideInput): Guide {
+export function guide({ goal, fixed, footing: resting, movers = [], passing = [], lifts = [], needsFooting = true, where }: GuideInput): Guide {
   const wall = new Uint8Array(CELLS), hurt = new Uint8Array(CELLS), stand = new Uint8Array(CELLS);
   const mark = (into: Uint8Array, r: Rect, inset: number) => {
     const c0 = Math.max(0, Math.ceil((r.x - TILE + inset) / TILE)), c1 = Math.min(COLS - 1, Math.floor((r.x + r.w - inset) / TILE));
@@ -101,6 +103,9 @@ export function guide({ goal, fixed, footing: resting, movers = [], passing = []
     for (let row = high; row <= low; row++) for (let col = c0; col <= c1; col++) footing[at(col, row)] = Math.min(footing[at(col, row)]!, 2);
   }
 
+  const shut = new Uint8Array(CELLS);
+  if (where) for (let i = 0; i < CELLS; i++) shut[i] = where((i % W) * TILE + 3, (Math.floor(i / W) - ABOVE) * TILE + 2) ? 0 : 1;
+
   // Dijkstra backwards from the goal
   const field = new Float32Array(CELLS).fill(FAR), done = new Uint8Array(CELLS);
   const open = new Heap<number>();
@@ -112,7 +117,7 @@ export function guide({ goal, fixed, footing: resting, movers = [], passing = []
     const up = UP + (!needsFooting ? 0 : footing[v]! > CLIMB ? NO_FOOTING : hold[v] ? CLIMBING : 0);
     for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
       const u = v + dr * W + dc;
-      if ((!dc && !dr) || vc + dc < 0 || vc + dc >= W || u < 0 || u >= CELLS || done[u] || wall[u]) continue;
+      if ((!dc && !dr) || vc + dc < 0 || vc + dc >= W || u < 0 || u >= CELLS || done[u] || wall[u] || shut[u]) continue;
       if (dc && dr && (wall[v + dc] || wall[v + dr * W])) continue;
       const vertical = dr > 0 ? up : dr < 0 ? DOWN : 0;
       const cost = Math.max(dc ? SIDE : 0, vertical) + (dc && dr ? 1.5 : 0) + (hurt[v] ? 14 : 0);

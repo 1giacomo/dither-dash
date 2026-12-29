@@ -11,13 +11,18 @@ export type Job =
 export interface Question { id: number; job: Job }
 export type Answer = { id: number; result: unknown; error?: undefined } | { id: number; error: string };
 
-let worker: Worker | null | undefined;
+/** A worker does one job after the other, so what can wait gets its own. */
+interface Lane {
+  worker?: Worker | null;
+  waiting: Map<number, { job: () => unknown; resolve(v: unknown): void; reject(e: unknown): void }>;
+}
+const soon: Lane = { waiting: new Map() }, ahead: Lane = { waiting: new Map() };
 let nextId = 1;
-const waiting = new Map<number, { job: () => unknown; resolve(v: unknown): void; reject(e: unknown): void }>();
 
-function start(): Worker | null {
-  if (worker !== undefined) return worker;
-  if (typeof Worker === 'undefined') return worker = null;
+function start(lane: Lane): Worker | null {
+  if (lane.worker !== undefined) return lane.worker;
+  if (typeof Worker === 'undefined') return lane.worker = null;
+  const { waiting } = lane;
   try {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }: MessageEvent<Answer>) => {
@@ -27,23 +32,23 @@ function start(): Worker | null {
     };
     // The worker itself is broken: do everything here from now on, and what was left open too.
     w.onerror = () => {
-      worker = null;
+      lane.worker = null;
       w.terminate();
       const left = [...waiting.values()];
       waiting.clear();
       for (const { job, resolve, reject } of left) try { resolve(job()); } catch (e) { reject(e); }
     };
-    return worker = w;
-  } catch { return worker = null; }
+    return lane.worker = w;
+  } catch { return lane.worker = null; }
 }
 
-function ask<T>(job: Job, here: () => T): Promise<T> {
-  const w = start();
+function ask<T>(job: Job, here: () => T, lane = soon): Promise<T> {
+  const w = start(lane);
   // still a promise without a worker, so callers never see the difference
   if (!w) return Promise.resolve().then(here);
   return new Promise<T>((resolve, reject) => {
     const id = nextId++;
-    waiting.set(id, { job: here, resolve: resolve as (v: unknown) => void, reject });
+    lane.waiting.set(id, { job: here, resolve: resolve as (v: unknown) => void, reject });
     w.postMessage({ id, job } satisfies Question);
   });
 }
@@ -52,6 +57,11 @@ function ask<T>(job: Job, here: () => T): Promise<T> {
 export function generateAsync(options: GenerateOptions): Promise<Level> {
   const { map, seed, difficulty } = options;
   return ask({ do: 'generate', options: { mapId: map.id, seed, difficulty } }, () => generate(options));
+}
+
+/** The same for a level that is only needed later. Holds nothing else up, and fails without a worker: the game is running. */
+export function generateAhead({ map, seed, difficulty }: GenerateOptions): Promise<Level> {
+  return ask({ do: 'generate', options: { mapId: map.id, seed, difficulty } }, () => { throw new Error('No worker to prepare a level'); }, ahead);
 }
 
 /** Like `evolve`, without freezing the picture. */

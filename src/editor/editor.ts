@@ -210,7 +210,7 @@ export class Editor {
   check(): void {
     this.work('Trying to beat it…', () => {
       const { level } = this, { solved, inputs, path, explored } = solve(level), run = solved ? replay(level, inputs) : [];
-      const tried = `${explored.toLocaleString('en')} positions tried.`;
+      const tried = explored ? `${explored.toLocaleString('en')} positions tried.` : 'This is the way the engine has in mind.';
       const works = run.at(-1)?.finished;
       this.solution = {
         solved: !!works, path, run,

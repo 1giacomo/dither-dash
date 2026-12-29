@@ -1,13 +1,15 @@
 import { PLAYER_H, PLAYER_W } from '../core/constants';
 import { overlaps } from '../core/geometry';
 import { Rng } from '../core/rng';
-import type { GenerateOptions, InputFrame, Level, MapDef, Piece, Tile, Vec } from '../core/types';
-import { occupied, pieceDef } from '../pieces';
+import type { GenerateOptions, InputFrame, Level, MapDef, Piece, PieceDef, Tile, Vec } from '../core/types';
+import { occupied, pieceDef, PIECES } from '../pieces';
 import { Board } from './board';
+import { isBarrier, plug } from './block';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { replay, solve } from './solve';
-import { kind, pickTheme, type Theme } from './theme';
+import { pack } from './tape';
+import { kind, leads, pickTheme, type Theme } from './theme';
 import { calmStart, placeTrouble } from './trouble';
 import { canClimb, climbs } from './walls';
 
@@ -26,6 +28,8 @@ const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
 /** What a finished level should at least have of it. The gentlest may be harmless. */
 const atLeast = (difficulty: number): number => (difficulty < 0.2 ? 0 : 0.35 * allowance(difficulty));
 const DRAFTS = 2;
+/** Ideas for things that take several pieces, for one level. Most come to nothing, and nobody likes to wait. */
+const BUDGET = 60;
 /** A first draft this interesting needs no second one to compare with. */
 const goodEnough = (difficulty: number): number => 8 + 3 * difficulty;
 /** States a check may cost. Enough for anything a person would enjoy. */
@@ -36,23 +40,26 @@ export const DETOUR_STATES = 400;
 export interface Run {
   inputs: InputFrame[]; path: Vec[];
 }
-interface Draft { level: Level; board: Board; theme: Theme; run: Run; score: number }
+interface Draft { level: Level; board: Board; theme: Theme; run: Run; score: number; teams: Piece[][] }
 
 /** Builds a level that is proven to be beatable. The same options always build the same level. */
 export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Level {
   const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(mix(seed, map.id));
   // a few ways through, and the most interesting one wins
   const drafts: Draft[] = [], tame: Level[] = [];
+  // Most levels are about something that takes several pieces at once. It can take a while to come up with one.
+  const budget = { ideas: rng.chance(0.55 + 0.35 * difficulty) ? BUDGET : 0 };
   for (let attempt = 0; attempt < 24; attempt++) {
-    const { start, goal } = ends(map, rng);
-    const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt);
+    const { start, goal } = ends(map, rng), stunts = budget.ideas > 0 ? (difficulty > 0.6 && rng.chance(0.3) ? 2 : 1) : 0;
+    const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt, stunts, budget);
     if (draft) drafts.push(draft);
+    if (stunts && !draft?.teams.length) continue;
     if (drafts.length < DRAFTS && !(draft && draft.score >= goodEnough(difficulty))) continue;
     drafts.sort((a, b) => b.score - a.score);
-    const level = finish(drafts.shift()!, rng);
-    if (level && dangerOf(level) >= atLeast(difficulty)) return level;
+    const best = drafts.shift()!, level = finish(best, rng);
+    if (level && (level.teams || dangerOf(level) >= atLeast(difficulty))) return level;
     // too little of the trouble stayed: only good enough when nothing better comes along
-    if (level && tame.push(level) >= 3) break;
+    if (level && tame.push(level) >= 3 && budget.ideas <= 0) break;
   }
   if (!tame.length && drafts[0]) tame.push(...[finish(drafts[0], rng)].filter(l => l !== null));
   return tame.sort((a, b) => dangerOf(b) - dangerOf(a))[0] ?? simplest({ map, seed, difficulty }, rng);
@@ -69,39 +76,91 @@ function ends(map: MapDef, rng: Rng): { start: Tile; goal: Tile } {
 }
 
 /** Adds the trouble. Null when the solver cannot find a way without a head start. */
-function finish({ level, board, theme, run: found }: Draft, rng: Rng): Level | null {
+function finish({ level, board, theme, run: found, teams }: Draft, rng: Rng): Level | null {
   const { difficulty } = level, margin = safety(difficulty), bare = [...level.pieces];
   // Things the run never touches make a level easier than it looks.
   const run = rng.chance(difficulty) ? prune(board, found, rng, margin) : found;
-  const steps = level.pieces.length;
-  addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
-  // So far every proof had a head start. If the solver needs one, debug mode would call the level impossible.
-  let restored = false;
-  for (let off = 1; !beatable(level); off *= 2) {
-    // take back the newest trouble, more of it each time, then what was pruned. After that there is nothing left to try
-    if (restored) return null;
-    if (level.pieces.length > steps) level.pieces.length = Math.max(steps, level.pieces.length - off);
-    else if (level.pieces.length < bare.length) { board.reset(bare); restored = true; }
-    else return null;
+  let steps = level.pieces.length;
+  let last = addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
+  if (teams.length) {
+    // some trouble can be stood on, or pushes the right way: then there may be a new way around
+    const whole = teams.every(t => t.every(p => level.pieces.includes(p))) && closeShortcuts(board, theme, rng, last, teams.flat());
+    // without it all the level was fine, and a trick is trouble enough
+    if (!whole) { board.reset(bare); last = found; }
+    level.proof = pack(last.inputs);
+  } else {
+    const doors = level.pieces.slice(0, steps).filter(p => leads(pieceDef(p.type)));
+    last = dropDoors(board, last, margin);
+    steps -= doors.filter(p => !level.pieces.includes(p)).length;
+    // So far every proof had a head start. If the solver needs one, the way is too hard to find.
+    let restored = false;
+    for (let off = 1; !beatable(level); off *= 2) {
+      // take back the newest trouble, more of it each time, then what was pruned. After that there is nothing left to try
+      if (restored) return null;
+      if (level.pieces.length > steps) level.pieces.length = Math.max(steps, level.pieces.length - off);
+      else if (level.pieces.length < bare.length) { board.reset(bare); restored = true; }
+      else return null;
+    }
+    level.proof = pack(replay(level, last.inputs, margin) ? last.inputs : solve(level, { maxStates: FINAL_STATES }).inputs);
   }
-  return tidy(level);
+  tidy(level);
+  if (teams.length) level.teams = teams.map(t => t.map(p => p.id));
+  return level;
 }
+
+/** A portal that is not the way on only confuses. */
+export function dropDoors(board: Board, run: Run, margin: number, keep: readonly number[] = []): Run {
+  for (const p of board.pieces.filter(p => leads(pieceDef(p.type)) && p.origin !== 'edited' && !keep.includes(p.id))) {
+    const at = board.pieces.indexOf(p);
+    board.pieces.splice(at, 1);
+    const next = check(board, run, margin);
+    if (next) run = next; else board.pieces.splice(at, 0, p);
+  }
+  return run;
+}
+
+/** Which teams still have only members that are needed, looking for ways around with a head start. */
+export const stillNeeded = (level: Level, teams: readonly number[][], hint: readonly InputFrame[]): number[][] =>
+  teams.filter(ids => ids.every(id => level.pieces.some(p => p.id === id)
+    && !solve({ ...level, pieces: level.pieces.filter(p => p.id !== id) }, { maxStates: AROUND, hint }).solved));
 
 const tidy = (level: Level): Level => { level.pieces.forEach((p, i) => { p.id = i + 1; }); return level; };
 
 /** One try at a way through. Null when it does not work out. */
-function compose(level: Level, rng: Rng, attempt: number): Draft | null {
+function compose(level: Level, rng: Rng, attempt: number, stunts: number, budget: { ideas: number }): Draft | null {
   const { difficulty } = level, theme = pickTheme(rng, difficulty), board = new Board(level);
   // Something big in the middle first, so that the route has to deal with it.
   if (attempt < 12 && rng.chance(0.15 + 0.6 * difficulty)) centrepiece(board, theme, rng);
   const detours = rng.chance(0.25) ? 0 : rng.chance(0.7) ? 1 : 2, margin = safety(difficulty);
-  const intended = buildRoute(board, theme, rng, { difficulty, detours, margin, maxPieces: 9 + Math.round(3 * difficulty) });
-  const path = intended && replay(level, intended, margin);
-  if (!path || !calmStart(level)) return null;
+  const route = buildRoute(board, theme, rng, { difficulty, detours: stunts ? Math.min(1, detours) : detours, margin, stunts, budget, maxPieces: 9 + Math.round(3 * difficulty) + stunts });
+  const path = route && replay(level, route.inputs, margin);
+  if (!path || !calmStart(level) || (stunts && !route.teams.length)) return null;
+  const teams = route.teams.length && closeShortcuts(board, theme, rng, { inputs: route.inputs, path }, route.teams.flat()) ? route.teams : [];
   // Players find shortcuts. So does the solver, and trouble belongs where people really go.
-  const run = solve(level, { ...care(difficulty), maxStates: STATES });
+  const run = solve(level, { ...care(difficulty), maxStates: STATES, ...(teams.length ? { hint: route.inputs } : {}) });
   if (!run.solved) return null;
-  return { level, board, theme, run, score: interest(level, run.path) + rng.range(0, 1.5) };
+  return { level, board, theme, run, teams, score: interest(level, run.path) + 6 * teams.length + rng.range(0, 1.5) };
+}
+
+/** What can be put in somebody's way. */
+export const plugsFor = (hazards: readonly PieceDef[]): PieceDef[] => [...hazards, ...PIECES.filter(isBarrier)];
+/** States for finding a way around a tool, and ways around that get closed before giving up. */
+const AROUND = 4000, CLOSE = 6;
+
+/**
+ * Plays against its own level: looks for ways that do without one of these
+ * pieces and closes them. True when none of them can be left out any more.
+ */
+export function closeShortcuts(board: Board, theme: Theme, rng: Rng, keep: Run, needed: readonly Piece[]): boolean {
+  const { level } = board, { difficulty } = level, before = [...board.pieces];
+  const left = [...needed];
+  for (let closed = 0; left.length;) {
+    const tool = left[0]!;
+    const around = solve({ ...level, pieces: level.pieces.filter(p => p !== tool) }, { maxStates: AROUND, hint: keep.inputs });
+    if (!around.solved) { left.shift(); continue; }
+    if (closed++ >= CLOSE || !plug(board, rng, around, keep, { difficulty, margin: safety(difficulty), plugs: plugsFor(theme.hazards) })) { board.reset(before); return false; }
+  }
+  return true;
 }
 
 export const dangerOf = (level: Level): number =>

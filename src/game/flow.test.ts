@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Level, SimEvent } from '../core/types';
+import type { Way } from '../generator';
 import type { Game } from './game';
 
-let ready: ((level: Level) => void)[] = [];
-const build = () => new Promise<Level>(done => ready.push(done));
-vi.mock('../generator', () => ({ evolveAsync: vi.fn(() => build()), generateAsync: vi.fn(() => build()) }));
+let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
+let failing = false;
+const build = (what: string, args: any[]) => { asked.push({ what, args }); return failing ? Promise.reject(new Error('no')) : new Promise<Level>(done => ready.push(done)); };
+vi.mock('../generator', () => ({ evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)) }));
 const { Flow } = await import('./flow');
 
 const level = (seed: number): Level =>
@@ -19,13 +21,15 @@ function fakeGame() {
     on: (type: string, f: (value: unknown) => void) => { listeners[type] = f; },
     setLevel(l: Level) { game.level = l; game.status = 'playing'; listeners.level!(l); },
     restart() { game.restarts++; game.status = 'playing'; },
+    way: null as Way | null,
+    win(way: Way) { game.way = way; game.status = 'won'; listeners.sim!([{ type: 'finish', x: 400, y: 50 }] satisfies SimEvent[]); },
     die() { game.status = 'dead'; listeners.sim!([{ type: 'die', cause: 'hazard', x: 50, y: 50 }] satisfies SimEvent[]); },
   };
   return game;
 }
 
 describe('the next level', () => {
-  beforeEach(() => { ready = []; vi.useFakeTimers(); });
+  beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
   const start = () => { const game = fakeGame(); return { game, flow: new Flow(game as unknown as Game) }; };
 
@@ -70,5 +74,47 @@ describe('the next level', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(game.level.seed).toBe(5);
     expect(flow.pending).toBeNull();
+  });
+
+  it('closes a way that is taken for the second time', async () => {
+    const { game } = start(), way: Way = { path: Array.from({ length: 90 }, (_, i) => ({ x: 20 + i * 4, y: 100 })) };
+    game.win(way);
+    expect(asked[0]!.args[3].close).toBeUndefined();
+    ready[0]!({ ...level(1), difficulty: 0.3 });
+    await vi.advanceTimersByTimeAsync(1200);
+    game.win(way);
+    expect(asked[1]!.what).toBe('evolve');
+    expect(asked[1]!.args[3].close).toBe(way);
+  });
+
+  it('prepares another map while the player is busy, and uses it', async () => {
+    const { game, flow } = start();
+    void flow.skip();
+    ready[0]!(level(4));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(asked).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked.map(a => a.what)).toEqual(['generate', 'ahead']);
+    ready[1]!(level(9));
+    void flow.skip();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(game.level.seed).toBe(9);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('builds the map after all when preparing it failed', async () => {
+    const { game, flow } = start();
+    void flow.skip();
+    ready[0]!(level(4));
+    await vi.advanceTimersByTimeAsync(10);
+    failing = true;
+    await vi.advanceTimersByTimeAsync(2000);
+    failing = false;
+    void flow.skip();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(asked.map(a => a.what)).toEqual(['generate', 'ahead', 'generate']);
+    ready[1]!(level(7));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(game.level.seed).toBe(7);
   });
 });

@@ -32,6 +32,13 @@ describe('rounds', () => {
     r.died({ x: 0, y: 0 }); r.won(5); r.died({ x: 0, y: 0 });
     expect([r.deaths, r.totalDeaths, r.deathSpots.length]).toEqual([1, 2, 1]);
   });
+  it('say when the player went the same way again, but not on another map', () => {
+    const r = new Rounds(), way = { path: Array.from({ length: 90 }, (_, i) => ({ x: 20 + i * 4, y: 100 })) }, run = { way, level: level(plain) };
+    expect(r.won(5, false, run).close).toBeUndefined();
+    expect(r.won(5, false, run)).toMatchObject({ level: 'harder', close: way, why: 'again' });
+    r.skipped();
+    expect(r.won(5, false, run).close).toBeUndefined();
+  });
   it('leave levels made by hand alone', () => {
     const r = new Rounds(), before = r.difficulty;
     for (let i = 0; i < 12; i++) expect(r.died({ x: 0, y: 0 }, true).level).toBe('same');
@@ -52,5 +59,7 @@ describe('changes between two versions', () => {
     expect(describeChange(level(), level(plain), 'easier')).toBe('Some help: Platform');
     expect(describeChange(level(spikes), level(), 'easier')).toBe('Some help: no more Spikes');
     expect(describeChange(level(), level(), 'harder')).toBe('Once more');
+    expect(describeChange(level(), { ...level(spikes), closed: 1 }, 'harder', 'again')).toBe('Same way again? Closed');
+    expect(describeChange({ ...level(), closed: 1 }, { ...level(spikes), closed: 2 }, 'harder', 'shortcut')).toBe('Shortcut closed');
   });
 });

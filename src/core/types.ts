@@ -209,6 +209,12 @@ export interface Level {
   start: Tile;
   goal: Tile;
   pieces: Piece[];
+  /** Pieces that work together, by id: without any one of a team there is no way through. */
+  teams?: number[][];
+  /** Keys that win: the way the engine has in mind, and the proof that there is one. See `src/generator/tape.ts`. */
+  proof?: number[];
+  /** How many ways through the engine has closed since the player started taking them. */
+  closed?: number;
 }
 
 // ── The running world ─────────────────────────────────────────────────────

@@ -32,6 +32,9 @@ function tile(v: unknown, what: string): Tile {
   return { col: v.col as number, row: v.row as number };
 }
 
+/** Ticks a saved run may take: a minute and a half. */
+const MAX_RUN = 5400;
+
 export function parseLevel(text: string): Parsed {
   if (!text.trim()) return { error: 'Paste a level first. You get one with "Copy level".' };
   let data: unknown;
@@ -93,12 +96,22 @@ export function readLevel(data: unknown): Parsed {
       difficulty: clamp(difficulty, 0, 1),
       start: tile(data.start, '"start"'), goal: tile(data.goal, '"goal"'),
       pieces: data.pieces.map(piece),
+      ...engineNotes(data),
     };
     return { level, fixed };
   } catch (e) {
     if (e instanceof Bad) return { error: e.message };
     throw e;
   }
+}
+
+/** What the engine wrote down about its level. Only a head start, so anything odd is left out without a word. */
+function engineNotes(data: Record<string, unknown>): Pick<Level, 'proof' | 'teams'> {
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+  const { proof, teams } = data, out: Pick<Level, 'proof' | 'teams'> = {};
+  if (Array.isArray(proof) && proof.length % 2 === 0 && proof.every(count) && proof.reduce((n: number, v: number, i) => n + (i % 2 ? v : 0), 0) <= MAX_RUN) out.proof = proof;
+  if (Array.isArray(teams) && teams.every(t => Array.isArray(t) && t.every(count))) out.teams = teams;
+  return out;
 }
 
 /** "12" → 12, anything else → null. */

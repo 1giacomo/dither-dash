@@ -1,0 +1,77 @@
+/** What makes the second version of the engine: pieces that only work together, and ways that get closed. */
+import { describe, expect, it } from 'vitest';
+import type { InputFrame, Level } from '../core/types';
+import { mapById, MAPS } from '../maps';
+import { pieceDef } from '../pieces';
+import { createWorld, stepWorld } from '../sim/world';
+import { isOpen, type Way } from './block';
+import { evolve, generate, pack, replay, solve } from './index';
+import { faults } from './testing';
+import { leads } from './theme';
+import { sameWay } from './ways';
+
+const without = (level: Level, id: number): Level => ({ ...level, pieces: level.pieces.filter(p => p.id !== id) });
+/** What the game would remember of this run. */
+function wayOf(level: Level, inputs: readonly InputFrame[]): Way {
+  const w = createWorld(level), used = new Set<number>(), path = [];
+  for (const input of inputs) {
+    stepWorld(w, input);
+    path.push({ x: w.player.x, y: w.player.y });
+    if (w.player.grounded && w.player.groundPiece) used.add(w.player.groundPiece);
+  }
+  return { path, used: [...used], keys: pack(inputs) };
+}
+
+describe('pieces that work together', () => {
+  for (const id of ['first-light', 'last-fragments', 'insert-coin', 'neon-roofs']) {
+    it(`cannot be left out: ${id}`, { timeout: 60_000 }, () => {
+      let teams = 0;
+      for (let seed = 1; seed <= 4; seed++) {
+        const level = generate({ map: mapById(id), seed, difficulty: 0.5 });
+        expect(solve(level).solved).toBe(true);
+        for (const team of level.teams ?? []) {
+          teams++;
+          for (const member of team) {
+            expect(pieceDef(level.pieces.find(p => p.id === member)!.type).role).toBe('gadget');
+            expect(solve(without(level, member), { maxStates: 3000 }).solved, `seed ${seed}: works without piece ${member}`).toBe(false);
+          }
+        }
+      }
+      expect(teams).toBeGreaterThan(0);
+    });
+  }
+  it('portals are always the way on', { timeout: 60_000 }, () => {
+    let portals = 0;
+    for (const map of MAPS) {
+      const level = generate({ map, seed: 5, difficulty: 0.6 });
+      for (const p of level.pieces.filter(p => leads(pieceDef(p.type)))) {
+        portals++;
+        expect(solve(without(level, p.id), { maxStates: 400 }).solved, `${map.id}: the portal can be ignored`).toBe(false);
+      }
+    }
+    expect(portals).toBeGreaterThan(0);
+  });
+});
+
+describe('a way the player always takes', () => {
+  it('gets closed, and another one stays open', { timeout: 90_000 }, () => {
+    let closed = 0;
+    const maps = ['sugar-rush', 'cloud-nine', 'first-snow', 'last-fragments', 'pyramids', 'neon-roofs'];
+    for (const id of maps) {
+      const level = generate({ map: mapById(id), seed: 701, difficulty: 0.5 }), way = wayOf(level, solve(level).inputs);
+      const next = evolve(level, 'harder', 1, { close: way });
+      expect(faults(next)).toEqual([]);
+      const run = solve(next);
+      expect(run.solved).toBe(true);
+      if (!next.closed) continue;
+      closed++;
+      expect(isOpen(next, way)).toBe(false);
+      expect(sameWay(run.path, way.path) && replay(next, solve(level).inputs) !== null).toBe(false);
+    }
+    expect(closed).toBeGreaterThanOrEqual(3);
+  });
+  it('is the same answer every time', { timeout: 60_000 }, () => {
+    const level = generate({ map: mapById('cloud-nine'), seed: 701, difficulty: 0.5 }), close = wayOf(level, solve(level).inputs);
+    expect(evolve(level, 'harder', 1, { close })).toEqual(evolve(level, 'harder', 1, { close }));
+  });
+});

@@ -9,6 +9,7 @@ import { guide } from './guide';
 import { canHop, climb, comfortable } from './hop';
 import { probe, type Span } from './probe';
 import { proceed } from './solve';
+import { invent, landOn, type Stunt } from './stunt';
 import { kind, type Theme } from './theme';
 import { climbable, climbs, facesOf, tower } from './walls';
 
@@ -18,12 +19,15 @@ interface Stop {
   spans: Span[];
   /** What was added for it. The player ends up on the first one. */
   pieces: Piece[];
+  on?: Piece;
   /** What gets the player here from the start, and where on it they arrive. */
   inputs: InputFrame[];
   x: number;
   /** Got there over a wall. */
   climb?: boolean;
+  stunt?: Stunt;
 }
+interface Option { spans: Span[]; /** Stands on this one, which was there before. */ on?: Piece; pieces: Piece[]; at: Span; score: number; climb?: boolean; stunt?: Stunt }
 
 export interface RouteOptions {
   difficulty: number;
@@ -32,8 +36,20 @@ export interface RouteOptions {
   maxPieces: number;
   /** px to stay away from hazards. */
   margin: number;
+  /** Stretches that take several tools working together. Without at least one of them the route counts as failed. */
+  stunts?: number;
+  /** Tries at making them up, for each. Most come to nothing. */
+  ideas?: number;
+  /** Tries that are left for the whole level, over all its drafts. */
+  budget?: { ideas: number };
+  /** Stay in here. Left out: anywhere. */
+  where?: (x: number, y: number) => boolean;
 }
+/** `teams`: the tools of each stunt on the way. None of them can be done without. */
+export interface Route { inputs: InputFrame[]; teams: Piece[][] }
 
+/** Tries at making up one stunt, all in all and from one place. */
+const IDEAS = 10, AT_ONCE = 5;
 /** Ticks per tile in the guide's estimate. */
 const PER_TILE = 6.4;
 /** States one jump may cost, and the last stretch to the goal. */
@@ -44,14 +60,15 @@ const HOP_STATES = 350, CLIMB_STATES = 800, LAST_STATES = 800;
  * is played with the real physics before the next one is planned, so the
  * result is a run that wins. Null when it got stuck.
  */
-export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions): InputFrame[] | null {
+export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions): Route | null {
   const { level } = board, { difficulty, margin } = o, walls = climbs(difficulty);
   const first = board.spanAt(level.start);
   if (!first) return null;
   const slack = 5 - 3 * difficulty;
   // a jump from higher up than this leaves the picture
   const ceiling = Math.min(4, level.start.row, level.goal.row) * TILE;
-  const fieldTo = (t: Tile): Field => guide({ goal: t, fixed: board.base, footing: [], needsFooting: false }).from;
+  const { where } = o, within = where ? { where } : {};
+  const fieldTo = (t: Tile): Field => guide({ goal: t, fixed: board.base, footing: [], needsFooting: false, ...within }).from;
   const toGoal = fieldTo(level.goal), goal = goalRect(level.goal);
   const aims = detours(board, rng, o.detours, fieldTo).map(tile => ({ field: fieldTo(tile), near: PER_TILE * 3.5 }));
   aims.push({ field: toGoal, near: 0 });
@@ -63,22 +80,35 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
 
   /** The first of these places that looks reachable. */
   const hop = (from: Stop, to: readonly Span[], ground: ReturnType<Board['solids']>): Span | undefined =>
-    to.find(b => from.spans.some(a => (a.bounce || comfortable(a, b, difficulty)) && canHop(a, b, ground, slack)));
+    to.find(b => (!where || where((b.x0 + b.x1) / 2, b.y - PLAYER_H)) && from.spans.some(a => (a.bounce || comfortable(a, b, difficulty)) && canHop(a, b, ground, slack)));
 
   const faces = new Map(walls ? board.baseSpans.map(b => [b, facesOf(board.map, b)]) : []);
   const trail: Stop[] = [{ spans: [first], pieces: [], inputs: [], x: standIn(level.start).x }], usedBase = new Set<Span>([first]);
-  let patience = 6, aim = 0;
+  // things that were there before the route: just as good as the ground
+  const steps = board.pieces.filter(p => pieceDef(p.type).role === 'support').map(piece => ({ piece, spans: spread(probe(piece).spans).filter(s => s.y >= ceiling) })).filter(s => s.spans.length);
+  let patience = 6, aim = 0, ideas = Math.min((o.ideas ?? IDEAS) * (o.stunts ?? 0), o.budget?.ideas ?? Infinity);
   while (trail.length <= o.maxPieces + 6) {
     const from = trail[trail.length - 1]!, ground = board.solids();
+    if (o.stunts && ideas <= 0 && !trail.some(s => s.stunt)) return null;
     while (aim < aims.length - 1 && valueOf(aims[aim]!.field, from.spans) < aims[aim]!.near) aim++;
     const field = aims[aim]!.field, here = Math.max(valueOf(field, from.spans), field(from.x, from.spans[0]!.y - PLAYER_H));
     if (aim === aims.length - 1 && (from.spans.some(atGoal) || hop(from, goalSpans, ground))) {
-      const end = proceed(level, from.inputs, null, { maxStates: LAST_STATES, margin, walls });
-      if (end.solved) return end.inputs;
+      const end = proceed(level, from.inputs, null, { maxStates: LAST_STATES, margin, walls, ...within });
+      if (end.solved) return { inputs: end.inputs, teams: trail.flatMap(s => (s.stunt ? [s.stunt.tools] : [])) };
     }
 
     const placed = trail.reduce((n, s) => n + s.pieces.length, 0);
-    const options: { spans: Span[]; pieces: Piece[]; at: Span; score: number; climb?: boolean }[] = [];
+    const options: Option[] = [];
+    // several things working together
+    if (ideas > 0 && placed + 3 <= o.maxPieces && from.spans.length === 1 && trail.filter(s => s.stunt).length < (o.stunts ?? 0)) {
+      const ground = board.baseSpans.filter(b => !usedBase.has(b)), at = from.spans[0]!;
+      let stunt: Stunt | null = null;
+      for (let i = 0; i < AT_ONCE && ideas > 0 && !stunt; i++, ideas--) {
+        if (o.budget) o.budget.ideas--;
+        stunt = invent({ board, theme, rng, difficulty, field, inputs: from.inputs, from: at, ground, ceiling, margin, walls, ...within });
+      }
+      if (stunt) options.push({ spans: stunt.spans, pieces: [...(stunt.landing ? [stunt.landing] : []), ...stunt.tools], at: stunt.spans[0]!, score: 99, stunt });
+    }
     // ground that is already there
     for (const b of board.baseSpans) {
       if (usedBase.has(b)) continue;
@@ -87,6 +117,11 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
       const score = Math.min(gain, 8) + rng.range(0, 4);
       if (hop(from, [b], ground)) options.push({ spans: [b], pieces: [], at: b, score });
       else if (walls && from.spans.some(a => climbable(faces.get(b)!, a, difficulty))) options.push({ spans: [b], pieces: [], at: b, score, climb: true });
+    }
+    for (const { piece, spans } of steps) {
+      if (trail.some(s => s.on === piece)) continue;
+      const gain = (here - valueOf(field, spans)) / PER_TILE, at = gain < 1 ? undefined : hop(from, spans, ground);
+      if (at) options.push({ spans, on: piece, pieces: [], at, score: Math.min(gain, 8) + rng.range(0, 4) });
     }
     // something to climb, once or twice
     const climbed = trail.filter(s => s.climb).length;
@@ -122,20 +157,23 @@ export function buildRoute(board: Board, theme: Theme, rng: Rng, o: RouteOptions
       if (patience-- <= 0 || trail.length < 2) return null;
       for (let i = 0; i < 2 && trail.length > 1; i++) {
         const gone = trail.pop()!;
-        if (gone.pieces.length) gone.pieces.forEach(p => board.remove(p)); else usedBase.delete(gone.spans[0]!);
+        gone.pieces.forEach(p => board.remove(p));
+        usedBase.delete(gone.spans[0]!);
       }
     }
 
-    function take({ spans, pieces, at, climb }: (typeof options)[number]): boolean {
+    function take({ spans, on, pieces, at, climb, stunt }: Option): boolean {
       for (const p of pieces) board.add(p);
-      const piece = pieces[0];
-      const tile = { col: Math.max(0, Math.min(COLS - 1, Math.floor((at.x0 + at.x1 + PLAYER_W) / 2 / TILE))), row: Math.ceil(at.y / TILE) - 1 };
-      const run = proceed(level, from.inputs, {
-        tile,
-        there: (p, on) => (piece ? on === piece.id : on === 0 && Math.abs(p.y + PLAYER_H - at.y) < 1 && p.x >= at.x0 - 1 && p.x <= at.x1 + 1),
-      }, { maxStates: climb ? CLIMB_STATES : HOP_STATES, margin, walls });
+      if (stunt) {
+        // played already
+        trail.push({ spans, pieces, inputs: stunt.inputs, x: stunt.x, stunt });
+        if (!stunt.landing) usedBase.add(at);
+        return true;
+      }
+      const piece = on ?? pieces[0];
+      const run = proceed(level, from.inputs, landOn(at, piece), { maxStates: climb ? CLIMB_STATES : HOP_STATES, margin, walls, ...within });
       if (run.solved) {
-        trail.push({ spans, pieces, inputs: run.inputs, x: run.end?.x ?? at.x0, ...(climb ? { climb } : {}) });
+        trail.push({ spans, pieces, inputs: run.inputs, x: run.end?.x ?? at.x0, ...(climb ? { climb } : {}), ...(on ? { on } : {}) });
         if (!piece) usedBase.add(at);
         return true;
       }
