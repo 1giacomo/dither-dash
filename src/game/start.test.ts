@@ -96,6 +96,36 @@ describe('opening the page', () => {
   });
 });
 
+describe('as one of the modes', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  const last = () => page(JSON.parse(JSON.stringify(run)));
+
+  it('goes on where it was when it is chosen again', () => {
+    const { flow, start, game } = last();
+    start.play();
+    game.win();
+    start.leave();
+    game.setLevel(READY.levels[5]!); // the other mode plays something
+    expect([flow.active, start.pending]).toEqual([false, null]);
+    start.enter();
+    expect([flow.active, flow.rounds.round, flow.rounds.best, game.level]).toEqual([true, 13, 23, run.level]);
+  });
+  it('another mode can be chosen before anybody has played, and the run is still there afterwards', () => {
+    const { flow, title, start, game } = last();
+    start.leave();
+    expect([title.on, flow.active, flow.demo]).toEqual([false, false, false]);
+    game.setLevel(READY.levels[5]!);
+    start.enter();
+    expect([flow.rounds.round, game.level]).toEqual([12, run.level]);
+  });
+  it('begins with the first lesson for somebody who has only played another mode', () => {
+    const { flow, start, game } = page(undefined, { first: true });
+    start.leave();
+    start.enter();
+    expect([game.level.mapId, flow.rounds.round, flow.run.lessons.length]).toEqual([LESSONS[0]!.map.id, 1, 4]);
+  });
+});
+
 describe('what was remembered', () => {
   it('is taken as it is when it makes sense', () => expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run));
   it('is no run when it makes none', () => {

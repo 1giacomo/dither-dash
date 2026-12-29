@@ -22,6 +22,8 @@ const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
 export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3';
+/** While playing: the d-pad only. A stick goes up by accident. */
+export type PlayPress = PadPress | 'pad-up';
 
 /**
  * How far the stick has to go to count, and how far back until it no longer
@@ -126,7 +128,7 @@ export interface GamepadOptions {
 export class Gamepads {
   private pads = new Map<number, Pad>();
   private active: Pad | null = null;
-  private presses: PadPress[] = [];
+  private presses: PlayPress[] = [];
   private jumped = false;
   /** When jump was pressed, until a read has seen it. */
   private tap = -Infinity;
@@ -153,7 +155,7 @@ export class Gamepads {
   }
 
   /** What was pressed since the last time, for menus. A direction that is held comes again and again. */
-  pressed(): PadPress[] {
+  pressed(): PlayPress[] {
     this.look();
     const now = performance.now(), way = this.active?.aim ?? null, out = this.presses;
     this.presses = [];
@@ -204,6 +206,7 @@ export class Gamepads {
       for (const b of pressed) {
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
+        else if (b === 'up') this.presses.push('pad-up');
         else if (b === 'start' || b === 'select' || b === 'r3') this.presses.push(b);
       }
     }

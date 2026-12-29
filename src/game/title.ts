@@ -117,11 +117,12 @@ export class Title {
     return sure;
   }
 
-  /** Gone, for something else than playing on right there. */
-  close(): void {
+  /** Gone, for something else than playing on right there. `atOnce`: without falling apart first. */
+  close(atOnce = false): void {
+    if (atOnce) this.takenAt = -9;
     if (!this.on) return;
     this.on = false;
-    this.takenAt = this.game.time;
+    if (!atOnce) this.takenAt = this.game.time;
     this.quietly = true;
   }
 

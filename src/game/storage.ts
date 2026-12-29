@@ -1,6 +1,18 @@
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
-export interface Saved { character?: string; map?: string | null; infinite?: unknown; prizes?: Partial<Record<string, number>> }
+export interface Saved {
+  character?: string;
+  map?: string | null;
+  /** The mode that was played last. */
+  mode?: string;
+  /** Characters that have joined, by id. See roster.ts. */
+  met?: string[];
+  // every mode keeps what it needs in one field of its own
+  /** The run of Infinite, to go on with. See run.ts. */
+  infinite?: unknown;
+  /** What has been won, and how often. See prizes.ts. */
+  prizes?: Partial<Record<string, number>>;
+}
 
 export function load(): Saved {
   try {

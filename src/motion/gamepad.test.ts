@@ -137,6 +137,11 @@ describe('a gamepad in menus', () => {
       hold(); expect(pads.pressed()).toEqual([]);
     }
   });
+  it('tells the d-pad from the stick when it goes up, and says so once', () => {
+    hold(12); expect(pads.pressed()).toEqual(['pad-up', 'up']); expect(pads.pressed()).toEqual([]);
+    hold(); pads.pressed();
+    pad.stick(0, -0.9); expect(pads.pressed()).toEqual(['up']);
+  });
   it('counts the very first press, which is also what makes browsers show the gamepad', () => {
     const fresh = new Fake(3); fresh.on.add(A);
     there = [fresh];

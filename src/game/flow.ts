@@ -20,18 +20,23 @@ const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
 const AHEAD = 1500, CLOSE_ENOUGH = 0.15;
 
 /**
- * The mode Infinite: as many rounds as you can. Turns single levels into rounds
- * that get harder when you win and easier when you are stuck.
+ * The rounds of Infinite: as many as you can. Turns single levels into a game
+ * that gets harder when you win and easier when you are stuck. How a run begins,
+ * and goes on another day, is in start.ts.
  */
 export class Flow {
-  /** Is it being played? If not, only the sparks go on: the title is up, or another mode. */
+  /** Is it being played? */
   active = false;
+  /** The title is up: nothing counts yet, but there is dust and there are sparks. */
+  demo = false;
   /** Lessons still to come. */
   private lessons: Move[] = [];
   readonly rounds = new Rounds();
   readonly effects = new Effects();
   /** Now and then a golden pixel comes along. */
   readonly golden = new Golden();
+  /** A gamepad is in hand, not the keyboard. */
+  pad = false;
   /** null = a different map each time. */
   mapId: string | null = null;
   /** What is odd about this level, until it is beaten. */
@@ -52,6 +57,7 @@ export class Flow {
   /** `keep` gets the run whenever there is something new to remember. */
   constructor(private game: Game, private announce: (text: string) => void = () => {}, private keep: (run: Run) => void = () => {}) {
     game.overlay((g, view) => {
+      if (!this.active && !this.demo) return;
       const playing = this.active && game.mode === 'play';
       if (playing) {
         if (this.twist?.kind === 'dark') drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
@@ -61,12 +67,12 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, 'H', this.offer.question);
+      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, this.pad ? 'D-pad up' : 'H', this.offer.question);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
     game.on('level', () => {
-      if (this.own) return;
+      if (this.own || (!this.active && !this.demo)) return;
       this.cancel();
       this.rounds.skipped();
       this.golden.resume(null);
@@ -75,13 +81,14 @@ export class Flow {
       this.roundStarted = game.time;
       this.remember();
     });
-    game.on('mode', () => { this.cancel(); this.golden.resume(null); this.roundStarted = game.time; });
+    game.on('mode', () => { if (!this.active) return; this.cancel(); this.golden.resume(null); this.roundStarted = game.time; });
   }
 
   /** Play this run from here on. Its level is the one that is on the screen already. */
   begin(run: Omit<Run, 'level'>): void {
     this.cancel();
     this.active = true;
+    this.demo = false;
     this.rounds.begin(run);
     this.lessons = [...run.lessons];
     this.golden.resume(run.golden ?? null);
@@ -90,11 +97,12 @@ export class Flow {
     this.remember();
     this.lookAhead();
   }
-  /** Somebody else has the screen. */
+  /** Another mode has the game now: nothing arrives any more, and nothing stays on the screen. */
   stop(): void {
     this.cancel();
     clearTimeout(this.soon);
-    this.active = false;
+    this.active = this.demo = false;
+    this.effects.clear();
     this.dress(null);
   }
   /** Something odd about the level that is on the screen, or nothing. */
@@ -108,6 +116,8 @@ export class Flow {
   private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
   private happened(events: SimEvent[]): void {
+    if (!this.active) return;
+    if (!this.active && !this.demo) return;
     this.effects.sim(events, this.game.character, this.game.time);
     if (!this.active || this.game.mode !== 'play' || this.pending) return; // another level is on its way already
     const edited = isEdited(this.game.level);

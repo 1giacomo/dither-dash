@@ -11,7 +11,9 @@ import { Keyboard } from '../motion/keyboard';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
+import type { Mode, ModeId } from './modes';
 import { readyLevels } from './ready';
+import { roster } from './roster';
 import { Start } from './start';
 import { load, save } from './storage';
 import { iconPainter, Tab } from './tab';
@@ -29,7 +31,7 @@ const usePad = (id: string | null) => {
   padId = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
-  title.pad = id !== null;
+  title.pad = flow.pad = id !== null;
 };
 const gamepads = new Gamepads({
   onUse: id => { usePad(id); padTouched = true; },
@@ -40,13 +42,13 @@ const gamepads = new Gamepads({
     if (playing && game.mode === 'play' && !menu.open) openMenu();
   },
 });
-const chosen = CHARACTERS.find(c => c.id === saved.character) ?? null;
+const chosen = roster.mine().find(c => c.id === saved.character) ?? null;
 const game = new Game(canvas, chosen ?? CHARACTERS[0]!, together(keyboard, gamepads), readyLevels()[0]);
-const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite }));
+const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite, mode: 'infinite' }));
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
 const start = new Start({
-  game, flow, title, saved: saved.infinite, first: !Object.keys(saved).length, cast: () => CHARACTERS, chosen,
+  game, flow, title, saved: saved.infinite, first: !Object.keys(saved).length, cast: roster.mine, chosen,
   onCharacter: c => save({ character: c.id }),
 });
 mountEditor(game, $('#editor'));
@@ -54,15 +56,27 @@ mountEditor(game, $('#editor'));
 const tab = new Tab(document, iconPainter(document), () => game.calm);
 game.overlay(() => tab.show(game.character));
 
+/** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
+const modes: Partial<Record<ModeId, Mode>> = { infinite: start };
+let mode: Mode = start;
+/** False when there is no such mode yet. */
+const playMode = (id: ModeId): boolean => {
+  const next = modes[id];
+  if (!next) return false;
+  if (next !== mode) { mode.leave(); mode = next; mode.enter(); }
+  save({ mode: id });
+  return true;
+};
+
 let mapChanged = false;
 const begin = async () => {
   const fresh = mapChanged;
   mapChanged = false;
   gamepads.release();
   canvas.focus();
-  start.playFromMenu();
-  if (fresh) void flow.skip();
-  while (flow.pending) await flow.pending; // the picture stands still until the newest level is ready
+  start.playFromMenu(); // when the title was still up
+  if (fresh && mode === start) void start.skip();
+  while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
 const menu = new Menu($('#menu'), {
@@ -105,16 +119,16 @@ addEventListener('keydown', e => {
     choose('play'); // and whatever else this key does
     if (e.code === 'KeyN' || e.code === 'KeyR') return;
   }
-  if (game.paused && flow.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
+  if (game.paused && mode.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
   if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
-  if (e.code === 'KeyR') flow.restart();
-  if (e.code === 'KeyN') void flow.skip();
+  if (e.code === 'KeyR') mode.restart();
+  if (e.code === 'KeyN') mode.skip?.();
   if (e.code === 'KeyH') flow.choose();
-  const pick = CHARACTERS[Number(e.key) - 1];
+  const pick = roster.mine()[Number(e.key) - 1];
   if (pick) { game.character = pick; save({ character: pick.id }); }
 });
 
@@ -138,11 +152,12 @@ const askGamepads = () => {
     return;
   }
   for (const what of presses) {
-    if (menu.open) { menu.press(what); continue; }
+    if (menu.open) { if (what !== 'pad-up') menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
-    if (game.mode !== 'play' || (game.paused && flow.pending)) continue;
-    if (what === 'select') flow.restart();
-    if (what === 'r3') void flow.skip();
+    if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
+    if (what === 'select') mode.restart();
+    if (what === 'r3') mode.skip?.();
+    if (what === 'pad-up') flow.choose();
   }
 };
 
@@ -151,4 +166,4 @@ canvas.focus();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow, title });
+Object.assign(window, { game, flow, title, playMode });
