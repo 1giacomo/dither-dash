@@ -7,6 +7,8 @@ export interface Saved {
   mode?: string;
   /** Characters that have joined, by id. See roster.ts. */
   met?: string[];
+  /** When the next stranger turns up, and how. See encounters/often.ts. */
+  meeting?: unknown;
   // every mode keeps what it needs in one field of its own
 }
 
