@@ -9,9 +9,10 @@ import { stepPlayer } from '../../motion/step-player';
 import { TUNING } from '../../motion/tuning';
 import { createPlayer } from '../../sim/world';
 import { CREATURES } from '..';
+import { DANCE_KEY, drawDanceOf } from '../dance';
 import { facingOf, frameOf, type Creature } from '../creature';
 import { drawDeathOf, drawWinOf } from '../effects';
-import { GLITCH, poseOf } from '../pose';
+import { GLITCH, moveOf, poseOf } from '../pose';
 
 /** The prototype for choosing the characters. Throwaway: bundled into one file with bundle.mjs. */
 const WHO: Record<string, string> = {
@@ -56,21 +57,38 @@ const WHO: Record<string, string> = {
   ping: 'Kangaroo. The little one reacts a second later.',
   sync: 'Seal with a ball. The two are never quite together.',
   swipe: 'Raccoon. Steals out of habit, now from itself.',
+  java: 'Mug of coffee. Drank itself and can’t stop shaking.',
+  cookie: 'Cookie. Asks if you accept. Asks again tomorrow.',
+  kernel: 'Grain of corn under pressure. Pops in every jump.',
+  caps: 'Mushroom. SPEAKS LIKE THIS. The key is stuck.',
+  socket: 'Left sock. Still looking for a connection.',
+  toast: 'Toaster. Pops up when nobody asked.',
+  floppy: 'Disk. Everybody knows its face from the save button.',
+  volt: 'Light bulb full of ideas. Loose contact.',
+  burn: 'Campfire. Calls itself a firewall, fears drizzle.',
+  cursor: 'Pointer. Points at everything, clicks on nothing.',
+  tick: 'Alarm clock. Always exact, just not about now.',
+  float: 'Balloon. Knows where it is, give or take a rounding error.',
+  pin: 'Cactus. Please don’t enter it anywhere.',
+  cache: 'Chest. Remembers everything, hands you something else.',
+  brick: 'Brick. Not responding since the last update.',
+  draft: 'Sheet of paper, version 47. Flies when it jumps.',
 };
 /** The groups on the page, in this order. Within a group: the order given here. */
 const GROUPS: { title: string; ids: string[] }[] = [
   { title: 'In the game', ids: CREATURES.map(c => c.id) },
-  { title: 'New', ids: ['undo', 'rex', 'cloud', 'tilt', 'meg', 'swipe', 'zip', 'crawl', 'fork', 'paste', 'boot', 'debug', 'skew', 'mono', 'byte', 'ping', 'beta', 'hang', 'sync', 'root'] },
+  { title: 'New: no animals', ids: ['java', 'kernel', 'socket', 'burn', 'cursor', 'caps', 'toast', 'cache', 'float', 'draft', 'volt', 'cookie', 'tick', 'brick', 'pin', 'floppy'] },
+  { title: 'Last round', ids: ['undo', 'rex', 'cloud', 'tilt', 'meg', 'swipe', 'zip', 'crawl', 'fork', 'paste', 'boot', 'debug', 'skew', 'mono', 'byte', 'ping', 'beta', 'hang', 'sync', 'root'] },
 ];
 const grouped = new Set(GROUPS.flatMap(g => g.ids));
 GROUPS.push({ title: 'Earlier ideas', ids: Object.values(cast).map(c => c.id).filter(id => !grouped.has(id)) });
 const animalOf = (id: string): Creature => Object.values(cast).find(c => c.id === id)!;
 
-const MOVES = { idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', slide: 'Wall slide', win: 'Win', die: 'Die' };
+const MOVES = { dance: 'Dance', idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', slide: 'Wall slide', win: 'Win', die: 'Die' };
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let doing: keyof typeof MOVES = 'idle', glitch = GLITCH, time = 0;
+let doing: keyof typeof MOVES = 'dance', glitch = GLITCH, time = 0;
 const viewNow = (): View => ({ time, calm: calm.matches });
 
 const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState): void =>
@@ -78,22 +96,21 @@ const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState): void =
 
 // ── Controls ──────────────────────────────────────────────────────────────
 
-function choices<K extends string>(into: HTMLElement, options: Record<K, string>, current: K, pick: (key: K) => void): void {
-  const buttons = (Object.keys(options) as K[]).map(key => {
+function choices<K extends string>(into: HTMLElement, options: Record<K, string>, current: NoInfer<K>, pick: (key: K) => void): (key: K) => void {
+  const keys = Object.keys(options) as K[];
+  const choose = (key: K) => { buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(keys[i] === key))); pick(key); };
+  const buttons = keys.map(key => {
     const b = document.createElement('button');
     b.className = 'button';
     b.textContent = options[key];
     b.setAttribute('aria-pressed', String(key === current));
-    b.onclick = e => {
-      buttons.forEach(other => other.setAttribute('aria-pressed', String(other === b)));
-      pick(key);
-      giveKeysBack(e);
-    };
+    b.onclick = e => { choose(key); giveKeysBack(e); };
     into.append(b);
     return b;
   });
+  return choose;
 }
-choices($('moves'), MOVES, doing, key => { doing = key; cards.forEach(c => { c.since = time; }); });
+const doNow = choices($('moves'), MOVES, doing, key => { doing = key; cards.forEach(c => { c.since = time; }); });
 const slider = $<HTMLInputElement>('glitch');
 const readSlider = () => {
   glitch = slider.valueAsNumber / 100;
@@ -168,6 +185,7 @@ function drawCard(card: (typeof cards)[number], passed: number): void {
     g.fillRect(0, FLOOR, W, 2);
     block(g, 0, FLOOR + 2, W, H - FLOOR - 2, x);
   }
+  if (doing === 'dance') return drawDanceOf(g, c, AT, p.y, 1, { time: t, calm: calm.matches }, glitch);
   if (doing === 'win') return drawWinOf(g, c, AT, p.y, t % 2.4, viewNow(), glitch);
   if (doing === 'die') {
     const at = t % 2;
@@ -253,7 +271,7 @@ function show(): void {
   }));
   if (trio.length) fit();
   say(trio.length
-    ? '<span class="keys">A D or arrows to move, Space to jump, Shift to run. Slide down walls, jump off them.</span>'
+    ? '<span class="keys">A D or arrows to move, Space to jump, Shift to run, F to dance. Slide down walls, jump off them.</span>'
     : 'Pick the ones you want to keep, as many as you like. They show up here at game size.');
 }
 stage.onpointerdown = e => {
@@ -268,6 +286,7 @@ const LEFT = ['KeyA', 'ArrowLeft'], RIGHT = ['KeyD', 'ArrowRight'], JUMP = ['Spa
 const GAME_KEYS = [...LEFT, ...RIGHT, ...JUMP, ...RUN];
 const free = (): boolean => !document.activeElement || document.activeElement === document.body || document.activeElement === stage;
 addEventListener('keydown', e => {
+  if (e.code === DANCE_KEY && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) doNow(doing === 'dance' ? 'idle' : 'dance');
   if (!trio.length || !free() || e.metaKey || e.ctrlKey || e.altKey) return;
   const who = Number(e.key) - 1;
   if (trio[who]) { active = who; show(); }
@@ -293,7 +312,8 @@ function move(a: Actor, keys: InputFrame): void {
 function drawStage(): void {
   sg.drawImage(backdrop, 0, 0);
   trio.forEach((a, i) => {
-    paint(sg, animalOf(a.id), a.p);
+    if (doing === 'dance' && moveOf(a.p) === 'idle') drawDanceOf(sg, animalOf(a.id), a.p.x, a.p.y, a.p.facing, viewNow(), glitch);
+    else paint(sg, animalOf(a.id), a.p);
     if (i !== active || trio.length < 2) return;
     const x = Math.round(a.p.x) + 5, y = Math.round(a.p.y) - 17;
     sg.fillStyle = COLOR.gold;
