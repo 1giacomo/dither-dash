@@ -8,6 +8,10 @@ const GLYPHS: Record<string, string> = {
   "'": '22000', '%': '51245', '(': '12221', ')': '42224', '=': '07070', '<': '12421', '>': '42124', '#': '57575', '*': '05250', _: '00007',
 };
 
+/** The pixels of one letter as five rows of three, '#' = on. Unknown letters are empty. */
+export const glyphRows = (letter: string): string[] =>
+  [...(GLYPHS[letter.toUpperCase()] ?? '00000')].map(row => [4, 2, 1].map(bit => (+row & bit ? '#' : '.')).join(''));
+
 export const textWidth = (text: string, scale = 1): number => Math.max(0, text.length * 4 - 1) * scale;
 
 /** Draw pixel text. Letters are always capitals. (x, y) is the top left, or top centre. */

@@ -10,6 +10,7 @@ import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
 import { CloseCalls } from './close';
+import { inHand } from './controls';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
@@ -25,7 +26,7 @@ const canvas = $<HTMLCanvasElement>('canvas'), keyboard = new Keyboard();
 let padId: string | null = null;
 const usePad = (id: string | null) => {
   if (id === padId) return;
-  padId = id;
+  padId = inHand.pad = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
 };
