@@ -1,8 +1,8 @@
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
 import { leg, type Creature } from '../creature';
 import { Frame, MAIN, SHADE } from '../frame';
 import type { Gait } from '../pose';
+import { COAT } from './coat';
 import { chain, eye, now, wave, type Mood } from './kit';
 
 /** An ostrich that expects the worst. Its neck gets the message in pieces. */
@@ -12,7 +12,8 @@ const TOE = ['aaa'], FAR = ['eee'];
 const WALK: Gait = { stride: 22, stance: 11, lift: 3 }, RUN: Gait = { stride: 40, stance: 12, lift: 5 };
 
 export const jitter: Creature = {
-  id: 'jitter', name: 'Jitter', color: COLOR.blue, shade: COLOR.blueShade, offset: 13.6, back: 2,
+  id: 'jitter', name: 'Jitter', ...COAT.ostrich, offset: 13.6, back: 2,
+  dance: { tempo: 2.9, steps: ['headbang', 'moonwalk', 'twist', 'hop'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [1, 5] },
   build(f, pose) {
     const { move } = pose, air = move === 'jump' || move === 'fall', scared = air || move === 'slide' || move === 'hurt';

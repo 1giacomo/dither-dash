@@ -13,3 +13,6 @@
 /* whole steps only, so the pixels stay square */
 .character-card canvas { display: block; width: 96px; height: 60px; image-rendering: pixelated; }
 @container (min-width: 144px) { .character-card canvas { width: 144px; height: 90px; } }
+.character-hint { grid-column: 1 / -1; margin: 0; }
+/* no keyboard, no key */
+@media (pointer: coarse) { .character-hint { display: none; } }

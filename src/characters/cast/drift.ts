@@ -1,7 +1,7 @@
 import { noise } from '../../design/glitch';
-import { COLOR } from '../../design/palette';
 import type { Creature } from '../creature';
 import { Frame, MAIN, SHADE } from '../frame';
+import { COAT } from './coat';
 import { eye, now, slip, wave, type Mood } from './kit';
 
 /** A jellyfish with its head in the clouds. Its arms arrive out of order. */
@@ -19,7 +19,8 @@ const THIN = ['...aaaa...', '..aaaaaa..', '.aaaaaaaa.', 'aaaaaaaaaa', 'aaaaaaaaa
 const WIDE = ['.....aaaaaaaa.....', '..aaaaaaaaaaaaaa..', 'aaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaa', 'abaaaaaaaaaaaaaaba', 'cc.bbaaaaaaaabb.cc', 'd...ddccccccdd...d'];
 
 export const drift: Creature = {
-  id: 'drift', name: 'Drift', color: COLOR.violet, shade: COLOR.violetShade, offset: 15.1, back: 3, onWall: 1,
+  id: 'drift', name: 'Drift', ...COAT.jelly, offset: 15.1, back: 3, onWall: 1,
+  dance: { tempo: 1.3, steps: ['float', 'wave', 'squash', 'spin'] },
   legs: { walk: { stride: 16, stance: 8, lift: 2 }, run: { stride: 30, stance: 9, lift: 3 }, front: 7, stand: [2, 6] },
   build(f, pose) {
     const { move } = pose, up = move === 'jump', down = move === 'fall', sliding = move === 'slide', still = move === 'idle';

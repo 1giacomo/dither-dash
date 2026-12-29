@@ -26,6 +26,7 @@ const FACE = {
 
 export const blip: Creature = {
   id: 'blip', name: 'Blip', color: COLOR.radio, shade: COLOR.radioShade,
+  dance: { tempo: 2.1, steps: ['robot', 'shuffle', 'groove', 'spin'] },
   offset: 0, back: 1, onWall: 1,
   legs: {
     walk: { stride: 16, stance: 8, lift: 2 },
