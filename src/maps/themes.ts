@@ -79,6 +79,41 @@ export const ARCADE: Theme = {
   edge: '#a6ff4a', light: '#f266bd', mid: '#b93594', dark: '#7a2476', deep: '#461a56',
   line: '#7d5aa8', outline: '#040208', void: '#020104', voidSpark: COLOR.red,
 };
+/** An old computer that has had enough. */
+export const DESKTOP: Theme = {
+  id: 'desktop', material: 'window',
+  sky: ['#14595c', '#1f7f80', '#46a09c', '#10102a', '#2b4fd0', '#b9b9c6', '#ffffff', '#e8c95a'],
+  edge: '#ffffff', light: '#e6e6ee', mid: '#c6c6d2', dark: '#8d8d9e', deep: '#5c5c70',
+  line: '#0d4446', outline: '#10102a', void: '#05050c', voidSpark: COLOR.red,
+};
+/** A mild night in the hills. */
+export const HILLS: Theme = {
+  id: 'hills', material: 'earth',
+  sky: ['#0c1230', '#1c2a54', '#3d4f7c', '#20365a', '#142440', '#f3ecc8', '#d8f07a', '#c3cbe0'],
+  edge: '#b6e07a', light: '#8a7a58', mid: '#635846', dark: '#443f3a', deep: '#2c2b30',
+  line: '#6f7d9c', outline: '#080b1a', void: '#04050c', voidSpark: COLOR.red,
+};
+/** A harbour in the morning sun. */
+export const HARBOUR: Theme = {
+  id: 'harbour', material: 'rock',
+  sky: ['#6fb2d6', '#a9d6e2', '#f6e9c8', '#4b8fae', '#b99a6c', '#d9bd8a', '#6a4a34', '#ffffff', '#c8694a'],
+  edge: '#fff3cf', light: '#d8c39a', mid: '#a89072', dark: '#76644f', deep: '#4e4238',
+  line: '#557a88', outline: '#1c2430', void: '#0b141c', voidSpark: COLOR.red,
+};
+/** Green wallpaper, brass and warm lamps. */
+export const HOTEL: Theme = {
+  id: 'hotel', material: 'tile',
+  sky: ['#14241f', '#24473b', '#4f7a5c', '#3a2318', '#7a4628', '#c9973a', '#ffdf92', '#5a2f4a', '#34506a'],
+  edge: '#ffe7b0', light: '#c98f52', mid: '#9a6238', dark: '#68402a', deep: '#432a20',
+  line: '#c9973a', outline: '#120b0a', void: '#080505', voidSpark: COLOR.red,
+};
+/** A black sea, and stone that is only warm where the light falls. */
+export const NIGHT_SEA: Theme = {
+  id: 'night-sea', material: 'rock',
+  sky: ['#050a18', '#0a1a38', '#163257', '#5f8fae', '#f2a94e', '#dfe8f2'],
+  edge: '#ffeec4', light: '#b9946a', mid: '#84654c', dark: '#59443b', deep: '#3a2e2f',
+  line: '#4a6a92', outline: '#03050d', void: '#02040b', voidSpark: COLOR.red,
+};
 /** What is left of a temple, far from everything. */
 export const SPACE: Theme = {
   id: 'space', material: 'rock',
@@ -89,4 +124,4 @@ export const SPACE: Theme = {
 
 /** Every look a map can have. */
 export const THEMES: readonly Theme[] =
-  [SUNSET, PYRAMIDS, METRO, FOREST, CLOUDS, CITY, FACTORY, SNOW, CANDY, CAVE, ARCADE, SPACE];
+  [SUNSET, PYRAMIDS, METRO, FOREST, CLOUDS, CITY, FACTORY, SNOW, CANDY, CAVE, ARCADE, SPACE, DESKTOP, HILLS, HARBOUR, HOTEL, NIGHT_SEA];

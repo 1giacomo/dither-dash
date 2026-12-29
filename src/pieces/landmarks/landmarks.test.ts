@@ -97,19 +97,27 @@ describe('a passenger', () => {
     }
     expect(across).toBe(true);
   });
-  it('flies with the saucer', () => {
-    const { stayed, left, right } = ride('last-fragments', 5, { part: 1 });
-    expect(stayed).toBe(true);
-    expect(Math.max(left, right)).toBeGreaterThan(12 * 16);
+  it('is carried across by the rocks of the ring, as long as these are in front of the planet', () => {
+    const w = board(run(worldOn('last-fragments'), 1)), from = w.player.x, part = w.player.groundPart;
+    let far = 0;
+    for (let i = 0; i < 600 && w.player.groundPiece === w.pieces[0]!.piece.id; i++) { stepWorld(w, IDLE); far = Math.max(far, w.player.x - from); }
+    expect(far).toBeGreaterThan(4 * 16);
+    expect(parts(w).some(c => c.part === part)).toBe(false); // it went behind, and let go
   });
   it('marches along with the aliens', () => {
     const { stayed, right, left } = ride('insert-coin', 3);
     expect(stayed).toBe(true);
     expect(left + right).toBeGreaterThan(4 * 16);
   });
-  it('is lifted by the foam', () => {
-    const { up } = ride('sugar-rush', 6);
-    expect(up).toBeGreaterThan(5 * 16);
+  it('is saved by a new cake that comes up below them', () => {
+    const w = worldOn('sugar-rush');
+    for (let i = 0; i < 900 && parts(w).length; i++) stepWorld(w, IDLE);
+    expect(parts(w)).toEqual([]); // all eaten
+    for (let i = 0; i < 200 && !parts(w).length; i++) stepWorld(w, IDLE);
+    Object.assign(w.player, { x: 15 * 16, y: 11 * 16, vx: 0, vy: 0 });
+    run(w, 1);
+    expect(w.player.dead).toBe(false);
+    expect(w.player.groundPiece).toBe(w.pieces[0]!.piece.id);
   });
 });
 
@@ -158,17 +166,34 @@ describe('machines that wait for somebody', () => {
   });
 });
 
-describe('light that carries', () => {
-  it('only lit letters of the neon sign hold, and there is always one', () => {
-    const w = worldOn('neon-roofs'), counts = new Set<number>(), lit = new Set<number>();
-    for (let i = 0; i < 600; i++) {
+describe('the fork', () => {
+  it('eats the cake from the side where one starts, slice by slice', () => {
+    const w = worldOn('sugar-rush'), whole = parts(w).length, order: number[] = [];
+    let before = parts(w).map(c => c.part);
+    for (let i = 0; i < 900 && parts(w).length; i++) {
       stepWorld(w, IDLE);
-      const on = parts(w).filter(c => c.w > 0);
-      counts.add(on.length);
-      on.forEach(c => lit.add(c.part ?? 0));
+      const now = parts(w).map(c => c.part);
+      order.push(...before.filter(p => !now.includes(p)));
+      before = now;
     }
-    expect(Math.min(...counts)).toBeLessThan(5);
-    expect(lit.size).toBe(5);
+    expect(order).toEqual(Array.from({ length: whole }, (_, i) => i));
+    expect(Math.max(...worldOn('sugar-rush').pieces.map(rt => rt.def.colliders(rt)[0]!.x))).toBeGreaterThan(24 * 16);
+  });
+});
+
+describe('light that carries', () => {
+  it('only lit letters of the neon sign hold, and they come on from the bottom up', () => {
+    const w = worldOn('neon-roofs'), since = new Map<number, number>();
+    let before = new Set(parts(w).map(c => c.part));
+    for (let i = 0; i < 900; i++) {
+      stepWorld(w, IDLE);
+      const now = new Set(parts(w).map(c => c.part));
+      for (const part of now) if (!before.has(part)) since.set(part, i);
+      before = now;
+    }
+    const round = (2.5 + 3 * 0.5 + 0.6) * 60, after = (a: number, b: number) => (since.get(b)! - since.get(a)! + 4 * round) % round;
+    for (const [one, next] of [[3, 2], [2, 1], [1, 0]] as const) expect(after(one, next), `letter ${next} after ${one}`).toBeCloseTo(30, -1);
+    expect(parts(w).length).toBeLessThanOrEqual(4);
   });
   it('the bridge of light runs from one side of the gap to the other', () => {
     const w = worldOn('first-light');
@@ -184,12 +209,111 @@ describe('light that carries', () => {
     expect(right).toBeGreaterThanOrEqual((mark.col + mark.cols - 1) * 16);
     expect(most).toBeLessThan(mark.cols * 16); // never the whole way at once
   });
-  it('the saucer beams up whoever stands below it', () => {
-    const w = worldOn('last-fragments'), hull = parts(w)[0]!;
-    Object.assign(w.player, { x: hull.x + hull.w / 2 - PLAYER_W / 2, y: hull.y + 5 * 16, vx: 0, vy: 0 });
-    let on = false;
-    for (let i = 0; i < 240 && !on; i++) { stepWorld(w, IDLE); on = w.player.groundPiece === w.pieces[0]!.piece.id; }
-    expect(on).toBe(true);
+});
+
+describe('a computer that hangs', () => {
+  it('leaves copies of the window behind, which are stairs until they go, the oldest first', () => {
+    const w = worldOn('not-responding'), gone: number[] = [];
+    let most = 0, before = parts(w).map(c => c.part);
+    for (let i = 0; i < 420; i++) {
+      stepWorld(w, IDLE);
+      const now = parts(w), ids = now.map(c => c.part), steps = now.filter(c => c.part).map(c => c.y);
+      most = Math.max(most, steps.length);
+      for (let k = 1; k < steps.length; k++) expect(Math.abs(steps[k]! - steps[k - 1]!)).toBeLessThan(2 * 16);
+      gone.push(...before.filter(p => p && !ids.includes(p)));
+      before = ids;
+    }
+    expect(most).toBeGreaterThanOrEqual(6);
+    expect(gone.slice(0, most)).toEqual([...gone.slice(0, most)].sort((a, b) => a - b));
+  });
+  it('takes a passenger along, all the way up', () => {
+    const { up, right } = ride('not-responding', 4);
+    expect(up).toBeGreaterThan(7 * 16);
+    expect(right).toBeGreaterThan(7 * 16);
+  });
+});
+
+describe('the giant', () => {
+  const middleOf = (w: World) => Math.floor(w.pieces[0]!.piece.cols);
+  it('lifts whoever lies on his belly with every breath, and never pushes them off', () => {
+    const w = board(worldOn('do-not-wake'), middleOf(worldOn('do-not-wake'))), heights: number[] = [];
+    for (let i = 0; i < 480; i++) { stepWorld(w, IDLE); heights.push(w.player.y); expect(w.player.groundPiece, `tick ${i}`).toBe(w.pieces[0]!.piece.id); }
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(3 * 16);
+  });
+  it('sneezes at every fifth breath, and that throws much further than a jump', () => {
+    const w = board(worldOn('do-not-wake'), middleOf(worldOn('do-not-wake')));
+    let sneezes = 0, top = Infinity;
+    for (let i = 0; i < 5 * 2 * 60; i++) { // five breaths of two seconds
+      if (stepWorld(w, IDLE).some(e => e.type === 'bounce')) sneezes++;
+      top = Math.min(top, w.player.y);
+      expect(w.player.dead).toBe(false);
+    }
+    expect(sneezes).toBe(1);
+    expect(top).toBeLessThan(5 * 16);
+  });
+});
+
+describe('the tide', () => {
+  const LOW = 7; // s, until the sea has gone for the first time
+  const wet = (w: World) => parts(w).find(c => c.kind === 'hazard');
+  it('leaves for long enough to run across the harbour, and comes back', () => {
+    const w = worldOn('low-tide');
+    let dry = 0, longest = 0, high = Infinity;
+    for (let i = 0; i < 1500; i++) { stepWorld(w, IDLE); dry = wet(w) ? 0 : dry + 1; longest = Math.max(longest, dry); high = Math.min(high, wet(w)?.y ?? Infinity); }
+    expect(longest * STEP).toBeGreaterThan(3);
+    expect(high).toBeLessThan(10 * 16);
+  });
+  it('lifts the boats and their passengers, who stay dry', () => {
+    for (const part of [0, 1]) {
+      const { w, stayed, up } = ride('low-tide', 24, { part, after: LOW });
+      expect(stayed, `boat ${part}`).toBe(true);
+      expect(up).toBeGreaterThan(6 * 16);
+      expect(w.player.dead).toBe(false);
+    }
+  });
+  it('is the end of anybody who is still down there', () => {
+    const w = run(worldOn('low-tide'), LOW);
+    expect(wet(w)).toBeUndefined();
+    Object.assign(w.player, { x: 10 * 16, y: 16 * 16 - PLAYER_H, vx: 0, vy: 0 });
+    run(w, 3);
+    expect(w.player.dead).toBe(false);
+    run(w, 5);
+    expect(w.player.dead).toBe(true);
+  });
+});
+
+describe('the paternoster', () => {
+  it('goes round for ever with a passenger who never gets out', () => {
+    const { stayed, up, right, w } = ride('grand-hotel', 20);
+    expect(stayed).toBe(true);
+    expect(up).toBeGreaterThan(10 * 16);
+    expect(right).toBeGreaterThan(2 * 16);
+    expect(w.player.dead).toBe(false);
+  });
+  it('passes every floor on its way', () => {
+    const w = worldOn('grand-hotel'), seen = new Set<number>(), floors = [80, 144, 208, 272];
+    for (let i = 0; i < 600; i++) { stepWorld(w, IDLE); for (const c of parts(w)) for (const f of floors) if (Math.abs(c.y - f) < 2) seen.add(f); }
+    expect([...seen].sort((a, b) => a - b)).toEqual(floors);
+  });
+});
+
+describe('the lighthouse', () => {
+  it('lights one rock after the other, and none of them stays', () => {
+    const w = worldOn('lights-out'), rocks = 9, first: number[] = [], dark = new Set<number>();
+    for (let i = 0; i < 660; i++) {
+      stepWorld(w, IDLE);
+      const lit = parts(w).map(c => c.part).filter(p => p < rocks);
+      expect(lit.length).toBeLessThan(rocks);
+      for (const p of lit) if (!first.includes(p)) first.push(p);
+      for (let p = 0; p < rocks; p++) if (!lit.includes(p)) dark.add(p);
+    }
+    expect(first.length).toBe(rocks);
+    expect(dark.size).toBe(rocks);
+  });
+  it('lets go of whoever is still on a rock when it gets dark', () => {
+    const w = board(worldOn('lights-out'), 4);
+    run(w, 4);
+    expect(w.player.groundPart === 4 && w.player.groundPiece === w.pieces[0]!.piece.id && !w.player.dead && parts(w).some(c => c.part === 4)).toBe(false);
   });
 });
 

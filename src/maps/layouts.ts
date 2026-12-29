@@ -7,10 +7,15 @@ import * as candy from './worlds/candy';
 import * as cave from './worlds/cave';
 import * as city from './worlds/city';
 import * as clouds from './worlds/clouds';
+import * as desktop from './worlds/desktop';
 import * as factory from './worlds/factory';
 import * as forest from './worlds/forest';
+import * as harbour from './worlds/harbour';
+import * as hills from './worlds/hills';
+import * as hotel from './worlds/hotel';
 import * as metro from './worlds/metro';
 import * as pyramids from './worlds/pyramids';
+import * as sea from './worlds/sea';
 import * as snow from './worlds/snow';
 import * as space from './worlds/space';
 import * as sunset from './worlds/sunset';
@@ -95,6 +100,23 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(30, 15), at(27, 15), at(23, 15)],
     goals: [at(1, 3), at(4, 3), at(8, 3)],
   },
+  // up through four floors, in an elevator that never stops
+  {
+    id: 'grand-hotel', name: 'Grand hotel', theme: theme.HOTEL, backdrop: hotel.backdrop, scene: hotel.scene,
+    base: [
+      ...rows(5, EMPTY),
+      ...rows(1, '=============......============='),
+      ...rows(3, EMPTY),
+      ...rows(1, '=============......============='),
+      ...rows(3, EMPTY),
+      ...rows(1, '=============......============='),
+      ...rows(3, EMPTY),
+      '#############......#############',
+    ],
+    landmarks: [{ type: 'landmark.paternoster', col: 13, row: 16, params: { high: 17, speed: 4 }, short: { params: { high: 7 } } }],
+    starts: [at(8, 16), at(11, 16)],
+    goals: [at(7, 4), at(23, 4), at(27, 8)],
+  },
   // right to left and up: by the wisp below, or up the side of the towering one
   {
     id: 'cloud-nine', name: 'Cloud nine', theme: theme.CLOUDS, backdrop: clouds.backdrop, scene: clouds.scene,
@@ -113,34 +135,66 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(29, 11), at(26, 11), at(23, 11)],
     goals: [at(1, 5), at(5, 5), at(12, 2)],
   },
-  // right to left: up the face of the tower, then down into the alley or across it
+  // left to right: over the sea floor at low tide, or in the boats at high tide
+  {
+    id: 'low-tide', name: 'Low tide', theme: theme.HARBOUR, backdrop: harbour.backdrop, scene: harbour.scene,
+    base: [
+      ...rows(6, EMPTY),
+      ...rows(1, '...............===........======'),
+      ...rows(1, EMPTY),
+      ...rows(8, '#####...........................'),
+      ...rows(2, '#'.repeat(COLS)),
+    ],
+    landmarks: [{ type: 'landmark.tide', col: 9, row: 15, params: { other: 12, left: 4, right: 20, phase: 0.45 }, short: { params: { other: 0 } } }],
+    starts: [at(1, 7), at(4, 7)],
+    goals: [at(27, 5), at(30, 5)],
+  },
+  // right to left: off the roof, down into the alley and up the neon sign. Falling only costs time
   {
     id: 'neon-roofs', name: 'Neon roofs', theme: theme.CITY, backdrop: city.backdrop, scene: city.scene,
     base: [
-      ...rows(5, EMPTY),
-      ...rows(2, '...........####.................'),
-      ...rows(5, '####.......####.................'),
-      ...rows(1, '########...####.................'),
-      ...rows(4, '########...####...........######'),
-      '########~~~####~~~~~~~~~~~######',
+      ...rows(4, EMPTY),
+      ...rows(2, '########........................'),
+      ...rows(3, '########.................#######'),
+      ...rows(1, '########..............===#######'),
+      ...rows(3, '.........................#######'),
+      ...rows(1, '......................===#######'),
+      ...rows(2, '.........................#######'),
+      ...rows(2, '#'.repeat(COLS)),
     ],
-    landmarks: [{ type: 'landmark.sign', col: 16, row: 7, short: { params: { stairs: 0 } } }],
-    starts: [at(30, 12), at(27, 12)],
-    goals: [at(1, 6), at(6, 11), at(12, 4)],
+    landmarks: [{ type: 'landmark.sign', col: 10, row: 4, short: { params: { letters: 1 } } }],
+    starts: [at(30, 5), at(27, 5)],
+    goals: [at(1, 3), at(5, 3)],
   },
-  // right to left: up the cake, around the icing on its top and down the other side
+  // right to left over one long cake, faster than it is eaten
   {
     id: 'sugar-rush', name: 'Sugar rush', theme: theme.CANDY, backdrop: candy.backdrop, scene: candy.scene,
     base: [
-      ...rows(5, EMPTY),
-      ...rows(2, '.............######.............'),
-      ...rows(8, '..............####..............'),
-      ...rows(2, '#####.........####.........#####'),
-      '#####~~~~~~~~~####~~~~~~~~~#####',
+      ...rows(7, EMPTY),
+      ...rows(1, '..........====..................'),
+      ...rows(1, '...........................#####'),
+      ...rows(8, '#####......................#####'),
+      '#####~~~~~~~~~~~~~~~~~~~~~~#####',
     ],
-    landmarks: [{ type: 'landmark.soda', col: 22, row: 14, rows: 3, params: { high: 8 }, short: { col: 9 } }],
-    starts: [at(30, 14), at(27, 14)],
-    goals: [at(1, 14), at(4, 14), at(15, 4)],
+    landmarks: [{ type: 'landmark.cake', col: 5, row: 12, cols: 22, rows: 5, params: { bite: 0.3, rest: 1.25 }, short: { col: 21, cols: 6 } }],
+    starts: [at(30, 7), at(27, 7)],
+    goals: [at(1, 8), at(4, 8), at(12, 6)],
+  },
+  // right to left over somebody who is asleep, with his breath
+  {
+    id: 'do-not-wake', name: 'Do not wake', theme: theme.HILLS, backdrop: hills.backdrop, scene: hills.scene,
+    base: [
+      ...rows(4, EMPTY),
+      ...rows(1, '######....===...................'),
+      ...rows(2, '######..........................'),
+      ...rows(4, EMPTY),
+      ...rows(1, '........................########'),
+      ...rows(5, '####....................########'),
+      '####~..................~########',
+    ],
+    landmarks: [{ type: 'landmark.giant', col: 10, row: 16, params: { breath: 2, phase: 0.65 }, short: { params: { rise: 1, sneeze: 3 } } }],
+    starts: [at(30, 10), at(27, 10)],
+    goals: [at(2, 3), at(1, 11), at(11, 3)],
   },
   // bottom to top through a hanging flue, bouncing from side to side. Falling only costs time
   {
@@ -177,6 +231,26 @@ export const MAPS: readonly MapDef[] = [
     landmarks: [{ type: 'landmark.gondola', col: 20, row: 3, params: { across: -11, drop: 6 }, short: { params: { across: -4, drop: 2 } } }],
     starts: [at(30, 3), at(27, 3), at(24, 9)],
     goals: [at(1, 13), at(5, 13), at(1, 8)],
+  },
+  // left to right and up, over the copies that a dragged window leaves behind
+  {
+    id: 'not-responding', name: 'Not responding', theme: theme.DESKTOP, backdrop: desktop.backdrop, scene: desktop.scene,
+    base: [
+      ...rows(5, EMPTY),
+      ...rows(1, '.........................######.'),
+      ...rows(1, '.........==..............######.'),
+      ...rows(2, '.........................######.'),
+      ...rows(1, EMPTY),
+      ...rows(1, '..==............................'),
+      ...rows(2, EMPTY),
+      ...rows(1, '.......==.......................'),
+      ...rows(2, '.......................#####....'),
+      ...rows(1, '############....................'),
+      '############~~~~~~~~~~~~~~~~~~~~',
+    ],
+    landmarks: [{ type: 'landmark.window', col: 13, row: 15, params: { across: 8, up: 8 }, short: { params: { across: -3, up: 8 } } }],
+    starts: [at(1, 15), at(3, 9)],
+    goals: [at(28, 4), at(25, 13)],
   },
   // left to right through a cave
   {
@@ -217,26 +291,38 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(1, 5), at(5, 5), at(1, 11)],
     goals: [at(30, 5), at(26, 5), at(30, 11)],
   },
-  // left to right over nothing at all
+  // left to right over a black sea, after the light
+  {
+    id: 'lights-out', name: 'Lights out', theme: theme.NIGHT_SEA, backdrop: sea.backdrop, scene: sea.scene,
+    base: [
+      ...rows(5, EMPTY),
+      ...rows(2, '............................####'),
+      ...rows(3, EMPTY),
+      ...rows(3, '...............##...............'),
+      ...rows(3, '####...........##...........####'),
+      ...rows(2, '####~~~~~~~~~~~##~~~~~~~~~~~####'),
+    ],
+    landmarks: [{ type: 'landmark.lamp', col: 15, row: 8, params: { lap: 12, glow: 2 }, short: { params: { rocks: 5 } } }],
+    starts: [at(0, 12), at(3, 12)],
+    goals: [at(30, 12), at(30, 4)],
+  },
+  // left to right over nothing at all, along the ring of a planet
   {
     id: 'last-fragments', name: 'Last fragments', theme: theme.SPACE, backdrop: space.backdrop, scene: space.scene,
     base: [
-      ...rows(4, EMPTY),
-      '..................===...........',
+      ...rows(5, EMPTY),
       '.####...........................',
       '..##............................',
       EMPTY,
-      '...........................####.',
-      '...........................####.',
-      '............###.............##..',
-      '............##..................',
-      '####............................',
-      '####............................',
+      ...rows(2, '...........................####.'),
+      '............................##..',
+      EMPTY,
+      ...rows(2, '####............................'),
       '.##.......................####..',
       '...........................##...',
       ...rows(2, '~'.repeat(COLS)),
     ],
-    landmarks: [{ type: 'landmark.ufo', col: 6, row: 3, params: { across: 16, beam: 8, speed: 5.5 } }],
+    landmarks: [{ type: 'landmark.ring', col: 15, row: 8, short: { params: { rocks: 3, turn: -1 } } }],
     starts: [at(1, 11), at(3, 4)],
     goals: [at(29, 7), at(28, 13)],
   },
