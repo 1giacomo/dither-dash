@@ -46,7 +46,10 @@ function proof(level: Level, difficulty: number): Run | null {
   return any.solved ? any : null;
 }
 
-/** Margin this run keeps already: a level that was tight before must not count as broken. */
+/**
+ * Margin this run keeps already: a level that was tight before must not count as broken.
+ * Ask before changing the board: a piece in the way of the run would make it 0.
+ */
 const kept = (level: Level, run: Run): number =>
   [safety(level.difficulty), 1].find(m => replay(level, run.inputs, m)) ?? 0;
 
@@ -67,8 +70,9 @@ function harder(board: Board, run: Run, rng: Rng): void {
     const few = defs.filter(d => b.pieces.filter(p => p.type === d.type).length < 4);
     const found = placeTrouble(b, few, g, { difficulty, ...r, blocking });
     if (!found) return null;
+    const margin = kept(b.level, r);
     b.add(found.piece);
-    const after = check(b, r, kept(b.level, r), found.piece);
+    const after = check(b, r, margin, found.piece);
     if (!after) b.remove(found.piece);
     return after;
   };
@@ -93,9 +97,9 @@ const withdrawHelp: Change = (board, run, rng) => {
 };
 
 function without(board: Board, piece: Piece, run: Run): Run | null {
-  const at = board.pieces.indexOf(piece);
+  const at = board.pieces.indexOf(piece), margin = kept(board.level, run);
   board.pieces.splice(at, 1);
-  const after = check(board, run, kept(board.level, run));
+  const after = check(board, run, margin);
   if (!after) board.pieces.splice(at, 0, piece);
   return after;
 }
@@ -115,9 +119,9 @@ const nastier: Change = (board, run, rng) => {
   piece.id = old.id;
   piece.origin = old.origin;
   if (!board.fits(piece, old)) return null;
-  const at = board.pieces.indexOf(old);
+  const at = board.pieces.indexOf(old), margin = kept(board.level, run);
   board.pieces[at] = piece;
-  const after = check(board, run, kept(board.level, run));
+  const after = check(board, run, margin);
   if (!after) board.pieces[at] = old;
   return after;
 };
@@ -189,12 +193,13 @@ function bridge(board: Board, run: Run | null, rng: Rng, at: Vec): Run | null {
     options.push({ piece, far: Math.abs(dr - 1) + Math.abs(dc) * 0.8 + (4 - piece.cols) * 0.7 });
   }
   options.sort((a, b) => a.far - b.far);
+  const margin = run ? kept(board.level, run) : 0;
   let tries = 0;
   for (const { piece } of options) {
     if (!board.fits(piece)) continue;
     if (tries++ > 6) break;
     board.add(piece);
-    const after = run ? check(board, run, kept(board.level, run)) : solved(board.level);
+    const after = run ? check(board, run, margin) : solved(board.level);
     if (after) return after;
     if (run) board.remove(piece); else return null; // when mending, keep it and go on from there
   }

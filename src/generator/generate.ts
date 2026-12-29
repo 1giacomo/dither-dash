@@ -76,10 +76,12 @@ function finish({ level, board, theme, run: found }: Draft, rng: Rng): Level | n
   const steps = level.pieces.length;
   addTrouble(board, theme, rng, run, allowance(difficulty) - dangerOf(level));
   // So far every proof had a head start. If the solver needs one, debug mode would call the level impossible.
+  let restored = false;
   for (let off = 1; !beatable(level); off *= 2) {
-    // take back the newest trouble, more of it each time
+    // take back the newest trouble, more of it each time, then what was pruned. After that there is nothing left to try
+    if (restored) return null;
     if (level.pieces.length > steps) level.pieces.length = Math.max(steps, level.pieces.length - off);
-    else if (level.pieces.length < bare.length) board.reset(bare);
+    else if (level.pieces.length < bare.length) { board.reset(bare); restored = true; }
     else return null;
   }
   return tidy(level);

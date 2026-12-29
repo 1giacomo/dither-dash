@@ -70,6 +70,8 @@ export class Game implements GameApi {
   restart(): void {
     this.world = createWorld(this.level);
     this.world.god = this._god;
+    // whoever still holds jump from before has to press it again
+    this.world.player.jumpHeld = true;
     this.ended = null;
     this.owed = 0;
     this.setStatus('playing');

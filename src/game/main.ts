@@ -24,7 +24,8 @@ const begin = async () => {
   const fresh = !started || mapChanged;
   started = true; mapChanged = false;
   canvas.focus();
-  if (fresh) await flow.skip(); // the picture stands still until the level is ready
+  if (fresh) void flow.skip();
+  while (flow.pending) await flow.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
 const menu = new Menu($('#menu'), {
@@ -35,7 +36,7 @@ const menu = new Menu($('#menu'), {
   maps: root => mountMapSelect(root, {
     current: flow.mapId,
     onPick: id => {
-      mapChanged = id !== null && id !== game.level.mapId;
+      mapChanged = id !== null && (!!flow.pending || id !== game.level.mapId);
       flow.mapId = id;
       save({ map: id });
     },
@@ -48,6 +49,7 @@ const openMenu = () => { game.paused = true; menu.show(started); };
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape' && started) { menu.hide(); void begin(); } return; }
+  if (game.paused && flow.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
   if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }

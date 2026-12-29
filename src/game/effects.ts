@@ -92,14 +92,12 @@ function banner(g: CanvasRenderingContext2D, text: string): void {
   drawText(g, text, WIDTH / 2, y + 5, COLOR.ink, scale, 'center');
 }
 
-/** Round, deaths and difficulty along the top edge. */
-export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; deaths: number; difficulty: number; edited: boolean }): void {
-  const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`, right = `Deaths ${s.deaths}`;
+/** Round and difficulty in the top left corner. */
+export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; difficulty: number; edited: boolean }): void {
+  const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`;
   g.fillStyle = COLOR.night;
   g.fillRect(3, y - 3, textWidth(left) + 6 + (s.edited ? 0 : 36), 11);
-  g.fillRect(WIDTH - 9 - textWidth(right), y - 3, textWidth(right) + 6, 11);
   drawText(g, left, 6, y, COLOR.dim);
-  drawText(g, right, WIDTH - 6, y, COLOR.dim, 1, 'right');
   if (s.edited) return;
   // difficulty: five steps, filling up
   const x = 6 + textWidth(left) + 7;
