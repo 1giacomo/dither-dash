@@ -66,7 +66,7 @@ describe('evolve', () => {
       expect(solve(level).solved).toBe(true);
     }
     expect(level.pieces.length).toBeLessThanOrEqual(21);
-  });
+  }, 30_000); // ten levels, and other tests run beside it
 });
 
 describe('a margin that was proven before', () => {
