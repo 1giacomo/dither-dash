@@ -12,6 +12,7 @@ class Fake {
   constructor(readonly index = 0, readonly id = XBOX, readonly mapping = 'standard') {}
   get buttons() { return Array.from({ length: 17 }, (_, i) => ({ pressed: this.on.has(i), value: +this.on.has(i) })); }
   stick(x: number, y = 0) { this.axes[0] = x; this.axes[1] = y; }
+  right(x: number, y = 0) { this.axes[2] = x; this.axes[3] = y; }
 }
 
 let there: (PadState | null)[] | null, pad: Fake, pads: Gamepads, used: string[], lost: number, now: number;
@@ -90,6 +91,41 @@ describe('playing with a gamepad', () => {
     hold(A); pads.pressed(); hold(); pads.pressed();
     now += 500;
     expect(on()).toBe('');
+  });
+});
+
+describe('the right stick', () => {
+  const flick = (x: number, y: number) => { pad.right(0); pads.pressed(); pad.right(x, y); return pads.pressed(); };
+  it('up dances, any other way is a gesture', () => {
+    expect(flick(0, -1)).toEqual(['dance']);
+    expect(flick(0.3, -0.9)).toEqual(['dance']);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.8, -0.6]] as const) expect(flick(x, y)).toEqual(['gesture']);
+  });
+  it('counts once until it comes back, and not for a thumb that only rests on it', () => {
+    expect(flick(0, -1)).toEqual(['dance']);
+    expect([0.9, 0.5, 0.8, 1].flatMap(y => { pad.right(0, -y); return pads.pressed(); })).toEqual([]);
+    expect(flick(0.4, 0.3)).toEqual([]);
+  });
+  it('never moves the player', () => {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { pad.right(x, y); expect(on()).toBe(''); pad.right(0); on(); }
+  });
+  it('makes this the gamepad in use', () => { flick(1, 0); expect(used).toEqual([XBOX]); });
+  it('says nothing where nobody knows what these axes are, or while it was pushed all along', () => {
+    const odd = new Fake(1, 'Some wheel', ''); there = [odd];
+    odd.right(0); pads.pressed(); odd.right(1, 1); expect(pads.pressed()).toEqual([]);
+    const held = new Fake(2); held.right(0, -1); there = [held];
+    expect(pads.pressed()).toEqual([]);
+  });
+});
+
+describe('the practice flag', () => {
+  it('is up on the d-pad, once per press, and never the stick', () => {
+    hold(12);
+    expect(pads.pressed()).toEqual(['flag', 'up']);
+    expect(on()).toBe('');
+    now += 1000; expect(pads.pressed()).toEqual(['up']);
+    hold(); pads.pressed();
+    pad.stick(0, -1); expect(pads.pressed()).toEqual(['up']);
   });
 });
 

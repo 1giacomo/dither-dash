@@ -23,7 +23,7 @@ describe('the controls that are shown', () => {
       expect(capsFor(name, null).length).toBeGreaterThan(0);
       for (const cap of [...capsFor(name, null), ...capsFor(name, XBOX)]) expect(capArt(cap).w).toBeGreaterThan(0);
     }
-    expect(capsFor('dance', XBOX)).toEqual([]);
+    expect(capsFor('debug', XBOX)).toEqual([]);
   });
   it('puts the jump key into the hints of the power-ups', () => {
     expect(withJumpCap('Hold jump in the air', null)).toBe('Hold [Space] in the air');

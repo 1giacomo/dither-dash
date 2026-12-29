@@ -1,6 +1,7 @@
 import '../design/ui.css';
 import './game.css';
 import type { CharacterDef } from '../core/types';
+import { act, attentive, notice } from '../characters/idle';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
 import { MAPS } from '../maps';
@@ -8,11 +9,13 @@ import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { CloseCalls } from './close';
 import { inHand } from './controls';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
 import type { Mode, ModeId } from './modes';
+import { Practice } from './practice';
 import { roster } from './roster';
 import { load, save } from './storage';
 
@@ -36,12 +39,18 @@ const gamepads = new Gamepads({
     if (playing && game.mode === 'play' && !menu.open) openMenu();
   },
 });
-const game = new Game(canvas, roster.mine().find(c => c.id === saved.character) ?? roster.mine()[0]!, together(keyboard, gamepads));
+const game = new Game(canvas, roster.mine().find(c => c.id === saved.character) ?? roster.mine()[0]!, attentive(together(keyboard, gamepads)));
 const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id }); };
 roster.onChange(() => { if (!roster.has(game.character.id)) playAs(roster.mine()[0]!); });
 mountEditor(game, $('#editor'));
+
+const practice = new Practice(game, () => mode.restart(), text => { $('#announce').textContent = text; });
+// only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
+const closeCalls = new CloseCalls();
+game.underlay(() => notice(game.mode === 'play' ? game.world : null));
+game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
 const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };
@@ -97,6 +106,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') mode.restart();
   if (e.code === 'KeyN') mode.skip?.();
+  if (e.code === 'KeyC') practice.press();
   const pick = roster.mine()[Number(e.key) - 1];
   if (pick) playAs(pick);
 });
@@ -109,6 +119,8 @@ addEventListener('pointerdown', () => usePad(null), true);
 const askGamepads = () => {
   requestAnimationFrame(askGamepads);
   for (const what of gamepads.pressed()) {
+    if (what === 'dance' || what === 'gesture') { act(what); continue; }
+    if (what === 'flag') { practice.press(); continue; }
     if (menu.open) { menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
