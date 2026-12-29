@@ -118,3 +118,26 @@ describe('the next level', () => {
     expect(game.level.seed).toBe(7);
   });
 });
+
+describe('when another mode is played', () => {
+  beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('nothing that was on its way arrives, and nothing counts, until it is back', async () => {
+    const game = fakeGame(), flow = new Flow(game as unknown as Game);
+    void flow.skip();
+    flow.leave();
+    ready[0]!(level(7));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(flow.pending).toBeNull();
+    game.setLevel(level(50));
+    for (let i = 0; i < 5; i++) game.die();
+    game.win({ path: [] });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([game.level.seed, asked.length, flow.rounds.round, flow.rounds.totalDeaths]).toEqual([50, 1, 1, 0]);
+    flow.enter();
+    ready[1]!(level(8));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(game.level.seed).toBe(8);
+  });
+});

@@ -20,7 +20,7 @@ Start with `src/core/types.ts`: it holds the contracts between all parts.
 | `src/characters` | The three characters |
 | `src/generator` | Building levels, solving them, adapting the difficulty, closing the player's favourite ways: `docs/engine.md` |
 | `src/editor` | Debug mode |
-| `src/game` | Loop, drawing order, menus, `GameApi` |
+| `src/game` | Loop, drawing order, menus, `GameApi`, the ways to play (see `docs/modes.md`) |
 
 ## Rules
 
