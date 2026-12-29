@@ -5,6 +5,8 @@ import { bayer } from '../design/dither';
 import { COLOR, rgb } from '../design/palette';
 import { drawText } from '../design/text';
 import { T, withTheme } from '../design/theme';
+import { landmarksOf } from '../pieces';
+import { createWorld, stepPieces } from '../sim/world';
 import { baseAt, drawBase, MAPS } from '.';
 
 export interface MapSelectOptions {
@@ -23,12 +25,17 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
   return c.getContext('2d')!;
 }
 
+/** Ticks the landmarks have been running when their picture is taken. */
+const SHOWN_AT = 150;
 const previews = new Map<string, HTMLCanvasElement>();
 type Rgb = readonly number[];
 
 /** Finds the two colors that make up a mixed one best, and how much of the second it takes. */
 function mixer(colors: readonly string[]): (r: number, g: number, b: number) => readonly [Rgb, Rgb, number] {
-  const all = [...new Set(colors)].map(rgb), known = new Map<number, readonly [Rgb, Rgb, number]>();
+  return mixerOf([...new Set(colors)].map(rgb));
+}
+function mixerOf(all: readonly Rgb[]): (r: number, g: number, b: number) => readonly [Rgb, Rgb, number] {
+  const known = new Map<number, readonly [Rgb, Rgb, number]>();
   return (r, g, b) => {
     const key = (r >> 2) << 12 | (g >> 2) << 6 | b >> 2;
     let best = known.get(key);
@@ -58,6 +65,17 @@ function shrink(map: MapDef): HTMLCanvasElement {
   map.backdrop(big);
   map.scene?.(big, { time: 2, calm: true });
   drawBase(big, map);
+  // what only this map has belongs in its picture
+  const front = canvas(WIDTH, HEIGHT), world = createWorld({
+    mapId: map.id, seed: 0, difficulty: 0, start: map.starts[0]!, goal: map.goals[0]!, pieces: landmarksOf(map),
+  });
+  for (let i = 0; i < SHOWN_AT; i++) stepPieces(world);
+  for (const rt of world.pieces) rt.def.draw(front, rt, { time: 2, calm: true });
+  const things = front.getImageData(0, 0, WIDTH, HEIGHT).data, seen = new Map<number, Rgb>();
+  for (let i = 0; i < things.length; i += 4) {
+    if (things[i + 3]) seen.set(things[i]! << 16 | things[i + 1]! << 8 | things[i + 2]!, [things[i]!, things[i + 1]!, things[i + 2]!]);
+  }
+  const thing = mixerOf([...seen.values()]);
   const { data } = big.getImageData(0, 0, WIDTH, HEIGHT), small = g.createImageData(W, H);
   const air = mixer([...T.sky, T.void]), body = mixer([T.light, T.mid, T.dark, T.deep, T.line, T.outline]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -65,6 +83,17 @@ function shrink(map: MapDef): HTMLCanvasElement {
     for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
       const i = ((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4;
       for (let c = 0; c < 3; c++) sum[c]! += data[i + c]! / SHRINK ** 2;
+    }
+    const part = [0, 0, 0];
+    let much = 0;
+    for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
+      const i = ((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4;
+      if (things[i + 3]) { much++; for (let c = 0; c < 3; c++) part[c]! += things[i + c]!; }
+    }
+    if (much > SHRINK ** 2 * 0.4) {
+      const [from, to, t] = thing(part[0]! / much, part[1]! / much, part[2]! / much), color = t > bayer(x & 7, y & 7) ? to : from;
+      small.data.set([color[0]!, color[1]!, color[2]!, 255], (y * W + x) * 4);
+      continue;
     }
     const tile = baseAt(map, Math.floor(x / CELL), Math.floor(y / CELL));
     const [from, to, t] = (tile === '#' ? body : air)(sum[0]!, sum[1]!, sum[2]!);
