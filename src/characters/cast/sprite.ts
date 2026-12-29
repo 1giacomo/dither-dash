@@ -29,7 +29,7 @@ const big = (rows: readonly string[]): string[] => rows.flatMap(row => { const w
 const PICTURES = [big(OUT), big(IN)] as const;
 
 export const sprite: Creature = {
-  id: 'sprite', name: 'Sprite', ...COAT.arcade, offset: 145.2, back: 0,
+  id: 'sprite', name: 'Sprite', ...COAT.arcade, offset: 145.2, back: -1,
   dance: { tempo: 2.1, steps: ['step', 'robot', 'stomp', 'negative'] },
   legs: { walk: { stride: 20, stance: 10, lift: 0 }, run: { stride: 24, stance: 12, lift: 0 }, front: 7, stand: [0, 6] },
   build(out, pose) {

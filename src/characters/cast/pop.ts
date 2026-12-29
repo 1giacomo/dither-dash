@@ -8,7 +8,7 @@ import { eye, layer, moodOf, now, slip, step, wave } from './kit';
 const WALK: Gait = { stride: 14, stance: 7, lift: 1 }, RUN: Gait = { stride: 28, stance: 9, lift: 3 };
 
 export const pop: Creature = {
-  id: 'pop', name: 'Pop', ...COAT.balloonDog, offset: 151.6, back: 2,
+  id: 'pop', name: 'Pop', ...COAT.balloonDog, offset: 151.6, back: 0,
   dance: { tempo: 2.4, steps: ['twist', 'squash', 'headbang', 'float'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
@@ -47,7 +47,7 @@ export const pop: Creature = {
     if (move === 'hurt') f.set(9, 2, INK);
     out.add(sliding ? f.ontoWall() : f);
   },
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 8)) * 6) : 0, facing: 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.45) * Math.PI)) * 6) : 0, facing: 1, stretch: 0 }),
   // guess
   scatter: (x, y, a, b) => ({ wait: 0, vx: (x - 3) * 9 + (a - 0.5) * 20, vy: (y - 5) * 9 + (b - 0.5) * 20, fall: 40 }),
 };

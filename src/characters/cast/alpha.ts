@@ -67,7 +67,7 @@ export const alpha: Creature = {
     if (air) f.pitch(-pose.rise * 3);
     out.add(move === 'slide' ? f.ontoWall() : f);
   },
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 9)) * 4) : 0, facing: 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.3) * Math.PI)) * 4) : 0, facing: 1, stretch: 0 }),
   // for once it really disappears, from the tail to the nose
   scatter: (x, _y, a) => ({ wait: Math.max(0, x + 8) * 0.016 + a * 0.1, vx: 0, vy: 0, fall: 0 }),
 };

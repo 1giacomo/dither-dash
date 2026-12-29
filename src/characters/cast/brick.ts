@@ -20,7 +20,7 @@ const WALL = [
 ];
 
 export const brick: Creature = {
-  id: 'brick', name: 'Brick', ...COAT.brick, offset: 114.3, back: 4, onWall: 4,
+  id: 'brick', name: 'Brick', ...COAT.brick, offset: 114.3, back: 3, onWall: 4,
   dance: { tempo: 1.2, steps: ['robot', 'windmill', 'stomp', 'headstand'] },
   legs: { walk: { stride: 16, stance: 8, lift: 1 }, run: { stride: 24, stance: 8, lift: 2 }, front: 7, stand: [0, 6] },
   build(f, pose) {

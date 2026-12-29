@@ -114,6 +114,9 @@ for (const c of CHARACTERS) {
   card.prepend(g.canvas);
   cast.append(card);
   loops.push(time => {
+    // there are many of them: only those one can see
+    const { top, bottom } = g.canvas.getBoundingClientRect();
+    if (bottom < 0 || top > innerHeight) return;
     sky(g);
     const p = createPlayer({ x: 10, y: 14 });
     p.grounded = true;

@@ -12,7 +12,7 @@ type Cell = readonly [number, number];
 const COIL: readonly Cell[] = [[1, 0], [0, 0], [-1, 0], [-2, 0], [-2, 1], [-3, 1], [-3, 0], [-4, 0], [-4, 1], [-4, 2], [-4, 3], [-3, 3]];
 
 export const bit: Creature = {
-  id: 'bit', name: 'Bit', ...COAT.lcd, offset: 142.9, back: 0,
+  id: 'bit', name: 'Bit', ...COAT.lcd, offset: 142.9, back: -1,
   dance: { tempo: 2.3, steps: ['robot', 'step', 'negative', 'robot'] },
   legs: { walk: { stride: 16, stance: 8, lift: 1 }, run: { stride: 16, stance: 8, lift: 1 }, front: 6, stand: [0, 6] },
   build(out, pose) {
@@ -41,7 +41,7 @@ export const bit: Creature = {
     if (food && Math.floor(pose.clock * 3) % 3) f.stamp(FOOD, ...at(food));
     // now and then one square is shown in the wrong place
     cells.forEach((cell, i) => { const [x, y] = at(cell); f.stamp(SQUARE, x, y + (cell[1] ? -4 * Math.abs(Math.sign(slip(pose, 770 + i, 2))) : 0)); });
-    const squash = pose.thud > 0.4 ? 1 : 0, x = 1 + late + Math.min(0, 4 * Math.sign(slip(pose, 785, 2))), y = hy + squash - (pose.stretch > 0 ? 1 : 0);
+    const squash = pose.thud > 0.4 ? 1 : 0, x = 1 + late, y = hy + squash - (pose.stretch > 0 ? 1 : 0);
     f.stamp(HEAD, x, y);
     const mood = over ? 'dead' : moodOf(pose, 'open'), look: [number, number] = [move === 'idle' && now(pose, 4.2, 1.2) ? -1 : 1, air ? pose.rise : 0];
     for (const ex of [x + 1, x + 5]) f.stamp(['www', 'www', 'www'], ex, y + 1);
