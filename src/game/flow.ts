@@ -1,12 +1,13 @@
 import { randomSeed } from '../core/rng';
-import type { Level, SimEvent } from '../core/types';
-import { evolveAsync, generateAhead, generateAsync } from '../generator';
+import type { Level, SimEvent, Vec } from '../core/types';
+import { evolveAhead, evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { drawDark } from './dark';
-import { drawStatus, Effects } from './effects';
+import { drawChoice, drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Golden, LEVELS } from './golden';
+import { kindOf, Offer, otherKind, TOLD, type Way } from './help';
 import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
@@ -35,6 +36,10 @@ export class Flow {
   mapId: string | null = null;
   /** What is odd about this level, until it is beaten. */
   private twist: Twist | null = null;
+  /** Help has come, and there is a choice. */
+  private offer: Offer | null = null;
+  /** How hard it was before the last death made it easier. */
+  private easedFrom = 0;
   private roundStarted = 0;
   private turn = 0;
   private own = false;
@@ -54,7 +59,9 @@ export class Flow {
         this.golden.draw(g, view);
       }
       this.effects.draw(g, view);
-      if (playing) this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
+      if (!playing) return;
+      this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
+      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, 'H', this.offer.question);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -107,7 +114,12 @@ export class Flow {
     for (const e of events) {
       if (e.type === 'die') {
         this.dropGolden();
-        const next = this.rounds.died({ x: e.x, y: e.y }, edited);
+        const { difficulty } = this.rounds, next = this.rounds.died({ x: e.x, y: e.y }, edited);
+        this.easedFrom = difficulty;
+        if (this.offer?.now.kind === 'none') { // no means no
+          this.rounds.chose(difficulty);
+          next.level = 'same';
+        }
         void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');
       }
       if (e.type === 'finish') {
@@ -120,8 +132,10 @@ export class Flow {
           news.unshift(all > 1 ? `${all} golden pixels` : 'The golden pixel is yours');
         }
         if (!edited && this.twist?.kind === 'broken') winPrize('broken');
+        const alone = !edited && this.offer?.now.kind === 'none';
+        if (alone) winPrize('stubborn');
         if (news.length) this.effects.celebrate(this.game.time);
-        this.say(edited ? 'It can be beaten' : news.join(', ') || 'Made it');
+        this.say(edited ? 'It can be beaten' : news.join(', ') || (alone ? 'Made it without help' : 'Made it'));
         this.remember();
         void this.after(news.length ? AFTER_RECORD : AFTER_WIN, () => {
           this.roundStarted = this.game.time;
@@ -155,14 +169,39 @@ export class Flow {
   }
   private async arrive(turn: number, ms: number, making: Promise<Level> | null, direction: 'harder' | 'easier', why?: Next['why']): Promise<void> {
     const pause = new Promise(done => setTimeout(done, ms));
-    const before = this.game.level;
+    const before = this.game.level, deaths = [...this.rounds.deathSpots], was = { difficulty: this.easedFrom, twist: this.twist };
     // without a next level, the same one again is better than being stuck
     const level = await making?.catch(error => { console.error(error); return null; });
     await pause;
     if (turn !== this.turn) return;
     if (!level) return this.game.restart();
     this.show(level, before, direction, why);
+    if (direction === 'easier') this.choice(before, level, deaths, was);
     this.lookAhead();
+  }
+
+  /** The help is there. Get another kind ready, for whoever wants that, or none. */
+  private choice(before: Level, level: Level, deaths: readonly Vec[], was: Pick<Way, 'difficulty' | 'twist'>): void {
+    const kind = kindOf(before, level), { difficulty } = this.rounds, { twist } = this;
+    if (!kind) return;
+    const offer = this.offer = new Offer({ kind: 'help', level, difficulty, twist }, { kind: 'none', level: before, ...was });
+    evolveAhead(before, 'easier', randomSeed(), { deaths, difficulty, help: otherKind(kind) })
+      .then(other => offer.add({ kind: 'other', level: other, difficulty, twist }), () => {}); // then there is one less to choose from
+  }
+  /** Other help, or none, or this one after all. From the start, with no more to it than one key. */
+  choose(): void {
+    const { offer, game } = this;
+    if (!offer || this.pending || game.mode !== 'play' || game.status === 'won') return;
+    const way = offer.turn(), { without } = offer;
+    this.turn++; // a restart may be due after a death
+    this.own = true;
+    game.setLevel(way.level);
+    this.own = false;
+    this.rounds.chose(way.difficulty);
+    this.dress(way.twist);
+    this.effects.arrive(changes(without, way.level).added, game.time);
+    this.say(way.kind === 'none' ? 'Without help' : describeChange(without, way.level, 'easier'));
+    this.remember();
   }
 
   private change(direction: 'harder' | 'easier', difficulty: number, close?: Next['close']): Promise<Level> {
@@ -198,6 +237,7 @@ export class Flow {
     this.game.setLevel(level);
     this.own = false;
     this.rounds.changed();
+    this.offer = null;
     const lesson = !!lessonOf(level.mapId);
     this.golden.arrive(level, this.rounds.round, !lesson);
     // the same scenario with something added, or another one altogether?
@@ -244,5 +284,6 @@ export class Flow {
   private cancel(): void {
     this.turn++;
     this.pending = null;
+    this.offer = null;
   }
 }

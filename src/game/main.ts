@@ -113,6 +113,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') flow.restart();
   if (e.code === 'KeyN') void flow.skip();
+  if (e.code === 'KeyH') flow.choose();
   const pick = CHARACTERS[Number(e.key) - 1];
   if (pick) { game.character = pick; save({ character: pick.id }); }
 });

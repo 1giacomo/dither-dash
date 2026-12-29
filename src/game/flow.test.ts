@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Level, SimEvent } from '../core/types';
+import { makePiece } from '../pieces';
 import type { Way } from '../generator';
 import type { Game } from './game';
 
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return failing ? Promise.reject(new Error('no')) : new Promise<Level>(done => ready.push(done)); };
-vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)) }));
+vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('other', a)) }));
 const { Flow } = await import('./flow');
 const { newRun } = await import('./rounds');
 const { forgetPrizes, prizeCount } = await import('./prizes');
@@ -147,6 +148,61 @@ describe('the next level', () => {
     ready.at(-1)!(level(1));
     await vi.advanceTimersByTimeAsync(1200);
     expect([game.look, flow.run.twist, prizeCount('broken')]).toEqual([null, null, 1]);
+  });
+
+  describe('the choice of help', () => {
+    const step = (id: number) => ({ ...makePiece('platform.plain', id, 9 + id, 9), origin: 'helper' as const }), saw = makePiece('hazard.spikes', 9, 5, 5);
+    const answer = async (what: string, l: Level) => { ready[asked.map(a => a.what).lastIndexOf(what)]!(l); await vi.advanceTimersByTimeAsync(700); };
+    /** Four deaths, and the help has come. */
+    const stuck = async () => {
+      forgetPrizes();
+      const game = fakeGame(), flow = new Flow(game as unknown as Game);
+      game.level = { ...level(1), pieces: [saw] };
+      flow.begin({ ...newRun(), difficulty: 0.5, lessons: [] });
+      for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+      await answer('evolve', { ...level(1), pieces: [saw, step(1)] });
+      return { game, flow };
+    };
+    it('comes by itself, as always, and the other kind is prepared', async () => {
+      const { game } = await stuck();
+      expect(game.level.pieces.map(p => p.id)).toEqual([9, 1]);
+      const other = asked.find(a => a.what === 'other')!;
+      expect(other.args[0].pieces.map((p: { id: number }) => p.id)).toEqual([9]);
+      expect(other.args[3]).toMatchObject({ help: 'less', deaths: [{ x: 50, y: 50 }, { x: 50, y: 50 }, { x: 50, y: 50 }, { x: 50, y: 50 }] });
+    });
+    it('one key brings the other help, then none, then the first again', async () => {
+      const { game, flow } = await stuck(), eased = flow.rounds.difficulty, seen: unknown[] = [];
+      await answer('other', { ...level(1), pieces: [] });
+      for (let i = 0; i < 3; i++) { flow.choose(); seen.push([game.level.pieces.map(p => p.id), flow.rounds.difficulty]); }
+      expect(eased).toBeLessThan(0.5);
+      expect(seen).toEqual([[[], eased], [[9], 0.5], [[9, 1], eased]]);
+    });
+    it('no means no, and winning like that leaves a mark', async () => {
+      const { game, flow } = await stuck();
+      flow.choose();
+      const before = asked.length;
+      for (let i = 0; i < 8; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+      expect(asked.slice(before).filter(a => a.what === 'evolve')).toEqual([]);
+      expect([game.level.pieces.map(p => p.id), flow.rounds.difficulty]).toEqual([[9], 0.5]);
+      game.win({ path: [] });
+      expect(prizeCount('stubborn')).toBe(1);
+    });
+    it('winning with help leaves none, and then there is nothing to choose any more', async () => {
+      const { game, flow } = await stuck();
+      game.win({ path: [] });
+      await answer('evolve', level(1));
+      const now = game.level;
+      flow.choose();
+      expect([prizeCount('stubborn'), game.level === now]).toEqual([0, true]);
+    });
+    it('can be made while the restart after a death is still due, and that one does not come on top', async () => {
+      const { game, flow } = await stuck();
+      game.die();
+      flow.choose();
+      const { restarts } = game;
+      await vi.advanceTimersByTimeAsync(700);
+      expect([game.restarts, game.status]).toEqual([restarts, 'playing']);
+    });
   });
 
   it('builds the map after all when preparing it failed', async () => {

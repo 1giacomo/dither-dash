@@ -169,3 +169,12 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
   }
   return end;
 }
+
+/** Below the status: which key brings other help, or none. */
+export function drawChoice(g: CanvasRenderingContext2D, key: string, question: string): void {
+  const y = 18, x = 6 + textWidth(key) + 5;
+  g.fillStyle = COLOR.night;
+  g.fillRect(3, y - 3, x + textWidth(question), 11);
+  drawText(g, key, 6, y, COLOR.gold);
+  drawText(g, question, x, y, COLOR.dim);
+}

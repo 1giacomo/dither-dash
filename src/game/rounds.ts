@@ -97,6 +97,8 @@ export class Rounds {
     this.habits.forget();
     this.director.restart();
   }
+  /** Another kind of help, or none: the difficulty is the one that belongs to it. */
+  chose(difficulty: number): void { this.director.difficulty = difficulty; this.director.changed(); }
   /** The level looks different now. */
   changed(): void { this.director.changed(); }
 }
