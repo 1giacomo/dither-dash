@@ -5,7 +5,7 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 | Mode | What it is | State |
 |---|---|---|
 | Infinite | Levels made by the engine. The goal: as many rounds as you can. Any key on the title starts it. | ready, see below |
-| Story | Fixed, chosen levels on a board, with medals, your own ghost and the best time to beat | being built |
+| Story | Fixed, chosen levels on a board, with medals, your own ghost and the best time to beat. See `story.md` | two worlds with four levels each, and the level of the day |
 | Gallery | Build levels, publish them, find them by number, race for the record | coming later |
 | Multiplayer | Two to five players on one screen, or one keyboard in turns. Fits into Infinite too | coming later |
 
@@ -14,6 +14,7 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 - `main.ts` holds the one that is being played: `enter()` when it starts, `leave()` before another one does. After `leave()` nothing it was preparing may arrive, and nothing it draws may stay.
 - A mode works through `GameApi`: it loads levels, listens to `sim`, `status` and `level`, and draws with `overlay` and `underlay`. It never changes the simulation.
 - Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. A mode asks `isPractice(game, event)` from `practice.ts` before it counts a win or a fall, and then only starts again. `game.practising` says whether the run that is going on began at the flag.
+- It can take keys and buttons before `main.ts` does (`key`, `press`), for example to walk on a board. While it says `still`, the level behind stands still.
 - What it wants to remember is one field of `Saved` in `storage.ts`, named after the mode.
 - Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins.
 
@@ -46,7 +47,7 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | R | Select | this level from the start |
 | N | R3 | another level (Infinite). On the title: a new run, asks once |
 | H | D-pad up, in the first 3 seconds, while the question is on the screen | after help has come: another kind, or none (Infinite) |
-| Esc | Start | menu |
+| Esc | Start | menu. In a level of the Story: back to the board |
 | Tab | | debug mode |
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |

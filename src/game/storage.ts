@@ -1,3 +1,5 @@
+import type { StorySaved } from './story/progress';
+
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
 export interface Saved {
@@ -14,6 +16,7 @@ export interface Saved {
   infinite?: unknown;
   /** What has been won, and how often. See prizes.ts. */
   prizes?: Partial<Record<string, number>>;
+  story?: StorySaved;
 }
 
 export function load(): Saved {

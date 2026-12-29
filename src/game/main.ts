@@ -23,6 +23,7 @@ import { roster } from './roster';
 import { drawSign } from './signs';
 import { Start } from './start';
 import { load, save } from './storage';
+import { StoryMode } from './story';
 import { iconPainter, Tab } from './tab';
 import { Title, type Choice } from './title';
 
@@ -80,7 +81,8 @@ game.underlay(() => notice(game.mode === 'play' ? game.world : null));
 game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
-const modes: Partial<Record<ModeId, Mode>> = { infinite: start };
+const story = new StoryMode({ game, announce: text => { $('#announce').textContent = text; }, away: () => menu.open });
+const modes: Partial<Record<ModeId, Mode>> = { infinite: start, story };
 let mode: Mode = start;
 const modeId = () => (Object.keys(modes) as ModeId[]).find(id => modes[id] === mode)!;
 /** False when there is no such mode yet. */
@@ -89,8 +91,11 @@ const playMode = (id: ModeId): boolean => {
   if (!next) return false;
   if (next !== mode) {
     mode.leave(); mode = next; mode.enter();
+    // Infinite goes on where it was, unless another world was chosen meanwhile
+    if (mode === start) mapChanged = flow.mapId !== null && flow.mapId !== game.level.mapId;
   }
   save({ mode: id });
+  if (!menu.open) void begin();
   return true;
 };
 
@@ -104,7 +109,7 @@ const begin = async () => {
   start.playFromMenu(); // when the title was still up
   if (elsewhere) void start.skip();
   while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
-  if (!menu.open) game.paused = false;
+  if (!menu.open) game.paused = mode.still ?? false;
 };
 const menu = new Menu($('#menu'), {
   people: () => ({ mine: roster.mine(), all: roster.all.length }),
@@ -124,7 +129,7 @@ const menu = new Menu($('#menu'), {
   }),
   map: () => mapById(flow.mapId ?? game.level.mapId),
   current: () => (title.on ? null : { id: modeId(), stays: mode !== start || !mapChanged }),
-  onMode: id => { if (!playMode(id)) return; game.mode = 'play'; void begin(); },
+  onMode: id => { game.mode = 'play'; playMode(id); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
@@ -144,6 +149,7 @@ const isAnyKey = (e: KeyboardEvent) => !/^(Meta|Control|Alt|AltGraph|OS|Fn.*|Cap
 roster.onChange(() => menu.update());
 
 addEventListener('keydown', e => {
+  if (!menu.open && game.mode === 'play' && !e.metaKey && !e.ctrlKey && !e.altKey && mode.key?.(e)) { e.preventDefault(); return; }
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
   if (title.on) {
@@ -191,6 +197,7 @@ const askGamepads = () => {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
     if (what === 'flag') { if (flow.asks) flow.choose(); else practice.press(); continue; }
     if (menu.open) { menu.press(what); continue; }
+    if (game.mode === 'play' && mode.press?.(what)) continue;
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
     if (what === 'select') mode.restart();
@@ -205,6 +212,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, title, playMode, encounters: company.encounters,
+  game, flow, title, story, playMode, encounters: company.encounters,
   everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });
