@@ -5,15 +5,11 @@ import type { Creature } from '../../characters/creature';
 import { drawDanceOf } from '../../characters/dance';
 import { COLOR } from '../../design/palette';
 import { SUNSET, withTheme } from '../../design/theme';
-import { labels } from '../../motion/gamepad';
 
 /** Seconds it stays when nobody takes it up. Doesn't count while the game stands still. */
 export const STAYS = 9;
 /** The portrait, in level pixels. The page shows it twice as big. */
 const W = 40, H = 30, GROUND = 27;
-
-/** What is printed next to the left stick, which one presses for it. */
-export const stickName = (pad: string): string => ({ Options: 'L3', '+': 'L stick' })[labels(pad).start] ?? 'LS';
 
 export interface CardOptions {
   /** They want to play as the new one, right now. */
@@ -57,7 +53,7 @@ export class Card {
   /** Shows the key, or the button of the gamepad with this name. */
   help(pad: string | null): void {
     this.pad = pad;
-    this.box.querySelector('kbd')!.textContent = pad === null ? 'Enter' : stickName(pad);
+    this.box.querySelector('kbd')!.textContent = pad === null ? 'Enter' : 'D-pad left';
   }
 
   show(who: Creature): void {
@@ -80,6 +76,13 @@ export class Card {
     this.hide();
     this.options.onPlay(who);
     return true;
+  }
+
+  /** Not now. False when there is nobody to say no to. */
+  decline(): boolean {
+    const { open } = this;
+    if (open) this.hide();
+    return open;
   }
 
   hide(): void {

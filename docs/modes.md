@@ -5,7 +5,7 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 | Mode | What it is | State |
 |---|---|---|
 | Infinite | Levels made by the engine. The goal: as many rounds as you can. Any key on the title starts it. | ready, see below |
-| Story | Fixed, chosen levels on a board, with medals, your own ghost and the best time to beat. See `story.md` | two worlds with four levels each, and the level of the day |
+| Story | Fixed, chosen levels on a board, with your own ghost and the best time to beat. See `story.md` | two worlds with four levels each, and the level of the day |
 | Gallery | Build levels, publish them, find them by number, race for the record | coming later |
 | Multiplayer | Two to five players on one screen, or one keyboard in turns. Fits into Infinite too | coming later |
 

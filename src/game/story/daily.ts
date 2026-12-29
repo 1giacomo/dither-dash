@@ -14,7 +14,7 @@ import type { Stage } from './stage';
 export const DAY = 'day-';
 /** The week starts gently on Monday, and Sunday is the hard one. */
 const MONDAY = 0.25, SUNDAY = 0.75;
-/** Changes that are tried to make the best run faster. Always the same number, so everybody gets the same medals. */
+/** Changes that are tried to make the best run faster. Always the same number, so everybody gets the same time to beat. */
 const TRIES = 900;
 
 export interface Day { id: string; mapId: string; seed: number; difficulty: number }

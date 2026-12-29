@@ -3,7 +3,7 @@ import type { Level, SimEvent, Vec } from '../core/types';
 import { evolveAhead, evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
-import { capsFor } from './controls';
+import { capsFor, inHand } from './controls';
 import { drawDark } from './dark';
 import { drawChoice, drawStatus, Effects } from './effects';
 import type { Game } from './game';
@@ -67,7 +67,7 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offer && this.asks) drawChoice(g, `[${capsFor('help')[0]}] ${this.offer.question}`);
+      if (this.offer && this.asks) drawChoice(g, this.question(this.offer));
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -208,11 +208,27 @@ export class Flow {
     const { game } = this;
     return !!this.offer && !this.pending && !game.practising && !game.paused && game.mode === 'play' && game.status === 'playing' && game.world.time < TOLD;
   }
+  /** One key goes through what there is. A gamepad has a button for each answer. */
+  private question(offer: Offer): string {
+    if (inHand.pad === null) return `[${capsFor('help')[0]}] ${offer.question}`;
+    const [yes, no] = capsFor('answer'), other = offer.has('other') ? `  [${capsFor('next')[0]}] other help` : '';
+    return `[${yes}] ${offer.now.kind === 'none' ? 'help after all' : 'thanks'}  [${no}] no help${other}`;
+  }
+  /** The d-pad while that is on the screen. False: it was not about this. */
+  answer(what: 'yes' | 'no' | 'other'): boolean {
+    const { offer } = this;
+    if (!offer || !this.asks) return false;
+    if (what === 'yes' && offer.now.kind !== 'none') this.offer = null; // it stays as it is
+    else if (what === 'other' && !offer.has('other')) return true; // a moment too early, and nobody wants to lose the level for that
+    else this.choose(what === 'yes' ? 'help' : what === 'no' ? 'none' : offer.now.kind === 'other' ? 'help' : 'other');
+    return true;
+  }
   /** Other help, or none, or this one after all. From the start, with no more to it than one key. */
-  choose(): void {
+  choose(kind?: Way['kind']): void {
     const { offer, game } = this;
     if (!offer || this.pending || game.mode !== 'play' || game.status === 'won') return;
-    const way = offer.turn(), { without } = offer;
+    const way = kind ? offer.pick(kind) : offer.turn(), { without } = offer;
+    if (!way) return;
     this.turn++; // a restart may be due after a death
     this.own = true;
     game.setLevel(way.level);

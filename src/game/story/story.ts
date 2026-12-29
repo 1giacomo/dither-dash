@@ -6,7 +6,7 @@ import { layOut, openPlaces, Walker, type Journey, type World } from './board';
 import { cameraFor, dotAt, drawBoard, onLeaf, placeAt, type PlaceState } from './board-draw';
 import { DAY, dayOf, type Day } from './daily';
 import { drawClock, drawGhost, drawResult, drawSplit } from './draw';
-import { gap, seconds } from './medals';
+import { gap, seconds } from './times';
 import type { Progress } from './progress';
 import { Race } from './race';
 import type { Records } from './records';
@@ -181,15 +181,28 @@ export class Story {
       const result = race.won(run, this.fair);
       this.won = game.time;
       if (result.better) { progress.keep(race.stage, run); records.ran(race.stage, run); }
-      announce([seconds(ticks), !result.counts ? 'practice' : result.medal ?? 'made it', result.better && result.before ? `new best, ${gap(ticks - result.before.ticks)}` : ''].filter(Boolean).join(', '));
+      announce([seconds(ticks), result.counts ? 'made it' : 'practice', result.better && result.before ? `new best, ${gap(ticks - result.before.ticks)}` : ''].filter(Boolean).join(', '));
     }
   }
 
-  /** On to the board, and there to the next level. */
+  /** Straight into the next level. */
   private goOn(): void {
-    const { places } = this.journey, i = places.findIndex(p => p.stage.id === this.race?.stage.id);
+    const { places } = this.journey, at = places.findIndex(p => p.stage.id === this.race?.stage.id);
+    this.refresh();
+    // the one after it. At the end, or when that one is still closed: one that is still to be beaten, or else from the first one on
+    const { states } = this, on = states[at + 1]?.open && at >= 0 ? at + 1 : states.findIndex((s, i) => i !== at && s.open && !s.run);
+    const next = on >= 0 ? on : at ? 0 : states.findIndex((s, i) => i !== at && s.open);
+    if (next < 0) { this.toBoard(); return; }
+    this.onToday = false;
+    this.walker.jump(next);
+    this.o.progress.at = places[next]!.stage.id;
+    this.play(places[next]!.stage);
+  }
+  /** Another level, by hand. False when they are on the screen already. */
+  leaveLevel(): boolean {
+    if (!this.race) return false;
     this.toBoard();
-    if (i >= 0 && this.states[i]!.run && this.states[i + 1]?.open) this.goTo(i + 1);
+    return true;
   }
 
   // ── Keys, buttons, mouse ────────────────────────────────────────────────
@@ -199,9 +212,7 @@ export class Story {
     const { game, progress } = this.o;
     if (this.race) {
       const { result } = this.race, read = !!result && game.time - this.won > READ;
-      if (what === 'select') this.restart();
-      else if (what === 'ghost') progress.ghost = !progress.ghost;
-      else if (what === 'start') this.toBoard();
+      if (what === 'ghost') progress.ghost = !progress.ghost;
       else if (what === 'ok' && read) this.goOn();
       else return false;
       return true;
@@ -272,7 +283,7 @@ export class Story {
     this.effects.draw(g, view);
     if (game.mode !== 'play') return;
     const { tick, player } = game.world;
-    drawClock(g, race, tick, this.fair);
+    drawClock(g, race, records.best(race.stage), tick, this.fair);
     if (progress.ghost && !race.result) drawSplit(g, race, tick, player, view);
     if (race.result) drawResult(g, race, records.best(race.stage), game.time - this.won, view, (x, y) => hints.won(g, x, y));
   }

@@ -8,8 +8,8 @@ import { baseAt, mapById } from '../../maps';
 import { pieceDef } from '../../pieces';
 import { createPlayer } from '../../sim/world';
 import { DOT, FRAME, type Journey, type Land, type Place, type Walker } from './board';
-import { box, drawMedal, MEDAL_SIZE, rimmed } from './draw';
-import { limitOf, medalFor, MEDALS, seconds, tenths, type Medal } from './medals';
+import { box, rimmed } from './draw';
+import { clock } from './times';
 import type { Best } from './records';
 import { ticksOf, type Run, type Stage } from './stage';
 
@@ -94,8 +94,8 @@ export const LEAF = { x: WIDTH - 45, y: 8, w: 36, h: 40 };
 /** The strip with all levels at the bottom, and the panel above it. */
 const STRIP = { h: 15 }, PANEL = { h: 31 };
 
-const medalOf = (stage: Stage, run: Run | null): Medal | null => run && medalFor(run.ticks, ticksOf(stage.level.proof ?? []));
-const DOTS: Record<Medal, string> = { bronze: '#c9723f', silver: '#b9c0d0', gold: COLOR.gold };
+/** Gold: nobody is faster than you. */
+const isRecord = (run: Run | null, best: Best): boolean => !!run && best.who === 'You';
 
 /** Where the dots of the strip are: one for each level, with a gap between worlds. */
 export function stripOf({ places }: Journey): { x: number; w: number }[] {
@@ -143,18 +143,18 @@ function drawWay(g: CanvasRenderingContext2D, a: Place, b: Place, left: number, 
   }
 }
 
-function drawPlace(g: CanvasRenderingContext2D, { stage, nr, box: r }: Place, { run, open }: PlaceState, left: number, here: boolean, view: View): void {
+function drawPlace(g: CanvasRenderingContext2D, { stage, nr, box: r }: Place, { run, open, best }: PlaceState, left: number, here: boolean, view: View): void {
   setTheme(mapById(stage.level.mapId).theme);
-  const x = r.x - left, { y, w, h } = r, medal = medalOf(stage, run);
+  const x = r.x - left, { y, w, h } = r, gold = isRecord(run, best);
   g.fillStyle = T.outline; g.fillRect(x - 1, y - 1, w + 2, h + 3);
-  // the frame turns into the metal that was won here
-  g.fillStyle = medal ? DOTS[medal] : run ? T.edge : open ? T.line : T.dark; g.fillRect(x, y, w, h);
+  // the frame lights up when it is beaten, and turns gold with the best time there is
+  g.fillStyle = gold ? COLOR.gold : run ? COLOR.ink : open ? T.line : T.dark; g.fillRect(x, y, w, h);
   // and its top is something to stand on, like everywhere else
-  g.fillStyle = medal ? DOTS[medal] : open ? T.edge : T.dark; g.fillRect(x, y, w, FRAME);
+  g.fillStyle = gold ? COLOR.gold : run ? COLOR.ink : open ? T.edge : T.dark; g.fillRect(x, y, w, FRAME);
   g.drawImage(pictureOf(stage), x + FRAME, y + FRAME);
   if (!open) ditherRect(g, { x: x + FRAME, y: y + FRAME, w: w - 2 * FRAME, h: h - 2 * FRAME }, COLOR.night, 0.75);
-  if (medal) drawMedal(g, x + w - 6, y + h - 6, medal);
-  else if (run) { g.fillStyle = T.outline; g.fillRect(x + w - 5, y + h - 5, 7, 7); g.fillStyle = COLOR.ink; for (const [dx, dy] of [[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]] as const) g.fillRect(x + w - 4 + dx, y + h - 3 + dy, 1, 2); }
+  if (run) { g.fillStyle = T.outline; g.fillRect(x + w - 5, y + h - 5, 7, 7); g.fillStyle = gold ? COLOR.gold : COLOR.ink; for (const [dx, dy] of [[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]] as const) g.fillRect(x + w - 4 + dx, y + h - 3 + dy, 1, 2); }
+  if (run) { const time = clock(run.ticks); rimmed(g, time, x + w - Math.ceil(textWidth(time) / 2), y + h + 7, gold ? COLOR.gold : COLOR.ink); }
   rimmed(g, `${nr}`, x + 1, y + h + 7, here ? COLOR.gold : open ? COLOR.ink : COLOR.dim);
   if (here) corners(g, x - 4, y - 4, w + 8, h + 8, view);
 }
@@ -186,29 +186,26 @@ function drawWalker(g: CanvasRenderingContext2D, { walker, character, onToday }:
 }
 
 /** Today's level hangs there as the leaf of a calendar. */
-function drawToday(g: CanvasRenderingContext2D, { day, month, run, stage }: Today, here: boolean, view: View): void {
+function drawToday(g: CanvasRenderingContext2D, { day, month, run }: Today, here: boolean, view: View): void {
   const { x, y, w, h } = LEAF;
   g.fillStyle = T.outline; g.fillRect(x - 1, y - 1, w + 2, h + 2);
   g.fillStyle = COLOR.ink; g.fillRect(x, y, w, h);
   g.fillStyle = COLOR.red; g.fillRect(x, y, w, 10);
   drawText(g, month, x + w / 2, y + 3, COLOR.ink, 1, 'center');
   drawText(g, `${day}`, x + w / 2, y + 15, COLOR.night, 3, 'center');
-  const medal = stage && medalOf(stage, run);
-  if (medal) drawMedal(g, x + w - 8, y + h - 8, medal); else drawText(g, 'today', x + w / 2, y + h - 7, COLOR.crimson, 1, 'center');
+  drawText(g, run ? clock(run.ticks) : 'today', x + w / 2, y + h - 7, COLOR.crimson, 1, 'center');
   if (here) corners(g, x - 4, y - 4, w + 8, h + 8, view);
 }
 
 function drawTitle(g: CanvasRenderingContext2D, { journey, walker, states }: BoardPicture): void {
   const { world } = journey.places[walker.goal]!, land = journey.lands[world]!, name = land.world.name;
-  const mine = journey.places.slice(land.from, land.to + 1).map((p, i) => medalOf(p.stage, states[land.from + i]!.run));
-  const gold = mine.filter(m => m === 'gold').length, text = `${gold}/${mine.length}`, w = Math.max(textWidth(name, 2), textWidth(text) + MEDAL_SIZE + 4) + 12;
+  const mine = states.slice(land.from, land.to + 1), text = `${mine.filter(s => s.run).length}/${mine.length}`, w = Math.max(textWidth(name, 2), textWidth(text)) + 12;
   box(g, 6, 6, w, 32);
   drawText(g, name, 12, 11, COLOR.ink, 2);
-  drawMedal(g, 11, 25, 'gold');
-  drawText(g, text, 24, 27, COLOR.dim);
+  drawText(g, text, 12, 27, COLOR.dim);
 }
 
-/** What waits here: the name, the medals and their times, your best, and the best there is. */
+/** What waits here: the name, your best time, and the best there is. */
 function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture): void {
   const i = b.walker.goal, place = b.journey.places[i]!, { today } = b;
   const stage = b.onToday ? today.stage : place.stage, { run, open, best } = b.onToday ? { run: today.run, open: true, best: today.best } : b.states[i]!;
@@ -217,17 +214,10 @@ function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture): void {
   g.fillStyle = COLOR.line; g.fillRect(0, y, WIDTH, 1);
   drawText(g, name, 12, y + 7, open ? COLOR.ink : COLOR.dim, 2);
   if (!open) { drawText(g, 'opens when you have beaten more of the levels before it', 12, y + 21, COLOR.dim); return; }
-  const par = stage ? ticksOf(stage.level.proof ?? []) : 0, have = run && par ? MEDALS.indexOf(medalFor(run.ticks, par)!) : -1;
+  if (!stage || !ticksOf(stage.level.proof ?? [])) { drawText(g, today.building ? 'being built ...' : 'the same for everybody, new every day', 12, y + 21, COLOR.dim); b.keys(WIDTH - 12, y + 11); return; }
   let x = 12;
-  if (par) MEDALS.forEach((m, n) => {
-    const time = tenths(limitOf(m, par));
-    drawMedal(g, x, y + 19, m, 1, n <= have);
-    drawText(g, time, x + 12, y + 21, n <= have ? COLOR.ink : COLOR.dim);
-    x += 12 + textWidth(time) + 10;
-  }); else drawText(g, today.building ? 'being built ...' : 'the same for everybody, new every day', 12, y + 21, COLOR.dim);
-  if (run) { const text = `you ${seconds(run.ticks)}`; drawText(g, text, x + 6, y + 21, COLOR.gold); x += textWidth(text) + 16; }
-  if (par && best.who !== 'You') drawText(g, `WR ${best.who} ${seconds(best.ticks)}`, x + 6, y + 21, COLOR.dim);
-  else if (par) drawText(g, 'WR', x + 6, y + 21, COLOR.gold);
+  if (run) { const text = `you ${clock(run.ticks)}`; drawText(g, text, x, y + 21, COLOR.gold); x += textWidth(text) + 14; }
+  drawText(g, isRecord(run, best) ? 'WR' : `WR ${best.who} ${clock(best.ticks)}`, x, y + 21, isRecord(run, best) ? COLOR.gold : COLOR.dim);
   b.keys(WIDTH - 12, y + 11);
 }
 
@@ -235,9 +225,9 @@ function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture): void {
 function drawStrip(g: CanvasRenderingContext2D, { journey, walker, states }: BoardPicture, view: View): void {
   const y = HEIGHT - STRIP.h, dots = stripOf(journey);
   g.fillStyle = COLOR.night; g.fillRect(0, y, WIDTH, STRIP.h);
-  journey.places.forEach((p, i) => {
-    const { run, open } = states[i]!, medal = medalOf(p.stage, run), { x, w } = dots[i]!, here = i === walker.at;
-    g.fillStyle = medal ? DOTS[medal] : run ? COLOR.ink : open ? COLOR.dim : COLOR.line;
+  journey.places.forEach((_, i) => {
+    const { run, open } = states[i]!, gold = isRecord(run, states[i]!.best), { x, w } = dots[i]!, here = i === walker.at;
+    g.fillStyle = gold ? COLOR.gold : run ? COLOR.ink : open ? COLOR.dim : COLOR.line;
     g.fillRect(x, y + 6, w - 1, run || here ? 5 : 3);
     if (here && (view.calm || Math.floor(view.time * 3) % 3)) { g.fillStyle = COLOR.gold; g.fillRect(x - 1, y + 2, w + 1, 1); g.fillRect(x, y + 3, w - 1, 1); }
   });

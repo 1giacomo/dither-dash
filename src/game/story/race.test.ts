@@ -5,7 +5,7 @@ import { unpack } from '../../generator/tape';
 import { MAPS } from '../../maps';
 import { createWorld, stepWorld } from '../../sim/world';
 import { Ghost } from './ghost';
-import { gap, limitOf, medalFor, MEDALS, nextMedal, seconds } from './medals';
+import { clock, gap, seconds } from './times';
 import { Progress, type StorySaved } from './progress';
 import { Race } from './race';
 import { LocalRecords } from './records';
@@ -27,32 +27,14 @@ function play(race: Race, by: readonly InputFrame[], fair = true) {
   return w;
 }
 
-describe('medals', () => {
-  it('get harder, and always leave room above the best run', () => {
-    for (const best of [60, 180, 400, 1200]) {
-      const [bronze, silver, gold] = MEDALS.map(m => limitOf(m, best)) as [number, number, number];
-      expect(bronze).toBeGreaterThan(silver);
-      expect(silver).toBeGreaterThan(gold);
-      expect(gold).toBeGreaterThan(best * 1.1);
-      expect(medalFor(best, best)).toBe('gold');
-      expect(medalFor(gold, best)).toBe('gold');
-      expect(medalFor(gold + 1, best)).toBe('silver');
-      expect(medalFor(bronze + 1, best)).toBe(null);
-    }
-  });
-  it('are won by whoever reads the same number', () => {
-    for (const best of [61, 187, 333]) for (const m of MEDALS) {
-      const most = limitOf(m, best);
-      expect(seconds(most)).not.toBe(seconds(most + 1));
-      expect(seconds(most - 5)).toBe(seconds(most));
-    }
-  });
-  it('follow each other', () => {
-    expect([null, ...MEDALS].map(nextMedal)).toEqual([...MEDALS, null]);
+describe('times', () => {
+  it('are never shown better than they were, and tell any two runs apart', () => {
+    expect([60, 61, 187, 0].map(clock)).toEqual(['1.00', '1.02', '3.12', '0.00']);
+    for (let t = 1; t < 2000; t++) { expect(+clock(t)).toBeGreaterThanOrEqual(t / 60); expect(clock(t)).not.toBe(clock(t + 1)); }
+    expect(seconds(187)).toBe('3.12 s');
   });
   it('write times in plain numbers', () => {
-    expect(seconds(384)).toBe('6.4 s');
-    expect(seconds(385)).toBe('6.5 s');
+    expect(seconds(384)).toBe('6.40 s');
     expect([gap(-15), gap(24), gap(0)]).toEqual(['-0.25', '+0.40', '+0.00']);
   });
 });
@@ -99,7 +81,7 @@ describe('a race', () => {
     race.again();
     expect(race.ghost!.ticks).toBe(ticks + 30);
     play(race, inputs);
-    expect(race.won(run, true)).toMatchObject({ better: true, medal: 'gold' });
+    expect(race.won(run, true)).toMatchObject({ better: true, before: { ticks: ticks + 30 } });
     race.again();
     play(race, unpack(late(5).keys!));
     expect(race.won(late(5), true)).toMatchObject({ better: false, before: run });
@@ -110,12 +92,8 @@ describe('a race', () => {
     const race = new Race(stage, null), w = createWorld(level);
     race.watch(w, true);
     inputs.forEach((input, i) => { stepWorld(w, input); race.watch(w, i !== 10); });
-    expect(race.won(run, true)).toEqual({ ticks, medal: null, before: null, better: false, counts: false });
+    expect(race.won(run, true)).toEqual({ ticks, before: null, better: false, counts: false });
     expect(race.mine).toBe(null);
-  });
-  it('names the next medal', () => {
-    expect(new Race(stage, null).goal).toEqual({ medal: 'bronze', ticks: limitOf('bronze', ticks) });
-    expect(new Race(stage, run).goal).toBe(null);
   });
 });
 

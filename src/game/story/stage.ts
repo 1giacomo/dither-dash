@@ -5,7 +5,7 @@ export interface Stage {
   /** Never changes: times are kept under it. */
   id: string;
   name: string;
-  /** Its `proof` is the best run of the engine: it shows that the level can be beaten, and sets the medals. */
+  /** Its `proof` is the best run of the engine: it shows that the level can be beaten, and is the first time to beat. */
   level: Level;
 }
 

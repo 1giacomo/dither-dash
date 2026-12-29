@@ -37,6 +37,14 @@ export class Offer {
   get next(): Way { return this.ways[(this.at + 1) % this.ways.length]!; }
   /** The level as it was before any help. */
   get without(): Level { return this.ways.at(-1)!.level; }
+  /** Straight to one of them. Null when there is no such way, or it is this one already. */
+  pick(kind: Way['kind']): Way | null {
+    const i = this.ways.findIndex(w => w.kind === kind);
+    if (i < 0 || i === this.at) return null;
+    this.at = i;
+    return this.now;
+  }
+  has(kind: Way['kind']): boolean { return this.ways.some(w => w.kind === kind); }
   turn(): Way { this.at = (this.at + 1) % this.ways.length; return this.now; }
 
   /** The other kind of help is ready. It may turn out to be the same. */

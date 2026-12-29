@@ -186,25 +186,31 @@ $('#stage').addEventListener('pointerdown', e => {
   choose(title.at(x, y));
 });
 
+/** The buttons that are only there for the game itself. */
+const answer = (what: 'flag' | 'again' | 'yes' | 'no' | 'other') => {
+  if (game.mode !== 'play' || (game.paused && mode.pending)) return;
+  if (what === 'flag') practice.press();
+  else if (what === 'again') mode.restart();
+  // the newcomer first, then the help, and only then another level
+  else if ((what === 'yes' && company.card.accept()) || (what === 'no' && company.card.decline()) || flow.answer(what)) return;
+  else if (what === 'other') void mode.skip?.();
+};
+
 // Gamepads send no events for their buttons, so they are asked once per picture
 const askGamepads = () => {
   requestAnimationFrame(askGamepads);
   const presses = gamepads.pressed(), touched = padTouched;
   padTouched = false;
   if (title.on && !menu.open) {
-    if (touched) choose(presses.includes('start') ? 'menu' : presses.includes('r3') && title.kind === 'back' ? 'new' : 'play');
+    if (touched) choose(presses.includes('start') ? 'menu' : presses.includes(title.asks ? 'yes' : 'other') && title.kind === 'back' ? 'new' : 'play');
     return;
   }
   for (const what of presses) {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
-    if (what === 'flag') { practice.press(); continue; }
+    if (what === 'flag' || what === 'again' || what === 'yes' || what === 'no' || what === 'other') { if (!menu.open) answer(what); continue; }
     if (menu.open) { menu.press(what); continue; }
     if (game.mode === 'play' && mode.press?.(what)) continue;
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
-    if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
-    if (what === 'select') mode.restart();
-    if (what === 'l3' && !company.card.accept() && flow.asks) flow.choose();
-    if (what === 'r3') mode.skip?.();
   }
 };
 
