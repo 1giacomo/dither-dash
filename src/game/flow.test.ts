@@ -6,8 +6,9 @@ import type { Game } from './game';
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return failing ? Promise.reject(new Error('no')) : new Promise<Level>(done => ready.push(done)); };
-vi.mock('../generator', () => ({ evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)) }));
+vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)) }));
 const { Flow } = await import('./flow');
+const { newRun } = await import('./rounds');
 
 const level = (seed: number): Level =>
   ({ mapId: 'first-light', seed, difficulty: 0.2, start: { col: 1, row: 1 }, goal: { col: 9, row: 1 }, pieces: [] });
@@ -31,7 +32,11 @@ function fakeGame() {
 describe('the next level', () => {
   beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
-  const start = () => { const game = fakeGame(); return { game, flow: new Flow(game as unknown as Game) }; };
+  const start = () => {
+    const game = fakeGame(), flow = new Flow(game as unknown as Game);
+    flow.begin({ ...newRun(), lessons: [] });
+    return { game, flow };
+  };
 
   it('a plain death can be cut short with R', () => {
     const { game, flow } = start();
@@ -43,10 +48,11 @@ describe('the next level', () => {
   it('R after a death does not throw away the help', async () => {
     const { game, flow } = start();
     for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
-    expect(ready).toHaveLength(1);
+    // next to the help, the next map is being prepared
+    expect(asked.map(a => a.what).sort()).toEqual(['ahead', 'evolve']);
     flow.restart();
     expect(game.status).toBe('dead');
-    ready[0]!(level(2));
+    ready[asked.findIndex(a => a.what === 'evolve')]!(level(2));
     await vi.advanceTimersByTimeAsync(700);
     expect(game.level.seed).toBe(2);
     expect(flow.pending).toBeNull();

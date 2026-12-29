@@ -4,6 +4,7 @@ import { facingOf, frameOf, type Creature } from './creature';
 import { danceOnKey, drawDanceOf, party } from './dance';
 import { drawDeathOf, drawWinOf } from './effects';
 import { moveOf, poseOf } from './pose';
+import { drawSleepOf } from './sleep';
 
 export { DEATH_TIME, WIN_TIME } from './effects';
 
@@ -37,3 +38,9 @@ const effect = (draw: typeof drawDeathOf): Effect => (g, { id }, x, y, age, view
 export const drawDeath = effect(drawDeathOf);
 /** A moment of joy. Draw it instead of the character, for as long as you like: after WIN_TIME it just looks happy. */
 export const drawWin = effect(drawWinOf);
+
+/** The same character, asleep where it stands. */
+export function asleep(character: CharacterDef): CharacterDef {
+  const creature = CREATURES.find(c => c.id === character.id);
+  return creature ? { ...character, draw: (g, player, view) => drawSleepOf(g, creature, player.x, player.y, player.facing, view) } : character;
+}

@@ -2,17 +2,27 @@ import { randomSeed } from '../core/rng';
 import type { Level, SimEvent } from '../core/types';
 import { evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
+import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
+import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
+import type { Run } from './run';
 
-/** How long to look at a death, or enjoy a win, before going on. */
-const AFTER_DEATH = 650, AFTER_WIN = 1100;
+/** How long to look at a death, or enjoy a win or a record, before going on. */
+const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
 /** ms into a level after which the next map is prepared, and how far off its difficulty may be when it is needed. */
 const AHEAD = 1500, CLOSE_ENOUGH = 0.15;
 
-/** Turns single levels into a game: rounds that get harder when you win and easier when you are stuck. */
+/**
+ * The mode Infinite: as many rounds as you can. Turns single levels into rounds
+ * that get harder when you win and easier when you are stuck.
+ */
 export class Flow {
+  /** Is it being played? If not, only the sparks go on: the title is up, or another mode. */
+  active = false;
+  /** Lessons still to come. */
+  private lessons: Move[] = [];
   readonly rounds = new Rounds();
   readonly effects = new Effects();
   /** null = a different map each time. */
@@ -26,10 +36,11 @@ export class Flow {
   private ahead: { mapId: string | null; from: string; difficulty: number; level: Promise<Level> } | null = null;
   private soon: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private game: Game, private announce: (text: string) => void = () => {}) {
+  /** `keep` gets the run whenever there is something new to remember. */
+  constructor(private game: Game, private announce: (text: string) => void = () => {}, private keep: (run: Run) => void = () => {}) {
     game.overlay((g, view) => {
       this.effects.draw(g, view);
-      if (game.mode === 'play') drawStatus(g, { ...this.status(), edited: isEdited(game.level) });
+      if (this.active && game.mode === 'play') drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) });
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -39,15 +50,35 @@ export class Flow {
       this.rounds.skipped();
       this.effects.clear();
       this.roundStarted = game.time;
+      this.remember();
     });
     game.on('mode', () => { this.cancel(); this.roundStarted = game.time; });
   }
 
-  private status() { return { round: this.rounds.round, difficulty: this.rounds.difficulty }; }
+  /** Play this run from here on. Its level is the one that is on the screen already. */
+  begin(run: Omit<Run, 'level'>): void {
+    this.cancel();
+    this.active = true;
+    this.rounds.begin(run);
+    this.lessons = [...run.lessons];
+    this.roundStarted = this.game.time;
+    this.remember();
+    this.lookAhead();
+  }
+  /** Somebody else has the screen. */
+  stop(): void {
+    this.cancel();
+    clearTimeout(this.soon);
+    this.active = false;
+  }
+  /** The run so far. */
+  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons }; }
+  /** What somebody is building in debug mode is not part of the run. */
+  private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
   private happened(events: SimEvent[]): void {
     this.effects.sim(events, this.game.character, this.game.time);
-    if (this.game.mode !== 'play' || this.pending) return; // another level is on its way already
+    if (!this.active || this.game.mode !== 'play' || this.pending) return; // another level is on its way already
     const edited = isEdited(this.game.level);
     for (const e of events) {
       if (e.type === 'die') {
@@ -55,16 +86,25 @@ export class Flow {
         void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');
       }
       if (e.type === 'finish') {
-        const { way, level } = this.game;
-        const next = this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
-        this.say(edited ? 'It can be beaten' : 'Made it');
-        void this.after(AFTER_WIN, () => {
+        const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
+        const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
+        if (next.record) this.effects.celebrate(this.game.time);
+        this.say(edited ? 'It can be beaten' : next.record ? `New record: round ${this.rounds.round}` : 'Made it');
+        this.remember();
+        void this.after(next.record ? AFTER_RECORD : AFTER_WIN, () => {
           this.roundStarted = this.game.time;
           if (next.level === 'same') return null;
+          if (lesson) return Promise.resolve(this.nextLesson());
           return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty, next.close);
         }, 'harder', next.why);
       }
     }
+  }
+
+  /** The next lesson, or the first level of the real game. Both are there at once. */
+  private nextLesson(): Level {
+    const move = this.lessons.shift();
+    return (move && lessonLevels()[LESSONS.findIndex(l => l.move === move)]) || readyLevels(this.mapId)[0]!;
   }
 
   /** Work out the next level while the player watches, then show it. null = the same one again. */
@@ -106,7 +146,7 @@ export class Flow {
     this.soon = setTimeout(() => {
       // it will be needed after a win or two
       const difficulty = Math.min(1, this.rounds.difficulty + 0.1), from = this.game.level.mapId, { mapId, ahead } = this;
-      if (this.pending || this.game.mode !== 'play') return;
+      if (!this.active || this.pending || this.game.mode !== 'play') return;
       if (ahead && ahead.mapId === mapId && ahead.from === from && Math.abs(ahead.difficulty - difficulty) <= CLOSE_ENOUGH) return;
       const level = this.build(difficulty, generateAhead);
       level.catch(() => {}); // whoever uses it deals with that
@@ -127,8 +167,10 @@ export class Flow {
       this.say(describeChange(before, level, direction, why));
     } else {
       this.effects.wipe(now);
-      this.say(mapById(level.mapId).name);
+      // lessons get by without words
+      if (lessonOf(level.mapId)) this.effects.hush(); else this.say(mapById(level.mapId).name);
     }
+    this.remember();
   }
 
   private say(text: string): void {
@@ -136,9 +178,10 @@ export class Flow {
     this.announce(text);
   }
 
-  /** Another scenario, now. */
+  /** Another scenario, now. It does not count as a round. Whoever skips a lesson knows how to play. */
   async skip(): Promise<void> {
     this.rounds.skipped();
+    this.lessons = [];
     this.roundStarted = this.game.time;
     await this.after(0, () => this.fresh(this.rounds.difficulty));
   }

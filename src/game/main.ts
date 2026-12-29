@@ -11,21 +11,27 @@ import { Keyboard } from '../motion/keyboard';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
+import { readyLevels } from './ready';
+import { Start } from './start';
 import { load, save } from './storage';
+import { Title, type Choice } from './title';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const saved = load();
 const canvas = $<HTMLCanvasElement>('canvas'), keyboard = new Keyboard();
 /** The gamepad that is being used, null = the keyboard. */
 let padId: string | null = null;
+/** Something on it was pressed or pushed since the last picture. */
+let padTouched = false;
 const usePad = (id: string | null) => {
   if (id === padId) return;
   padId = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
+  title.pad = id !== null;
 };
 const gamepads = new Gamepads({
-  onUse: usePad,
+  onUse: id => { usePad(id); padTouched = true; },
   // its battery is empty, or somebody pulled the plug: nobody should die of that
   onLost: () => {
     const playing = padId !== null;
@@ -33,17 +39,24 @@ const gamepads = new Gamepads({
     if (playing && game.mode === 'play' && !menu.open) openMenu();
   },
 });
-const game = new Game(canvas, CHARACTERS.find(c => c.id === saved.character) ?? CHARACTERS[0]!, together(keyboard, gamepads));
-const flow = new Flow(game, text => { $('#announce').textContent = text; });
+const chosen = CHARACTERS.find(c => c.id === saved.character) ?? null;
+const game = new Game(canvas, chosen ?? CHARACTERS[0]!, together(keyboard, gamepads), readyLevels()[0]);
+const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite }));
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
+const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
+const start = new Start({
+  game, flow, title, saved: saved.infinite, first: !Object.keys(saved).length, cast: () => CHARACTERS, chosen,
+  onCharacter: c => save({ character: c.id }),
+});
 mountEditor(game, $('#editor'));
 
-let started = false, mapChanged = false;
+let mapChanged = false;
 const begin = async () => {
-  const fresh = !started || mapChanged;
-  started = true; mapChanged = false;
+  const fresh = mapChanged;
+  mapChanged = false;
   gamepads.release();
   canvas.focus();
+  start.playFromMenu();
   if (fresh) void flow.skip();
   while (flow.pending) await flow.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
@@ -65,12 +78,29 @@ const menu = new Menu($('#menu'), {
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const openMenu = () => { game.paused = true; gamepads.release(); menu.show(started); };
-const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
+const openMenu = () => { game.paused = true; gamepads.release(); menu.show(!title.on); };
+const closeMenu = () => {
+  menu.hide();
+  // nobody has played yet: back to the title
+  if (title.on && !mapChanged) { gamepads.release(); canvas.focus(); game.paused = false; } else void begin();
+};
+/** The first press of all, while the title is up. */
+const choose = (what: Choice) => {
+  if (what === 'menu') openMenu(); else if (what === 'play') start.play(); else if (title.leave()) start.again();
+};
+/** Keys that belong to the browser or the computer are not "any key". */
+const isAnyKey = (e: KeyboardEvent) => !/^(Meta|Control|Alt|AltGraph|OS|Fn.*|CapsLock|NumLock|ScrollLock|F\d+|Audio.*|Media.*|Launch.*|Browser.*|Brightness.*|Unidentified)$/.test(e.key);
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') closeMenu(); return; }
+  if (title.on) {
+    if (e.code === 'Escape') { openMenu(); return; }
+    if (!isAnyKey(e)) return;
+    if (e.code === 'KeyN' && title.kind === 'back') { choose('new'); return; }
+    choose('play'); // and whatever else this key does
+    if (e.code === 'KeyN' || e.code === 'KeyR') return;
+  }
   if (game.paused && flow.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
@@ -87,10 +117,22 @@ addEventListener('keydown', e => {
 addEventListener('keydown', () => usePad(null), true);
 addEventListener('pointerdown', () => usePad(null), true);
 
+$('#stage').addEventListener('pointerdown', e => {
+  if (!title.on || menu.open || e.button) return;
+  const { x, y } = game.toLevel(e.clientX, e.clientY);
+  choose(title.at(x, y));
+});
+
 // Gamepads send no events for their buttons, so they are asked once per picture
 const askGamepads = () => {
   requestAnimationFrame(askGamepads);
-  for (const what of gamepads.pressed()) {
+  const presses = gamepads.pressed(), touched = padTouched;
+  padTouched = false;
+  if (title.on && !menu.open) {
+    if (touched) choose(presses.includes('start') ? 'menu' : presses.includes('r3') && title.kind === 'back' ? 'new' : 'play');
+    return;
+  }
+  for (const what of presses) {
     if (menu.open) { menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && flow.pending)) continue;
@@ -99,8 +141,9 @@ const askGamepads = () => {
   }
 };
 
-openMenu();
+start.open();
+canvas.focus();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow });
+Object.assign(window, { game, flow, title });
