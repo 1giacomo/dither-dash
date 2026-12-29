@@ -25,7 +25,7 @@ const HEAD = [
 ];
 
 export const wrap: Creature = {
-  id: 'wrap', name: 'Wrap', ...COAT.linen, offset: 166.1, back: 3, onWall: 3,
+  id: 'wrap', name: 'Wrap', ...COAT.linen, offset: 166.1, back: 1, onWall: 3,
   dance: { tempo: 1.8, steps: ['limbo', 'spin', 'step', 'wave'] },
   legs: { walk: { stride: 12, stance: 6, lift: 2 }, run: { stride: 22, stance: 8, lift: 4 }, front: 7, stand: [0, 5] },
   build(f, pose) {

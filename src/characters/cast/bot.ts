@@ -54,7 +54,7 @@ export const bot: Creature = {
     if (move === 'hurt') for (const [dx, dy] of [[-2, -4], [0, -6], [2, -5]] as const) f.set(hx + dx, hy + dy, dx ? INK : SHADE);
     out.add(sliding ? f.ontoWall() : f);
   },
-  cheer: age => ({ up: age < 0.8 ? Math.round(Math.abs(Math.sin(age * 8)) * 4) : 0, facing: 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.8 ? Math.round(Math.abs(Math.sin((age / 0.4) * Math.PI)) * 4) : 0, facing: 1, stretch: 0 }),
   // the wool floats, the rest was heavier than it looked
   scatter: (x, y, a, b) => (y < 9 && x < 7 ? { wait: 0.05, vx: (x - 1) * 3, vy: -26 - a * 10, fall: 24, stay: 0.15 } : { wait: 0, vx: (a - 0.5) * 12, vy: 0, fall: 190 + b * 10 }),
 };

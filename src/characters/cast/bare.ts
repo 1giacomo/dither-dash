@@ -20,7 +20,7 @@ const SKULL = [
 const RIBS = ['..aaaaa..', '....a....', '.aaaaaaa.', '....a....', '..aaaaa..'];
 
 export const bare: Creature = {
-  id: 'bare', name: 'Bare', ...COAT.boneRabbit, offset: 121.3, back: 1, onWall: 1,
+  id: 'bare', name: 'Bare', ...COAT.boneRabbit, offset: 121.3, back: 0, onWall: 1,
   dance: { tempo: 2.6, steps: ['headbang', 'hop', 'shuffle', 'cheer'] },
   legs: { walk: HOP, run: LEAP, front: 6, stand: [0, 6] },
   build(f, pose) {
@@ -57,7 +57,7 @@ export const bare: Creature = {
     hollow(b, sx + 1, sy + 1, 3, 4, mood, look); hollow(b, sx + 6, sy + 1, 3, 4, mood, look);
     f.add(b);
   },
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 9.4)) * 5) : 0, facing: 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.3) * Math.PI)) * 5) : 0, facing: 1, stretch: 0 }),
   // just falls down, from the feet up
   scatter: (x, y, a) => ({ wait: Math.max(0, 13 - y) * 0.01, vx: (x - 4) * 1.5, vy: 0, fall: 130 + a * 20, stay: 0.2 }),
 };

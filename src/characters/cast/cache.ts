@@ -24,7 +24,7 @@ const BOX = [
 const FINDS = [['www..', 'w.www', 'www.w'], ['.ww.', 'wllw', '.ww.'], ['w...w', 'wwwww', 'w...w'], ['ww..', 'ww..', 'wwww']];
 
 export const cache: Creature = {
-  id: 'cache', name: 'Cache', ...COAT.chest, offset: 111.9, back: 4, onWall: 4,
+  id: 'cache', name: 'Cache', ...COAT.chest, offset: 111.9, back: 3, onWall: 4,
   dance: { tempo: 1.6, steps: ['cheer', 'stomp', 'step', 'squash'] },
   legs: { walk: { stride: 14, stance: 7, lift: 1 }, run: { stride: 26, stance: 8, lift: 3 }, front: 9, stand: [0, 8] },
   build(f, pose) {

@@ -77,7 +77,7 @@ export const lag: Creature = {
     }
   },
   // chases its own tail
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 12)) * 3) : 0, facing: age < 1.1 && Math.floor(age * 7) % 2 ? -1 : 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.225) * Math.PI)) * 3) : 0, facing: age < 0.9 && Math.floor(age * 7) % 2 ? -1 : 1, stretch: 0 }),
   // the front goes first, the back half finds out later
   scatter: (x, _y, a, b) => ({ wait: x < 2 ? 0.22 : 0, vx: (a - 0.4) * 26, vy: -8 - b * 16, fall: 70, stay: x < 2 ? 0.25 : 0 }),
 };
