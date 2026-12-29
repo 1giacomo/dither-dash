@@ -3,7 +3,7 @@ import { together } from './controls';
 import { Gamepads, labels, type PadState } from './gamepad';
 
 const XBOX = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
-const A = 0, B = 1, X = 2, Y = 3, RT = 7, VIEW = 8, MENU = 9, R3 = 11, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, X = 2, Y = 3, LT = 6, RT = 7, VIEW = 8, MENU = 9, L3 = 10, R3 = 11, DOWN = 13, LEFT = 14, RIGHT = 15;
 
 /** A gamepad on the table. */
 class Fake {
@@ -12,6 +12,7 @@ class Fake {
   constructor(readonly index = 0, readonly id = XBOX, readonly mapping = 'standard') {}
   get buttons() { return Array.from({ length: 17 }, (_, i) => ({ pressed: this.on.has(i), value: +this.on.has(i) })); }
   stick(x: number, y = 0) { this.axes[0] = x; this.axes[1] = y; }
+  right(x: number, y = 0) { this.axes[2] = x; this.axes[3] = y; }
 }
 
 let there: (PadState | null)[] | null, pad: Fake, pads: Gamepads, used: string[], lost: number, now: number;
@@ -93,6 +94,41 @@ describe('playing with a gamepad', () => {
   });
 });
 
+describe('the right stick', () => {
+  const flick = (x: number, y: number) => { pad.right(0); pads.pressed(); pad.right(x, y); return pads.pressed(); };
+  it('up dances, any other way is a gesture', () => {
+    expect(flick(0, -1)).toEqual(['dance']);
+    expect(flick(0.3, -0.9)).toEqual(['dance']);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.8, -0.6]] as const) expect(flick(x, y)).toEqual(['gesture']);
+  });
+  it('counts once until it comes back, and not for a thumb that only rests on it', () => {
+    expect(flick(0, -1)).toEqual(['dance']);
+    expect([0.9, 0.5, 0.8, 1].flatMap(y => { pad.right(0, -y); return pads.pressed(); })).toEqual([]);
+    expect(flick(0.4, 0.3)).toEqual([]);
+  });
+  it('never moves the player', () => {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { pad.right(x, y); expect(on()).toBe(''); pad.right(0); on(); }
+  });
+  it('makes this the gamepad in use', () => { flick(1, 0); expect(used).toEqual([XBOX]); });
+  it('says nothing where nobody knows what these axes are, or while it was pushed all along', () => {
+    const odd = new Fake(1, 'Some wheel', ''); there = [odd];
+    odd.right(0); pads.pressed(); odd.right(1, 1); expect(pads.pressed()).toEqual([]);
+    const held = new Fake(2); held.right(0, -1); there = [held];
+    expect(pads.pressed()).toEqual([]);
+  });
+});
+
+describe('the practice flag', () => {
+  it('is up on the d-pad, once per press, and never the stick', () => {
+    hold(12);
+    expect(pads.pressed()).toEqual(['flag', 'up']);
+    expect(on()).toBe('');
+    now += 1000; expect(pads.pressed()).toEqual(['up']);
+    hold(); pads.pressed();
+    pad.stick(0, -1); expect(pads.pressed()).toEqual(['up']);
+  });
+});
+
 describe('which gamepad', () => {
   it('is the one that was used last', () => {
     const other = new Fake(2, 'DualSense Wireless Controller');
@@ -132,15 +168,16 @@ describe('which gamepad', () => {
 
 describe('a gamepad in menus', () => {
   it('says every press once', () => {
-    for (const [button, what] of [[A, 'ok'], [B, 'back'], [MENU, 'start'], [VIEW, 'select'], [R3, 'r3']] as const) {
+    for (const [button, what] of [[A, 'ok'], [B, 'back'], [MENU, 'start'], [VIEW, 'select'], [L3, 'l3'], [R3, 'r3'], [LT, 'l2'], [RT, 'r2']] as const) {
       hold(button); expect(pads.pressed()).toEqual([what]); expect(pads.pressed()).toEqual([]);
       hold(); expect(pads.pressed()).toEqual([]);
     }
   });
-  it('tells the d-pad from the stick when it goes up, and says so once', () => {
-    hold(12); expect(pads.pressed()).toEqual(['pad-up', 'up']); expect(pads.pressed()).toEqual([]);
-    hold(); pads.pressed();
-    pad.stick(0, -0.9); expect(pads.pressed()).toEqual(['up']);
+  it('does not take running, still going on when the menu opens, for a wish for somebody else', () => {
+    hold(RT); expect(on()).toBe('run');
+    pads.release(); expect(pads.pressed()).toEqual([]);
+    expect(on()).toBe('run');
+    hold(); pads.pressed(); hold(RT); expect(pads.pressed()).toEqual(['r2']);
   });
   it('counts the very first press, which is also what makes browsers show the gamepad', () => {
     const fresh = new Fake(3); fresh.on.add(A);

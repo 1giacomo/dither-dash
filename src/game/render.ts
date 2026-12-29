@@ -35,7 +35,7 @@ function drawStart(g: CanvasRenderingContext2D, t: Tile): void {
 }
 
 /** A flag with light pouring off it, so it is the first thing you look for. */
-function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
+export function drawGoal(g: CanvasRenderingContext2D, t: Tile, view: View): void {
   const x = t.col * TILE + TILE / 2, y = (t.row + 1) * TILE;
   const pulse = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(view.time * 3);
   for (let i = 3; i > 0; i--) {

@@ -12,7 +12,7 @@ export interface PadState {
 }
 
 /** Where buttons are, not what is printed on them. The numbers are those of the standard layout. */
-const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, r3: 11, up: 12, down: 13, west: 14, east: 15 } as const;
+const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, west: 14, east: 15 } as const;
 type Button = keyof typeof BUTTONS;
 const NAMES = Object.keys(BUTTONS) as Button[];
 
@@ -22,9 +22,9 @@ const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
-export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3';
-/** While playing: the d-pad only. A stick goes up by accident. */
-export type PlayPress = PadPress | 'pad-up';
+export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l2' | 'r2' | 'l3' | 'r3';
+/** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. The d-pad up is the practice flag. */
+export type PadPlay = 'dance' | 'gesture' | 'flag';
 
 /**
  * How far the stick has to go to count, and how far back until it no longer
@@ -34,6 +34,8 @@ export type PlayPress = PadPress | 'pad-up';
 const ON = 0.4, OFF = 0.28;
 /** The same for pointing down. It drops the player through platforms, so running with the stick a bit low must not do it. */
 const DOWN_ON = 0.55, DOWN_OFF = 0.42;
+/** The right stick has to be pushed on purpose, and come back before it counts again. */
+const FLICK_ON = 0.65, FLICK_OFF = 0.3;
 /** ms until a held direction moves on in a menu, and between the steps after that. */
 const FIRST_REPEAT = 380, NEXT_REPEAT = 110;
 /** A press that began and ended between two reads still counts, unless it is older than this. */
@@ -57,6 +59,8 @@ class Pad {
   newest: 'stick' | 'cross' = 'stick';
   /** For menus: one of four ways. */
   aim: Direction | null = null;
+  /** The right stick was near the middle since the last time it counted. */
+  private ready = false;
 
   constructor(state: PadState) {
     // Unknown devices may have buttons that are always on. On real gamepads the very first press should count.
@@ -88,11 +92,22 @@ class Pad {
     return pressed;
   }
 
+  /** The right stick was pushed just now. Only where it is known to be: on other devices these axes may be triggers. */
+  flick(state: PadState): PadPlay | null {
+    if (state.mapping !== 'standard') return null;
+    const [x, y] = [state.axes[2] ?? 0, state.axes[3] ?? 0], far = Math.hypot(x, y);
+    if (far < FLICK_OFF) this.ready = true;
+    if (!this.ready || far < FLICK_ON) return null;
+    this.ready = false;
+    return y < 0 && -y > Math.abs(x) ? 'dance' : 'gesture';
+  }
+
   /** As if nobody touched it. What is held has to be let go first, but a stick that is pushed goes on working afterwards. */
   rest(): void {
     for (const b of this.held) this.stale.add(b);
     this.held.clear();
     this.stick = 0; this.low = false; this.aim = null;
+    this.ready = false;
   }
 
   /** The d-pad: −1, 0 or 1. */
@@ -129,7 +144,7 @@ export interface GamepadOptions {
 export class Gamepads {
   private pads = new Map<number, Pad>();
   private active: Pad | null = null;
-  private presses: PlayPress[] = [];
+  private presses: (PadPress | PadPlay)[] = [];
   private jumped = false;
   /** When jump was pressed, until a read has seen it. */
   private tap = -Infinity;
@@ -155,8 +170,8 @@ export class Gamepads {
     return { left: dir < 0, right: dir > 0, up: false, down: !!pad && (pad.low || pad.held.has('down')), jump, run: !!pad?.has(RUN) };
   }
 
-  /** What was pressed since the last time, for menus. A direction that is held comes again and again. */
-  pressed(): PlayPress[] {
+  /** What was pressed since the last time: for menus, and what else there is to do while playing. A direction that is held comes again and again. */
+  pressed(): (PadPress | PadPlay)[] {
     this.look();
     const now = performance.now(), way = this.active?.aim ?? null, out = this.presses;
     this.presses = [];
@@ -196,8 +211,9 @@ export class Gamepads {
       there.add(state.index);
       let pad = this.pads.get(state.index);
       if (!pad) this.pads.set(state.index, pad = new Pad(state));
-      const wasBusy = pad.busy, pressed = pad.update(state);
-      if (pad.busy && (!this.active || pressed.length || !wasBusy)) {
+      const wasBusy = pad.busy, pressed = pad.update(state), flick = pad.flick(state);
+      if (flick) this.presses.push(flick);
+      if (flick || (pad.busy && (!this.active || pressed.length || !wasBusy))) {
         this.active = pad;
         this.options.onUse?.(state.id);
       }
@@ -207,8 +223,8 @@ export class Gamepads {
       for (const b of pressed) {
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
-        else if (b === 'up') this.presses.push('pad-up');
-        else if (b === 'start' || b === 'select' || b === 'r3') this.presses.push(b);
+        else if (b === 'start' || b === 'select' || b === 'l2' || b === 'r2' || b === 'l3' || b === 'r3') this.presses.push(b);
+        else if (b === 'up') this.presses.push('flag');
       }
     }
     for (const index of this.pads.keys()) if (!there.has(index)) {

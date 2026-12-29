@@ -9,6 +9,7 @@ import { drawChoice, drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Golden, LEVELS } from './golden';
 import { kindOf, Offer, otherKind, TOLD, type Way } from './help';
+import { isPractice } from './practice';
 import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
@@ -66,7 +67,7 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offer && !this.pending && game.status === 'playing' && game.world.time < TOLD) drawChoice(g, `[${capsFor('help')[0]}] ${this.offer.question}`);
+      if (this.offer && this.asks) drawChoice(g, `[${capsFor('help')[0]}] ${this.offer.question}`);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -115,12 +116,17 @@ export class Flow {
   private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
   private happened(events: SimEvent[]): void {
-    if (!this.active) return;
     if (!this.active && !this.demo) return;
     this.effects.sim(events, this.game.character, this.game.time);
     if (!this.active || this.game.mode !== 'play' || this.pending) return; // another level is on its way already
     const edited = isEdited(this.game.level);
     for (const e of events) {
+      // no round, no medal, no habit, and nothing gets easier either: just once more
+      if (isPractice(this.game, e)) {
+        if (e.type === 'die') this.dropGolden(); // or the flag would be a way out of every fall
+        void this.after(e.type === 'finish' ? AFTER_WIN : AFTER_DEATH, () => null);
+        continue;
+      }
       if (e.type === 'die') {
         this.dropGolden();
         const { difficulty } = this.rounds, next = this.rounds.died({ x: e.x, y: e.y }, edited);
@@ -196,6 +202,11 @@ export class Flow {
     const offer = this.offer = new Offer({ kind: 'help', level, difficulty, twist }, { kind: 'none', level: before, ...was });
     evolveAhead(before, 'easier', randomSeed(), { deaths, difficulty, help: otherKind(kind) })
       .then(other => offer.add({ kind: 'other', level: other, difficulty, twist }), () => {}); // then there is one less to choose from
+  }
+  /** Is the choice on the screen right now? Only then does up on the D-pad mean it, and the practice flag at any other time. */
+  get asks(): boolean {
+    const { game } = this;
+    return !!this.offer && !this.pending && !game.practising && !game.paused && game.mode === 'play' && game.status === 'playing' && game.world.time < TOLD;
   }
   /** Other help, or none, or this one after all. From the start, with no more to it than one key. */
   choose(): void {

@@ -17,7 +17,7 @@ export type PadKind = (typeof PADS)[number];
 /** Where a button is. up, down, west and east are the d-pad. l3 and r3 are the sticks, pressed. */
 export const PAD_PARTS = [
   'bottom', 'right', 'left', 'top', 'l1', 'r1', 'l2', 'r2', 'select', 'start', 'l3', 'r3', 'dpad', 'up', 'down', 'west', 'east',
-  'stick', 'stick left', 'stick right', 'stick up', 'stick down',
+  'stick', 'stick left', 'stick right', 'stick up', 'stick down', 'right stick', 'right stick up',
 ] as const;
 export type PadPart = (typeof PAD_PARTS)[number];
 
@@ -201,6 +201,7 @@ function padArt(kind: PadKind, part: PadPart, pressed: boolean): Sheet {
   if (CROSS_ARMS[part]) return cross(CROSS_ARMS[part], pressed);
   if (part === 'l3') return stick('L', 'in', pressed);
   if (part === 'r3') return stick('R', 'in', pressed);
+  if (part === 'right stick' || part === 'right stick up') return stick('R', part === 'right stick' ? null : 'up', pressed);
   return stick('L', (part.split(' ')[1] ?? null) as 'left' | 'right' | 'up' | 'down' | null, pressed);
 }
 function padWord(kind: PadKind, part: PadPart): string {
@@ -210,7 +211,7 @@ function padWord(kind: PadKind, part: PadPart): string {
   if (part === 'select' || part === 'start') return print[part][1];
   if (part === 'l3') return 'Press the left stick';
   if (part === 'r3') return 'Press the right stick';
-  return CROSS_WORDS[part] ?? part.replace('stick', 'Left stick');
+  return CROSS_WORDS[part] ?? part.replace(/^stick/, 'Left stick').replace(/^right/, 'Right');
 }
 
 /** 'xbox bottom' → ['xbox', 'bottom']. null = a key. */

@@ -135,6 +135,12 @@ describe('the next level', () => {
         expect([lose, flow.golden.kept, kept.at(-1)]).toEqual([lose, null, null]);
       }
     });
+    it('is lost by a fall that only leads back to the practice flag, too', () => {
+      const { game, flow, kept } = withIt(4);
+      Object.assign(game, { from: {}, practising: false });
+      game.die();
+      expect([flow.golden.kept, kept.at(-1), flow.rounds.round]).toEqual([null, null, 9]);
+    });
   });
 
   it('counts a broken level when it is beaten, and wears its colours until then', async () => {
@@ -194,6 +200,18 @@ describe('the next level', () => {
       const now = game.level;
       flow.choose();
       expect([prizeCount('stubborn'), game.level === now]).toEqual([0, true]);
+    });
+    it('is asked at the beginning of a try, so that up on the d-pad is free for the practice flag afterwards', async () => {
+      const game = Object.assign(fakeGame(), { world: { time: 0 }, paused: false, practising: false });
+      const flow = new Flow(game as unknown as Game);
+      game.level = { ...level(1), pieces: [saw] };
+      flow.begin({ ...newRun(), difficulty: 0.5, lessons: [] });
+      expect(flow.asks).toBe(false);
+      for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+      await answer('evolve', { ...level(1), pieces: [saw, step(1)] });
+      expect(flow.asks).toBe(true);
+      game.practising = true; expect(flow.asks).toBe(false); game.practising = false;
+      game.world.time = 3.1; expect(flow.asks).toBe(false);
     });
     it('is not there in a lesson', async () => {
       const game = fakeGame(), flow = new Flow(game as unknown as Game), lesson = { ...level(1), mapId: 'lesson-jump' };

@@ -3,7 +3,7 @@
 2D platformer in TypeScript on a plain canvas. Vite and Vitest only: no game engine, no other packages.
 
 - `npm run dev`: the game at `/`, the design system at `/design.html`
-- `npm run check`: types and tests. Must pass before every commit.
+- `npm run check`: types and tests. Must pass on GitHub before every merge into `main`: each pull request runs it. Before a commit, run the types and the tests of what you touched.
 
 ## How it fits together
 

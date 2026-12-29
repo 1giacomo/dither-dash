@@ -38,6 +38,8 @@ export class Editor {
   showRoute = true;
   /** Keep the small inspector open while playing. */
   watchPlay = false;
+  /** Paused from in here. The menu and a level that is still loading pause the game too. */
+  held = false;
   collapsed = false;
   /** The panel was last used with the mouse, so the keys belong to the level. */
   byMouse = false;
@@ -65,7 +67,7 @@ export class Editor {
     game.on('mode', mode => {
       this.settle();
       this.adding = this.mouse = this.hover = null;
-      if (mode === 'play') game.paused = false;
+      if (mode === 'play') this.held = game.paused = false;
       this.changed();
     });
   }
@@ -231,9 +233,9 @@ export class Editor {
     const run = this.solution?.run;
     return run?.length && this.showRoute && this.game.mode === 'edit' ? run[Math.min(this.game.world.tick, run.length - 1)]! : null;
   }
-  step(): void { this.game.paused = true; this.game.stepOnce(); this.changed(); }
+  step(): void { this.held = this.game.paused = true; this.game.stepOnce(); this.changed(); }
   /** Anything that makes playing different from normal. */
-  get bent(): boolean { return this.game.paused || this.game.speed !== 1 || this.game.god || this.showColliders; }
+  get bent(): boolean { return (this.held && this.game.paused) || this.game.speed !== 1 || this.game.god || this.showColliders; }
 
   get mapName(): string { return mapById(this.level.mapId).name; }
 }

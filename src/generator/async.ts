@@ -1,13 +1,15 @@
-import type { GenerateOptions, Level } from '../core/types';
+import type { GenerateOptions, Level, Vec } from '../core/types';
 import { evolve, type EvolveOptions } from './evolve';
 import { generate } from './generate';
+import { findPlace, type PlaceOptions } from './places';
 import { solve, type Solution, type SolveOptions } from './solve';
 
 /** What the page asks for. Plain data only: maps carry functions, so they travel by name. */
 export type Job =
   | { do: 'generate'; options: { mapId: string; seed: number; difficulty: number } }
   | { do: 'evolve'; level: Level; direction: 'harder' | 'easier'; seed: number; options?: EvolveOptions }
-  | { do: 'solve'; level: Level; options?: SolveOptions };
+  | { do: 'solve'; level: Level; options?: SolveOptions }
+  | { do: 'place'; level: Level; options: PlaceOptions };
 export interface Question { id: number; job: Job }
 export type Answer = { id: number; result: unknown; error?: undefined } | { id: number; error: string };
 
@@ -75,3 +77,7 @@ export const evolveAhead = (level: Level, direction: 'harder' | 'easier', seed: 
 /** Like `solve`, without freezing the picture. */
 export const solveAsync = (level: Level, options?: SolveOptions): Promise<Solution> =>
   ask({ do: 'solve', level, options }, () => solve(level, options));
+
+/** Like `findPlace`, without freezing the picture. It waits behind a level that is being prepared, never in front of one that is needed now. */
+export const placeAsync = (level: Level, options: PlaceOptions): Promise<Vec | null> =>
+  ask({ do: 'place', level, options }, () => findPlace(level, options), ahead);

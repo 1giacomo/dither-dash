@@ -6,7 +6,7 @@ import { generate, pack, type Way } from '../generator';
 import { asleep } from '../characters';
 import { MAPS, mapById } from '../maps';
 import { timeScale } from '../pieces/powers/act';
-import { createWorld, stepPieces, stepWorld } from '../sim/world';
+import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { drawWorld, type Ended } from './render';
 
@@ -34,6 +34,10 @@ export class Game implements GameApi {
   waiting: false | 'awake' | 'asleep' = false;
   /** Id of the map whose colors this level wears instead of its own. Drawing only. */
   look: string | null = null;
+  /** Where a restart begins: a moment to practice from, see practice.ts. null = at the start. */
+  from: World | null = null;
+  /** This run began there, so it is not a whole one. */
+  practising = false;
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
   private g: CanvasRenderingContext2D;
@@ -70,6 +74,7 @@ export class Game implements GameApi {
   set mode(mode) {
     if (mode === this._mode) return;
     this._mode = mode;
+    this.from = null;
     this.restart();
     this.emit('mode', mode);
   }
@@ -80,6 +85,7 @@ export class Game implements GameApi {
 
   setLevel(level: Level): void {
     this.level = level;
+    this.from = null;
     this.restart();
     this.emit('level', level);
   }
@@ -93,7 +99,8 @@ export class Game implements GameApi {
     return level;
   }
   restart(): void {
-    this.world = createWorld(this.level);
+    this.world = this.from ? cloneWorld(this.from) : createWorld(this.level);
+    this.practising = !!this.from;
     this.world.god = this._god;
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
@@ -106,9 +113,9 @@ export class Game implements GameApi {
   /** Nobody held anything before this moment: the very next press counts, also a jump. */
   freshKeys(): void { this.world.player.jumpHeld = this.stale = false; }
   stepOnce(): void { this.tick(); }
-  /** How the player got to where they are. null = they took too long to call it a way, or a power-up had to save them. */
+  /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, or they only practiced. */
   get way(): Way | null {
-    return this.keys.length < MEMORY && !this.saved ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
+    return this.keys.length < MEMORY && !this.saved && !this.practising ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
   }
 
   toLevel(clientX: number, clientY: number) {
@@ -143,6 +150,7 @@ export class Game implements GameApi {
     if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
     const playing = this.status === 'playing', input = !playing ? IDLE : this.pilot ? this.pilot(this.readInput) : this.readInput();
     const events = stepWorld(this.world, input);
+    this.emit('tick', this.world);
     if (playing && this.keys.length < MEMORY) {
       const { x, y, grounded, groundPiece } = this.world.player;
       // a jump key that was held since before the start does nothing until it is let go
