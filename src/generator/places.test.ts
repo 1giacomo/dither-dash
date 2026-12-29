@@ -6,7 +6,7 @@ import { canFetch, findPlace, generate } from './index';
 
 vi.mock('../maps', async load => (await import('./fakes')).withMaps(await load()));
 
-describe('places for a bonus', { timeout: 60_000 }, () => {
+describe('places for a bonus', () => {
   const levels = ['first-light', 'metro', 'happy-trees', 'metro'].map((id, i) => generate({ map: mapById(id), seed: 910 + i, difficulty: i / 4 }));
 
   it('nearly every level has one, also for something that takes a while to come down', () => {
