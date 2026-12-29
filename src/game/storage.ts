@@ -1,3 +1,5 @@
+import type { StorySaved } from './story/progress';
+
 /** Small things worth remembering between visits. Works without storage too (private windows). */
 const KEY = 'dither-dash';
 export interface Saved {
@@ -10,6 +12,7 @@ export interface Saved {
   /** When the next stranger turns up, and how. See encounters/often.ts. */
   meeting?: unknown;
   // every mode keeps what it needs in one field of its own
+  story?: StorySaved;
 }
 
 export function load(): Saved {
