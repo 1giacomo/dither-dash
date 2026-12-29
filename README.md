@@ -18,7 +18,8 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | Shift | Run |
 | Jump again in mid-air | Use a power-up. Hold it for the jetpack and the glider |
 | S or ↓ | Drop through thin platforms |
-| 1 2 3 | Change character |
+| 1 to 9 | Change character |
+| Q E | In the menu: the character before, the next one |
 | R | Start again |
 | N | New scenario |
 | Tab | Debug mode |
@@ -33,6 +34,7 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Left or right button (X or B), any shoulder button | Run |
 | View, Share or − | Start again |
 | Press the right stick | New scenario |
+| LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |
 
 `npm run check` runs the type checker and the tests.

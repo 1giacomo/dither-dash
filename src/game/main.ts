@@ -3,7 +3,7 @@ import './game.css';
 import { CHARACTERS } from '../characters';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
-import { MAPS } from '../maps';
+import { mapById, MAPS } from '../maps';
 import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
@@ -49,20 +49,29 @@ const begin = async () => {
   while (flow.pending) await flow.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
+const MODES = [
+  { id: 'infinite', name: 'Infinite', does: '' }, { id: 'story', name: 'Story', does: '' },
+  { id: 'gallery', name: 'Gallery', does: '', later: true }, { id: 'multiplayer', name: 'Multiplayer', does: '', later: true },
+];
 const menu = new Menu($('#menu'), {
-  characters: root => mountCharacterSelect(root, {
-    current: game.character.id,
-    onPick: c => { game.character = c; save({ character: c.id }); },
+  people: () => ({ mine: CHARACTERS, all: CHARACTERS.length }),
+  character: () => game.character,
+  characters: (root, onPick) => mountCharacterSelect(root, {
+    all: CHARACTERS, mine: () => CHARACTERS, current: game.character.id,
+    onPick: c => { game.character = c; save({ character: c.id }); onPick(c); },
   }),
-  maps: root => mountMapSelect(root, {
-    current: flow.mapId,
+  maps: (root, onPick, onLook) => mountMapSelect(root, {
+    current: flow.mapId, onLook,
     onPick: id => {
       mapChanged = id !== null && (!!flow.pending || id !== game.level.mapId);
       flow.mapId = id;
       save({ map: id });
+      onPick(mapById(id ?? game.level.mapId));
     },
   }),
-  onPlay: () => { game.mode = 'play'; void begin(); },
+  map: () => mapById(flow.mapId ?? game.level.mapId),
+  modes: MODES,
+  onMode: () => { game.mode = 'play'; void begin(); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
@@ -71,7 +80,7 @@ const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (menu.open) { if (e.code === 'Escape') closeMenu(); return; }
+  if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
   if (game.paused && flow.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;

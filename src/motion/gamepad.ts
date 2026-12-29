@@ -22,7 +22,7 @@ const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
-export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3';
+export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3' | 'l2' | 'r2';
 
 /**
  * How far the stick has to go to count, and how far back until it no longer
@@ -205,7 +205,7 @@ export class Gamepads {
       for (const b of pressed) {
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
-        else if (b === 'start' || b === 'select' || b === 'r3') this.presses.push(b);
+        else if (b === 'start' || b === 'select' || b === 'r3' || b === 'l2' || b === 'r2') this.presses.push(b);
       }
     }
     for (const index of this.pads.keys()) if (!there.has(index)) {

@@ -3,7 +3,7 @@ import { together } from './controls';
 import { Gamepads, labels, type PadState } from './gamepad';
 
 const XBOX = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
-const A = 0, B = 1, X = 2, Y = 3, RT = 7, VIEW = 8, MENU = 9, R3 = 11, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, X = 2, Y = 3, LT = 6, RT = 7, VIEW = 8, MENU = 9, R3 = 11, DOWN = 13, LEFT = 14, RIGHT = 15;
 
 /** A gamepad on the table. */
 class Fake {
@@ -132,10 +132,16 @@ describe('which gamepad', () => {
 
 describe('a gamepad in menus', () => {
   it('says every press once', () => {
-    for (const [button, what] of [[A, 'ok'], [B, 'back'], [MENU, 'start'], [VIEW, 'select'], [R3, 'r3']] as const) {
+    for (const [button, what] of [[A, 'ok'], [B, 'back'], [MENU, 'start'], [VIEW, 'select'], [R3, 'r3'], [LT, 'l2'], [RT, 'r2']] as const) {
       hold(button); expect(pads.pressed()).toEqual([what]); expect(pads.pressed()).toEqual([]);
       hold(); expect(pads.pressed()).toEqual([]);
     }
+  });
+  it('does not take running, still going on when the menu opens, for a wish for somebody else', () => {
+    hold(RT); expect(on()).toBe('run');
+    pads.release(); expect(pads.pressed()).toEqual([]);
+    expect(on()).toBe('run');
+    hold(); pads.pressed(); hold(RT); expect(pads.pressed()).toEqual(['r2']);
   });
   it('counts the very first press, which is also what makes browsers show the gamepad', () => {
     const fresh = new Fake(3); fresh.on.add(A);
