@@ -27,7 +27,7 @@ export function wallJumps(level: Level): number {
 /** `part` of `of`: the maps are shared out between files, so that they can be checked side by side. */
 export function checkLevels(difficulty: number, seeds: number, part = 0, of = 1): void {
   describe(`levels at difficulty ${difficulty}, part ${part + 1}`, () => {
-    for (const map of MAPS.filter((_, i) => i % of === part)) it(map.id, { timeout: 300_000 }, () => {
+    for (const map of MAPS.filter((_, i) => i % of === part)) it(map.id, () => {
       for (let seed = 1; seed <= seeds; seed++) {
         const level = generate({ map, seed, difficulty });
         expectGood(level);
