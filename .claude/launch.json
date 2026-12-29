@@ -140,6 +140,76 @@
       ],
       "port": 5189,
       "url": "http://127.0.0.1:5189"
+    },
+    {
+      "name": "infinite",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190,
+      "url": "http://127.0.0.1:5190"
+    },
+    {
+      "name": "story",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5191",
+        "--strictPort"
+      ],
+      "port": 5191,
+      "url": "http://127.0.0.1:5191"
+    },
+    {
+      "name": "menu",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5192",
+        "--strictPort"
+      ],
+      "port": 5192,
+      "url": "http://127.0.0.1:5192"
+    },
+    {
+      "name": "unlock",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5193",
+        "--strictPort"
+      ],
+      "port": 5193,
+      "url": "http://127.0.0.1:5193"
+    },
+    {
+      "name": "feel",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5194",
+        "--strictPort"
+      ],
+      "port": 5194,
+      "url": "http://127.0.0.1:5194"
     }
   ]
 }

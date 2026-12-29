@@ -4,6 +4,7 @@ import { evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
+import type { Mode } from './modes';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 
 /** How long to look at a death, or enjoy a win, before going on. */
@@ -11,8 +12,8 @@ const AFTER_DEATH = 650, AFTER_WIN = 1100;
 /** ms into a level after which the next map is prepared, and how far off its difficulty may be when it is needed. */
 const AHEAD = 1500, CLOSE_ENOUGH = 0.15;
 
-/** Turns single levels into a game: rounds that get harder when you win and easier when you are stuck. */
-export class Flow {
+/** The Infinite mode. Turns single levels into a game: rounds that get harder when you win and easier when you are stuck. */
+export class Flow implements Mode {
   readonly rounds = new Rounds();
   readonly effects = new Effects();
   /** null = a different map each time. */
@@ -25,27 +26,43 @@ export class Flow {
   /** The next map, built while the player is busy with this one. It takes longer than one likes to wait. */
   private ahead: { mapId: string | null; from: string; difficulty: number; level: Promise<Level> } | null = null;
   private soon: ReturnType<typeof setTimeout> | undefined;
+  /** Another mode has the game while this is false. */
+  private active = true;
 
   constructor(private game: Game, private announce: (text: string) => void = () => {}) {
     game.overlay((g, view) => {
+      if (!this.active) return;
       this.effects.draw(g, view);
       if (game.mode === 'play') drawStatus(g, { ...this.status(), edited: isEdited(game.level) });
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
     game.on('level', () => {
-      if (this.own) return;
+      if (this.own || !this.active) return;
       this.cancel();
       this.rounds.skipped();
       this.effects.clear();
       this.roundStarted = game.time;
     });
-    game.on('mode', () => { this.cancel(); this.roundStarted = game.time; });
+    game.on('mode', () => { if (!this.active) return; this.cancel(); this.roundStarted = game.time; });
+  }
+
+  enter(): void {
+    if (this.active) return;
+    this.active = true;
+    void this.skip();
+  }
+  leave(): void {
+    this.active = false;
+    this.cancel();
+    clearTimeout(this.soon);
+    this.effects.clear();
   }
 
   private status() { return { round: this.rounds.round, difficulty: this.rounds.difficulty }; }
 
   private happened(events: SimEvent[]): void {
+    if (!this.active) return;
     this.effects.sim(events, this.game.character, this.game.time);
     if (this.game.mode !== 'play' || this.pending) return; // another level is on its way already
     const edited = isEdited(this.game.level);
