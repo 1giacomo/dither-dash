@@ -73,12 +73,32 @@ const WHO: Record<string, string> = {
   cache: 'Chest. Remembers everything, hands you something else.',
   brick: 'Brick. Not responding since the last update.',
   draft: 'Sheet of paper, version 47. Flies when it jumps.',
+  bare: 'Skeleton rabbit. Its ears hop a moment later.',
+  trace: 'Skeleton giraffe. One bone in its neck is missing.',
+  retry: 'Skeleton cat. Falls apart, then tries again.',
+  fetch: 'Skeleton dog. Brings back a bone. Whose?',
+  tar: 'Dinosaur skeleton. Sometimes put together wrong.',
+  phish: 'Fish bones. Looks trustworthy. Has an offer.',
+  daemon: 'Ghost fox. Runs in the background.',
+  bit: 'Snake from an old phone. Grows until it bites itself.',
+  sprite: 'Arcade crab. Only ever had two pictures.',
+  tty: 'Cat made of text. Somebody is still typing.',
+  pop: 'Balloon dog. The air goes where it likes.',
+  cron: 'Wind-up frog. Runs down, then winds itself up.',
+  patch: 'Rag elephant. Its patches keep changing.',
+  freeze: 'Penguin in an ice cube. Not responding.',
+  zed: 'Zombie hamster. One arm walks by itself.',
+  wrap: 'Mummy duck. Comes undone at every corner.',
+  bot: 'Sheep. Says it’s not a robot.',
+  graph: 'Bear made of stars. Some lines lead to the wrong one.',
 };
 /** The groups on the page, in this order. Within a group: the order given here. */
 const GROUPS: { title: string; ids: string[] }[] = [
   { title: 'In the game', ids: CREATURES.map(c => c.id) },
-  { title: 'New: no animals', ids: ['java', 'kernel', 'socket', 'burn', 'cursor', 'caps', 'toast', 'cache', 'float', 'draft', 'volt', 'cookie', 'tick', 'brick', 'pin', 'floppy'] },
-  { title: 'Last round', ids: ['undo', 'rex', 'cloud', 'tilt', 'meg', 'swipe', 'zip', 'crawl', 'fork', 'paste', 'boot', 'debug', 'skew', 'mono', 'byte', 'ping', 'beta', 'hang', 'sync', 'root'] },
+  { title: 'New: skeletons', ids: ['bare', 'trace', 'retry', 'fetch', 'tar', 'phish'] },
+  { title: 'New: ghosts, games and other variants', ids: ['daemon', 'bit', 'sprite', 'tty', 'pop', 'cron', 'patch', 'freeze', 'zed', 'wrap', 'bot', 'graph'] },
+  { title: 'No animals', ids: ['java', 'kernel', 'socket', 'burn', 'cursor', 'caps', 'toast', 'cache', 'float', 'draft', 'volt', 'cookie', 'tick', 'brick', 'pin', 'floppy'] },
+  { title: 'More animals', ids: ['undo', 'rex', 'cloud', 'tilt', 'meg', 'swipe', 'zip', 'crawl', 'fork', 'paste', 'boot', 'debug', 'skew', 'mono', 'byte', 'ping', 'beta', 'hang', 'sync', 'root'] },
 ];
 const grouped = new Set(GROUPS.flatMap(g => g.ids));
 GROUPS.push({ title: 'Earlier ideas', ids: Object.values(cast).map(c => c.id).filter(id => !grouped.has(id)) });
