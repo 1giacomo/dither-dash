@@ -126,6 +126,8 @@ function reroute(board: Board, run: Run, rng: Rng, way: Way): Run | null {
     if (keep && !isOpen(level, way)) return clear(board, way, keep);
     board.reset(before);
   }
+  // the last try at building one may have left things behind
+  board.reset(before);
   return null;
 }
 

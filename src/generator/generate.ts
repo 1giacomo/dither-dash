@@ -30,6 +30,8 @@ const atLeast = (difficulty: number): number => (difficulty < 0.2 ? 0 : 0.35 * a
 const DRAFTS = 2;
 /** Ideas for things that take several pieces, for one level. Most come to nothing, and nobody likes to wait. */
 const BUDGET = 60;
+/** Drafts that may be about such a thing. The rest are for plain ones, so that there is always something to choose from. */
+const STUNT_DRAFTS = 12;
 /** A first draft this interesting needs no second one to compare with. */
 const goodEnough = (difficulty: number): number => 8 + 3 * difficulty;
 /** States a check may cost. Enough for anything a person would enjoy. */
@@ -50,7 +52,7 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
   // Most levels are about something that takes several pieces at once. It can take a while to come up with one.
   const budget = { ideas: rng.chance(0.55 + 0.35 * difficulty) ? BUDGET : 0 };
   for (let attempt = 0; attempt < 24; attempt++) {
-    const { start, goal } = ends(map, rng), stunts = budget.ideas > 0 ? (difficulty > 0.6 && rng.chance(0.3) ? 2 : 1) : 0;
+    const { start, goal } = ends(map, rng), stunts = budget.ideas > 0 && attempt < STUNT_DRAFTS ? (difficulty > 0.6 && rng.chance(0.3) ? 2 : 1) : 0;
     const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: [] }, new Rng(rng.int(0, 0xffffffff)), attempt, stunts, budget);
     if (draft) drafts.push(draft);
     if (stunts && !draft?.teams.length) continue;
@@ -59,7 +61,7 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
     const best = drafts.shift()!, level = finish(best, rng);
     if (level && (level.teams || dangerOf(level) >= atLeast(difficulty))) return level;
     // too little of the trouble stayed: only good enough when nothing better comes along
-    if (level && tame.push(level) >= 3 && budget.ideas <= 0) break;
+    if (level && tame.push(level) >= 3 && (budget.ideas <= 0 || attempt >= STUNT_DRAFTS)) break;
   }
   if (!tame.length && drafts[0]) tame.push(...[finish(drafts[0], rng)].filter(l => l !== null));
   return tame.sort((a, b) => dangerOf(b) - dangerOf(a))[0] ?? simplest({ map, seed, difficulty }, rng);

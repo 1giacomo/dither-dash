@@ -36,6 +36,7 @@ export class Game implements GameApi {
   private keys: InputFrame[] = [];
   private went: Vec[] = [];
   private used = new Set<number>();
+  private stale = true;
   /** How torn the picture is. Jumps up on death, then settles. */
   private tear = 0;
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -80,7 +81,7 @@ export class Game implements GameApi {
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
     this.ended = null;
-    this.keys = []; this.went = []; this.used.clear();
+    this.keys = []; this.went = []; this.used.clear(); this.stale = true;
     this.owed = 0;
     this.setStatus('playing');
   }
@@ -124,7 +125,9 @@ export class Game implements GameApi {
     const events = stepWorld(this.world, input);
     if (playing && this.keys.length < MEMORY) {
       const { x, y, grounded, groundPiece } = this.world.player;
-      this.keys.push({ ...input });
+      // a jump key that was held since before the start does nothing until it is let go
+      this.stale &&= input.jump;
+      this.keys.push({ ...input, jump: input.jump && !this.stale });
       this.went.push({ x, y });
       if (grounded && groundPiece) this.used.add(groundPiece);
     }

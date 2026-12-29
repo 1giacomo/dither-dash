@@ -288,8 +288,8 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     for (let t = 0; t < hint.length; t += HOLD) {
       const w = cloneWorld(last.world), q = w.player, frames = hint.slice(t, t + HOLD);
       if (look) { look(q.x, q.y); w.base = first.base; }
-      for (const input of frames) stepWorld(w, input);
-      if (q.dead || q.finished || (where && !where(q.x, q.y))) break;
+      const jumped = frames.map(input => stepWorld(w, input)).some(events => events.some(e => e.type === 'walljump'));
+      if (q.dead || q.finished || (jumped && !walls) || (where && !where(q.x, q.y))) break;
       last = { world: w, parent: last, input: IDLE, frames, release: false, ticks: frames.length };
       visited.add(bucket(w));
       heap.push(last, w.tick + GREED * compass.of(q, w.tick));
@@ -311,10 +311,12 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       let ticks = 0;
       if (release) { stepWorld(w, RELEASE[(input.right ? 1 : 0) - (input.left ? 1 : 0) + 1]!); ticks++; }
       const wasGrounded = q.grounded && !input.jump;
-      let done = false, onWall = wallOf(q);
+      let done = false, onWall = wallOf(q), climbed = false;
       while (ticks < HOLD && !q.dead && !q.finished) {
         const events = stepWorld(w, input);
         ticks++;
+        // a jump pressed a moment too early can still turn into one off a wall
+        if (!walls && events.some(e => e.type === 'walljump')) { climbed = true; break; }
         if (!q.dead && arrived(w, events)) { done = true; break; }
         // decide again the moment the feet touch or leave something, or a wall comes within reach
         if (q.grounded !== wasGrounded) break;
@@ -323,6 +325,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
         onWall = now;
       }
       explored++;
+      if (climbed) continue;
       if (done) return { solved: true, inputs: [...prefix, ...unwind({ world: w, parent: node, input, release, ticks })], path: [], explored, closest: [], end: { x: q.x, y: q.y } };
       if (q.dead || q.finished || w.tick > MAX_TICKS || (where && !where(q.x, q.y))) continue;
       const key = bucket(w);
