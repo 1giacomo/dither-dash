@@ -12,6 +12,10 @@ export interface Saved {
   /** When the next stranger turns up, and how. See encounters/often.ts. */
   meeting?: unknown;
   // every mode keeps what it needs in one field of its own
+  /** The run of Infinite, to go on with. See run.ts. */
+  infinite?: unknown;
+  /** What has been won, and how often. See prizes.ts. */
+  prizes?: Partial<Record<string, number>>;
   story?: StorySaved;
 }
 

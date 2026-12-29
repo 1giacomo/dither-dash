@@ -28,6 +28,8 @@ export interface EvolveOptions {
   sky?: boolean;
   /** How the player got through last time. New trouble belongs there, not where nobody goes. */
   went?: Way;
+  /** Easier: which kind of help is wanted, something to stand on or less that hurts. The other kind comes when there is no such help. Left out: what fits the deaths. */
+  help?: 'support' | 'less';
 }
 
 /** More pieces than this and the screen gets unreadable. */
@@ -58,7 +60,7 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const before = [...next.pieces], walls = climbs(difficulty) || !beatable(next, false);
   const { teams = [] } = next;
   delete next.proof;
-  let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? []) : null, closed = false;
+  let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? [], options.help) : null, closed = false;
   if (!end && options.sky && options.close) {
     end = closeSky(board, run, rng, options.close, pickTheme(rng, difficulty), CROWDED - board.pieces.length);
     closed = !!end;
@@ -336,7 +338,7 @@ const nastier: Change = (board, run, rng) => {
 /** How far away a death still says something about a piece. */
 const NEARBY = 14;
 
-function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): Run {
+function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[], kind?: EvolveOptions['help']): Run {
   const falls = deaths.filter(d => d.y > HEIGHT - 3 * TILE).length;
   const blame = suspects(board, run, deaths);
   const fell = falls * 2 > deaths.length;
@@ -351,7 +353,7 @@ function easier(board: Board, run: Run, rng: Rng, deaths: readonly Vec[]): Run {
     return !!after;
   };
   // falling: something to land on. Killed: take away what did it.
-  if (fell || (!deaths.length && !blame.length)) { if (!support()) remove(); }
+  if (kind ? kind === 'support' : fell || (!deaths.length && !blame.length)) { if (!support()) remove(); }
   else if (!remove()) support();
   return run;
 }

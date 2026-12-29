@@ -15,18 +15,55 @@ export interface Next {
   sky?: boolean;
   /** How the player got through: new trouble belongs there. */
   went?: Way;
+  /** Further than in any run before, for the first time in this one. */
+  record?: boolean;
 }
 
-/** The score of one sitting, and what should come next. Knows nothing about the screen. */
+/** Where a run stands. */
+export interface Standing {
+  round: number;
+  /** The furthest round of all runs. */
+  best: number;
+  /** This run is the furthest one, and it has been celebrated. */
+  record: boolean;
+  difficulty: number;
+}
+/** Where a new run begins, for somebody whose best is this. */
+export const START = 0.2;
+export const newRun = (best = 1): Standing => ({ round: 1, best, record: false, difficulty: START });
+
+/** How far this run has come, and what should come next. Knows nothing about the screen. */
 export class Rounds {
   round = 1;
+  best = 1;
+  record = false;
   /** Deaths in this round, and since the beginning. */
   deaths = 0;
   totalDeaths = 0;
 
   private habits = new Habits();
 
-  constructor(private director = new Director()) {}
+  constructor(private director = new Director(START)) {}
+
+  /** Another run, or the one from last time. */
+  begin({ round, best, record, difficulty }: Standing): void {
+    this.round = round; this.best = Math.max(best, round); this.record = record;
+    this.deaths = this.totalDeaths = 0;
+    this.habits.forget();
+    this.director = new Director(difficulty);
+  }
+  get standing(): Standing { return { round: this.round, best: this.best, record: this.record, difficulty: this.difficulty }; }
+
+  /** One round further. Says so when it is a new record. Whoever has never played has none to break. */
+  private further(): { record?: boolean } {
+    this.round++;
+    this.deaths = 0;
+    if (this.round <= this.best) return {};
+    const news = !this.record && this.best > 1;
+    this.record = true;
+    this.best = this.round;
+    return news ? { record: true } : {};
+  }
 
   get difficulty(): number { return this.director.difficulty; }
   /** Where the player died on this level, so help can be put in the right place. */
@@ -39,11 +76,15 @@ export class Rounds {
   won(seconds: number, edited = false, run?: { way: Way; level: Level }): Next {
     if (edited) return { level: 'same', difficulty: this.difficulty };
     const { difficulty, fresh } = this.director.won(seconds);
-    this.round++;
-    this.deaths = 0;
+    const record = this.further();
     const why = run && this.habits.won(run.way, run.level);
     if (fresh) this.habits.forget();
-    return fresh ? { level: 'new', difficulty } : { level: 'harder', difficulty, ...(run ? { went: run.way } : {}), ...(why ? { close: run.way, why, sky: why === 'over' } : {}) };
+    return fresh ? { level: 'new', difficulty, ...record } : { level: 'harder', difficulty, ...record, ...(run ? { went: run.way } : {}), ...(why ? { close: run.way, why, sky: why === 'over' } : {}) };
+  }
+  /** A lesson is a round like any other, but says nothing about how hard the levels should be. */
+  learned(): Next {
+    this.director.restart();
+    return { level: 'new', difficulty: this.difficulty, ...this.further() };
   }
 
   died(at: Vec, edited = false): Next {
@@ -60,6 +101,8 @@ export class Rounds {
     this.habits.forget();
     this.director.restart();
   }
+  /** Another kind of help, or none: the difficulty is the one that belongs to it. */
+  chose(difficulty: number): void { this.director.difficulty = difficulty; this.director.changed(); }
   /** The level looks different now. */
   changed(): void { this.director.changed(); }
 }
