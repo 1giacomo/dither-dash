@@ -22,6 +22,18 @@ A portal is never decoration. One that is not the way on is left out (`dropDoors
 - `habits.ts` remembers how the player got through. The same way twice is a habit. A way much shorter than the one the engine had in mind is a shortcut.
 - `evolve(…, { close: way })` answers: it first makes sure that there is another way (the planned one, one the solver finds elsewhere, or a newly built one), and then closes the player's (`block.ts`).
 - When that does not work out, the level just gets harder, and the next win is another chance.
+- Most of the new trouble stands where the player went last time (`went`), not where the engine would go.
+
+## Over the top
+
+Nothing stops a player above the screen, and nothing can be built there. So who flies over everything needs an answer of their own:
+
+- `over.ts` measures a way: how much of it had nothing above it, how much was outside the picture, and how many hazards were just passed over. `isOver` says whether a player would call that flying over it all.
+- `habits.ts` remembers it, on other maps too. The usual answer is new trouble along the real way.
+- Only after three of the last five wins went over the top, `sky.ts` closes the sky: a fence to go below, or a ceiling. It tries a few places and takes the most interesting one where a way below is there or can be built, and where the solver no longer gets over everything.
+- The sky opens again after three rounds (`SKY_STAYS`), and then stays open for at least five wins.
+
+Pieces with `sky` in their definition hang from the top edge and go on far above it. The generator never picks them for anything else.
 
 ## Power-ups
 
@@ -41,7 +53,7 @@ Whoever gets one keeps it for at least five rounds (`STAYS` in `evolve.ts`), so 
 | `proof` | Keys that win. `solve` tries them first, because a combination is hard to find from nothing |
 | `teams` | Ids of pieces that only work together |
 | `closed` | How many ways have been closed |
-| `rounds` of a piece | Power-ups only: how many rounds have been won since it came |
+| `rounds` of a piece | Power-ups and what closes the sky: how many rounds have been won since it came |
 
 All of this is only a head start. A proof counts when the real physics confirm it.
 

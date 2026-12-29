@@ -10,7 +10,11 @@ export interface Next {
   difficulty: number;
   /** The player went this way once too often, or around the interesting part: the engine should close it. */
   close?: Way;
-  why?: 'again' | 'shortcut';
+  why?: 'over' | 'again' | 'shortcut';
+  /** They keep flying over everything: the engine should close the sky. */
+  sky?: boolean;
+  /** How the player got through: new trouble belongs there. */
+  went?: Way;
 }
 
 /** The score of one sitting, and what should come next. Knows nothing about the screen. */
@@ -39,7 +43,7 @@ export class Rounds {
     this.deaths = 0;
     const why = run && this.habits.won(run.way, run.level);
     if (fresh) this.habits.forget();
-    return fresh ? { level: 'new', difficulty } : { level: 'harder', difficulty, ...(why ? { close: run.way, why } : {}) };
+    return fresh ? { level: 'new', difficulty } : { level: 'harder', difficulty, ...(run ? { went: run.way } : {}), ...(why ? { close: run.way, why, sky: why === 'over' } : {}) };
   }
 
   died(at: Vec, edited = false): Next {
@@ -74,6 +78,8 @@ export function changes(before: Level, after: Level): { added: Piece[]; removed:
 
 /** One short line about a change, for the message above the level. */
 export function describeChange(before: Level, after: Level, direction: 'harder' | 'easier', why?: Next['why']): string {
+  const sky = (l: Level) => l.pieces.some(p => pieceDef(p.type).sky);
+  if (sky(before) !== sky(after)) return sky(after) ? 'No way over the top' : 'The sky is open again';
   if ((after.closed ?? 0) > (before.closed ?? 0)) return why === 'shortcut' ? 'Shortcut closed' : 'Same way again? Closed';
   const { added: all, removed } = changes(before, after);
   // a power-up that only moved a little is still the same one

@@ -9,9 +9,10 @@ import { beatable, care, check, DETOUR_STATES, dropDoors, plugsFor, safety, STAT
 import { canUseIt, isPower, offerPower, usingIt } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
+import { closeSky, openSky } from './sky';
 import { replay, solve, track } from './solve';
-import { pack } from './tape';
-import { isPlain, leads, LOOSE, pickTheme, type Theme } from './theme';
+import { pack, unpack } from './tape';
+import { isPlain, isSky, leads, LOOSE, pickTheme, type Theme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
 import { climbs } from './walls';
 import { along, boxAt, NEXT_TO, sameWay, stretch } from './ways';
@@ -23,6 +24,10 @@ export interface EvolveOptions {
   difficulty?: number;
   /** A way the player should not get to take again. Closed if another one can be kept or made. */
   close?: Way;
+  /** They keep going over everything: close the sky as well, for a few rounds. */
+  sky?: boolean;
+  /** How the player got through last time. New trouble belongs there, not where nobody goes. */
+  went?: Way;
 }
 
 /** More pieces than this and the screen gets unreadable. */
@@ -41,7 +46,10 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const powers = all.filter(p => p.origin === 'edited' || direction === 'easier' || (p.rounds ?? 0) + 1 < STAYS || rng.chance(STAYS_ON));
   board.away = powers;
   board.reset(next.pieces.filter(p => !isPower(p)));
+  // Nothing hangs from the sky for long, as long as the level works without it
+  const closedSky = [...board.pieces], opened = openSky(board);
   let run = proof(next, difficulty);
+  if (!run && opened) { board.reset(closedSky); run = proof(next, difficulty); }
   // Somebody built this one around a power-up. Whatever makes it work without would take away what it is about
   if (!run && all.length && solve(level).solved) return structuredClone(level);
   // Not beatable at all, which only happens to edited levels: that comes first.
@@ -51,12 +59,16 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   const { teams = [] } = next;
   delete next.proof;
   let end = direction === 'easier' ? easier(board, run, rng, options.deaths ?? []) : null, closed = false;
+  if (!end && options.sky && options.close) {
+    end = closeSky(board, run, rng, options.close, pickTheme(rng, difficulty), CROWDED - board.pieces.length);
+    closed = !!end;
+  }
   if (!end && options.close) {
     end = reroute(board, run, rng, options.close, powers);
     closed = !!end;
-    if (closed) next.closed = (next.closed ?? 0) + 1;
   }
-  end ??= harder(board, run, rng, lureOf(level, powers, kept(next, run), climbs(difficulty)));
+  if (closed) next.closed = (next.closed ?? 0) + 1;
+  end ??= harder(board, run, rng, options.went, lureOf(level, powers, kept(next, run), climbs(difficulty)));
   const together = teams.length ? stillNeeded(next, teams, end.inputs) : [];
   end = dropDoors(board, end, replay(next, end.inputs, safety(difficulty)) ? safety(difficulty) : 0, together.flat());
   // the last word: a proof that starts from nothing, unless the way is a special one
@@ -65,7 +77,7 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   next.proof = pack(end.inputs);
   // From here on only power-ups change. What has to win with them lying there: the runs that win without
   let runs: readonly InputFrame[][] = winningRuns(next, walls) ?? [end.inputs];
-  if (direction === 'harder') for (const p of powers) if (p.origin !== 'edited') p.rounds = (p.rounds ?? 0) + 1;
+  if (direction === 'harder') for (const p of [...powers, ...board.pieces.filter(p => isSky(p) && level.pieces.some(q => q.id === p.id && isSky(q)))]) if (p.origin !== 'edited') p.rounds = (p.rounds ?? 0) + 1;
   const back = putBack(board, powers, runs, { margin: kept(next, end), walls: climbs(difficulty), ...(closed ? { closed: options.close! } : {}) });
   if (back !== runs) next.proof = pack((runs = back)[0]!);
   if (placed && !runs.every(r => replay(next, r)) && !solve(next).solved) return structuredClone(level);
@@ -170,11 +182,11 @@ const kept = (level: Level, run: Pick<Run, 'inputs'>): number =>
 // ── Harder ────────────────────────────────────────────────────────────────
 
 type Change = (board: Board, run: Run, rng: Rng) => Run | null;
-/** How much of the new trouble goes where the power-up leads. */
-const LURED = 0.5;
+/** How much of the new trouble goes where the power-up leads, and how much of the rest where the player went. */
+const LURED = 0.5, REALLY = 0.75;
 
-function harder(board: Board, run: Run, rng: Rng, lure: Lure | null): Run {
-  const { difficulty } = board.level;
+function harder(board: Board, run: Run, rng: Rng, went: Way | undefined, lure: Lure | null): Run {
+  const { difficulty } = board.level, seen = went?.path.filter(v => v.y > 0) ?? [];
   const theme = pickTheme(rng, difficulty), known = (role: string) => {
     const used = new Set(board.pieces.map(p => p.type));
     return LOOSE.filter(d => d.role === role && used.has(d.type));
@@ -185,7 +197,9 @@ function harder(board: Board, run: Run, rng: Rng, lure: Lure | null): Run {
     if (b.pieces.length >= CROWDED) return null;
     const few = defs.filter(d => b.pieces.filter(p => p.type === d.type).length < 4);
     const there = lure && g.chance(LURED) ? lure : null, margin = kept(b.level, r);
-    const found = placeTrouble(b, few, g, { difficulty, ...r, ...(there ? { path: there.path } : {}), blocking });
+    // otherwise mostly where the player really goes. Above the screen there is no room for anything
+    const real = !there && seen.length > 20 && g.chance(REALLY) ? { inputs: unpack(went!.keys ?? []), path: seen } : {};
+    const found = placeTrouble(b, few, g, { difficulty, ...r, ...(there ? { path: there.path } : real), blocking });
     if (!found) return null;
     b.add(found.piece);
     // in the way of the power-up, but not so that it is of no use any more
@@ -233,6 +247,8 @@ function reroute(board: Board, run: Run, rng: Rng, way: Way, powers: readonly Pi
       keep = plug(board, rng, way, keep, { difficulty, margin: replay(level, keep.inputs, margin) ? margin : 0, plugs });
     }
     board.reset(before);
+    // the first way that can be kept is nearly always the one it works with, and nobody likes to wait
+    if (second) break;
   }
   // the last try at building one may have left things behind
   board.reset(second?.pieces ?? before);
@@ -254,6 +270,9 @@ function clear(board: Board, way: Way, keep: Run, powers: readonly Piece[]): Run
   return keep;
 }
 
+/** Ways to build before giving up. Where the first two come to nothing, the others do too. */
+const BUILT = 2;
+
 /** Other ways to the goal, one after the other. Whatever has to be built for one is on the board when it comes. */
 function* ways(board: Board, run: Run, rng: Rng, way: Way, theme: Theme, margin: number): Generator<Run> {
   const { level } = board, { difficulty } = level, before = [...board.pieces];
@@ -264,7 +283,7 @@ function* ways(board: Board, run: Run, rng: Rng, way: Way, theme: Theme, margin:
     if (found.solved) { yield found; break; }
   }
   // something new: sometimes a trick that takes several pieces
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < BUILT; i++) {
     board.reset(before);
     const where = without(...rng.pick<[number, number]>([[0.2, 0.8], [0.3, 0.7], [0.4, 0.6]])), room = CROWDED + 2 - board.pieces.length;
     if (room < 2) board.reset(before.filter(p => p.origin === 'edited' || pieceDef(p.type).role === 'support'));
@@ -294,7 +313,7 @@ const nastier: Change = (board, run, rng) => {
   const { difficulty } = board.level, old = rng.pick(board.pieces.length ? board.pieces : [null]);
   if (!old || old.origin === 'edited' || board.level.teams?.some(t => t.includes(old.id))) return null;
   const was = pieceDef(old.type);
-  if (was.home) return null;
+  if (was.home || was.sky) return null;
   const defs = LOOSE.filter(d => {
     if (d.role !== was.role || d.type === was.type || leads(d) || d.danger <= was.danger || d.danger > was.danger + 0.5 || d.needsSurface !== was.needsSurface) return false;
     const { min, max } = sizeRange(d, old.rot);

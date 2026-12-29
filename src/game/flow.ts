@@ -81,7 +81,7 @@ export class Flow implements Mode {
         void this.after(AFTER_WIN, () => {
           this.roundStarted = this.game.time;
           if (next.level === 'same') return null;
-          return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty, next.close);
+          return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty, next);
         }, 'harder', next.why);
       }
     }
@@ -106,8 +106,8 @@ export class Flow implements Mode {
     this.lookAhead();
   }
 
-  private change(direction: 'harder' | 'easier', difficulty: number, close?: Next['close']): Promise<Level> {
-    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(close ? { close } : {}) });
+  private change(direction: 'harder' | 'easier', difficulty: number, { close, went, sky }: Partial<Next> = {}): Promise<Level> {
+    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(went ? { went } : {}), ...(close ? { close, sky: !!sky } : {}) });
   }
   private fresh(difficulty: number): Promise<Level> {
     const { ahead } = this;
