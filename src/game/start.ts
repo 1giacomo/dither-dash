@@ -32,8 +32,10 @@ export class Start {
   open(): void {
     const { title, flow, chosen, cast } = this.o, { run } = this;
     // the level of last time does not work any more: the round and the difficulty still count
-    if (run) title.open({ kind: 'back', round: run.round, level: run.level ?? this.level() });
-    else title.open({ kind: 'demo', levels: this.first ? lessonLevels() : readyLevels(flow.mapId), cast: chosen ? [chosen] : cast() });
+    if (run) {
+      title.open({ kind: 'back', round: run.round, level: run.level ?? this.level() });
+      flow.dress(run.twist);
+    } else title.open({ kind: 'demo', levels: this.first ? lessonLevels() : readyLevels(flow.mapId), cast: chosen ? [chosen] : cast() });
   }
   private level(): Level { return readyLevels(this.o.flow.mapId)[0]!; }
 

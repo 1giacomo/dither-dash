@@ -34,7 +34,7 @@ function page(saved: unknown, o: { first?: boolean; chosen?: CharacterDef } = {}
   start.open();
   return { game, flow, title, start, kept, picked };
 }
-const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [], golden: 2 };
+const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [], golden: 2, twist: null };
 
 describe('opening the page', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -103,7 +103,7 @@ describe('what was remembered', () => {
   });
   it('is mended where it can be', () => {
     expect(readRun({ round: 9.7, best: 3, difficulty: 0.5, record: 'yes', level: 'x', lessons: ['wall', 'fly', 'run'], golden: 99 }))
-      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'], golden: null });
+      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'], golden: null, twist: null });
     expect(readRun({ ...run, level: { mapId: 'pyramids', pieces: 'none', proof: [1, 2] } })!.level).toBeNull();
   });
 });

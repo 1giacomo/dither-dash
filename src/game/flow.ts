@@ -10,6 +10,7 @@ import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 import type { Run } from './run';
+import { twistFor, type Twist } from './twist';
 
 /** How long to look at a death, or enjoy a win or a record, before going on. */
 const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
@@ -31,6 +32,8 @@ export class Flow {
   readonly golden = new Golden();
   /** null = a different map each time. */
   mapId: string | null = null;
+  /** What is odd about this level, until it is beaten. */
+  private twist: Twist | null = null;
   private roundStarted = 0;
   private turn = 0;
   private own = false;
@@ -58,6 +61,7 @@ export class Flow {
       this.cancel();
       this.rounds.skipped();
       this.golden.resume(null);
+      this.dress(null);
       this.effects.clear();
       this.roundStarted = game.time;
       this.remember();
@@ -72,6 +76,7 @@ export class Flow {
     this.rounds.begin(run);
     this.lessons = [...run.lessons];
     this.golden.resume(run.golden ?? null);
+    this.dress(run.twist);
     this.roundStarted = this.game.time;
     this.remember();
     this.lookAhead();
@@ -81,9 +86,15 @@ export class Flow {
     this.cancel();
     clearTimeout(this.soon);
     this.active = false;
+    this.dress(null);
+  }
+  /** Something odd about the level that is on the screen, or nothing. */
+  dress(twist: Twist | null = null): void {
+    this.twist = twist;
+    this.game.look = twist?.kind === 'broken' ? twist.look : null;
   }
   /** The run so far. */
-  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons, golden: this.golden.kept }; }
+  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons, golden: this.golden.kept, twist: this.twist }; }
   /** What somebody is building in debug mode is not part of the run. */
   private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
@@ -106,6 +117,7 @@ export class Flow {
           const all = prizeCount('golden');
           news.unshift(all > 1 ? `${all} golden pixels` : 'The golden pixel is yours');
         }
+        if (!edited && this.twist?.kind === 'broken') winPrize('broken');
         if (news.length) this.effects.celebrate(this.game.time);
         this.say(edited ? 'It can be beaten' : news.join(', ') || 'Made it');
         this.remember();
@@ -184,7 +196,9 @@ export class Flow {
     this.game.setLevel(level);
     this.own = false;
     this.rounds.changed();
-    this.golden.arrive(level, this.rounds.round, !lessonOf(level.mapId));
+    const lesson = !!lessonOf(level.mapId);
+    this.golden.arrive(level, this.rounds.round, !lesson);
+    if (direction === 'harder') this.dress(lesson ? null : twistFor(level, this.rounds.round));
     const now = this.game.time;
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
@@ -194,7 +208,11 @@ export class Flow {
     } else {
       this.effects.wipe(now);
       // lessons get by without words
-      if (lessonOf(level.mapId)) this.effects.hush(); else this.say(mapById(level.mapId).name);
+      if (lesson) this.effects.hush(); else this.say(mapById(level.mapId).name);
+    }
+    if (direction === 'harder' && this.twist) {
+      this.game.tear = 1;
+      this.say('Something is wrong');
     }
     this.remember();
   }

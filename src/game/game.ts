@@ -32,6 +32,8 @@ export class Game implements GameApi {
   pilot: ((own: () => InputFrame) => InputFrame) | null = null;
   /** The level has not begun: the character stands or sleeps at the start, and nothing moves until this is false again. */
   waiting: false | 'awake' | 'asleep' = false;
+  /** Id of the map whose colors this level wears instead of its own. Drawing only. */
+  look: string | null = null;
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
   private g: CanvasRenderingContext2D;
@@ -51,7 +53,7 @@ export class Game implements GameApi {
   /** A shield or a save point kept them alive. Nobody can count on going that way again. */
   private saved = false;
   /** How torn the picture is. Jumps up on death, then settles. */
-  private tear = 0;
+  tear = 0;
   private quiet = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, readonly readInput: () => InputFrame, level?: Level) {
@@ -172,7 +174,7 @@ export class Game implements GameApi {
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
     const view: View = { time: this.time, calm: this.calm };
-    drawWorld(this.g, this.world, this.waiting ? resting(this.character, this.waiting) : this.character, view, { underlays: this.underlays, ended: this.ended });
+    drawWorld(this.g, this.world, this.waiting ? resting(this.character, this.waiting) : this.character, view, { underlays: this.underlays, ended: this.ended, theme: this.look === null ? null : mapById(this.look).theme });
     if (!view.calm) glitch(this.g, this.tear, this.time);
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };

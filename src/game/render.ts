@@ -3,7 +3,7 @@ import { HEIGHT, PLAYER_H, TILE, WIDTH } from '../core/constants';
 import type { CharacterDef, MapDef, Tile, View, World } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
-import { setTheme, T } from '../design/theme';
+import { setTheme, T, type Theme } from '../design/theme';
 import { drawBase, mapById } from '../maps';
 import { isFrozen } from '../pieces/powers/act';
 import { drawFrost, drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
@@ -19,10 +19,11 @@ const picture = (paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElemen
   return canvas;
 };
 
-/** Backdrop and ground never change, so they are painted once per map. */
+/** Backdrop and ground never change, so they are painted once per map and theme. */
 function stillOf(map: MapDef): Still {
-  let done = stills.get(map.id);
-  if (!done) stills.set(map.id, done = { backdrop: picture(g => map.backdrop(g)), base: picture(g => drawBase(g, map)) });
+  const key = `${map.id} ${T.id}`;
+  let done = stills.get(key);
+  if (!done) stills.set(key, done = { backdrop: picture(g => map.backdrop(g)), base: picture(g => drawBase(g, map)) });
   return done;
 }
 
@@ -59,15 +60,17 @@ interface Extras {
   /** Drawn on the scenery, behind everything one can touch. */
   underlays?: Iterable<(g: CanvasRenderingContext2D, view: View) => void>;
   ended?: Ended | null;
+  /** Colors of another world instead of the map's own. */
+  theme?: Theme | null;
 }
 
 export function drawWorld(
   g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View,
-  { underlays = [], ended = null }: Extras = {},
+  { underlays = [], ended = null, theme = null }: Extras = {},
 ): void {
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
   const map = mapById(world.level.mapId);
-  setTheme(map.theme);
+  setTheme(theme ?? map.theme);
   const { backdrop, base } = stillOf(map);
   g.drawImage(backdrop, 0, 0);
   if (map.scene) isolated(() => map.scene!(g, view));

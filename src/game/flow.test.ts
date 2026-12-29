@@ -136,6 +136,19 @@ describe('the next level', () => {
     });
   });
 
+  it('counts a broken level when it is beaten, and wears its colours until then', async () => {
+    forgetPrizes();
+    const game = fakeGame() as ReturnType<typeof fakeGame> & { look?: string | null }, flow = new Flow(game as unknown as Game);
+    flow.begin({ ...newRun(), lessons: [], twist: { kind: 'broken', look: 'pyramids' } });
+    game.die();
+    await vi.advanceTimersByTimeAsync(700);
+    expect([game.look, flow.run.twist?.kind, prizeCount('broken')]).toEqual(['pyramids', 'broken', 0]);
+    game.win({ path: [] });
+    ready.at(-1)!(level(1));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect([game.look, flow.run.twist, prizeCount('broken')]).toEqual([null, null, 1]);
+  });
+
   it('builds the map after all when preparing it failed', async () => {
     const { game, flow } = start();
     void flow.skip();
