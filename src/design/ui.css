@@ -42,4 +42,10 @@ h1, h2, h3, p { margin: 0; }
 .hint { color: var(--dim); font-size: 12px; text-wrap: pretty; }
 .hint.error { color: var(--error); }
 
+/* Pictures of keys and buttons, from caps.ts. --cap is how many CSS pixels one of theirs takes. */
+.cap { display: inline-block; vertical-align: middle; font: inherit; }
+.cap canvas { display: block; width: calc(var(--w) * var(--cap, 2) * 1px); height: auto; image-rendering: pixelated; background: none; }
+/* for screen readers only */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 @media (pointer: coarse) { .button, .field, .slider { min-height: 44px; } }

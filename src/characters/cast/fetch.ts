@@ -19,7 +19,7 @@ const BONE = ['a....a', 'aaaaaa', 'a....a'];
 const WALK: Gait = { stride: 14, stance: 7, lift: 1 }, RUN: Gait = { stride: 28, stance: 9, lift: 3 };
 
 export const fetch: Creature = {
-  id: 'fetch', name: 'Fetch', ...COAT.boneDog, offset: 130.2, back: 3,
+  id: 'fetch', name: 'Fetch', ...COAT.boneDog, offset: 130.2, back: 2,
   dance: { tempo: 2.5, steps: ['groove', 'twist', 'hop', 'moonwalk'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 6] },
   build(out, pose) {
@@ -47,7 +47,7 @@ export const fetch: Creature = {
     layer(f, bone);
     out.add(sliding ? f.ontoWall() : f);
   },
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 12)) * 3) : 0, facing: age < 1.1 && Math.floor(age * 7) % 2 ? -1 : 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.225) * Math.PI)) * 3) : 0, facing: age < 0.9 && Math.floor(age * 7) % 2 ? -1 : 1, stretch: 0 }),
   // every bone for itself
   scatter: (x, y, a, b) => { const part = ((x + 30) >> 2) * 5 + ((y + 30) >> 2) * 3; return { wait: 0, vx: ((part % 7) - 3) * 14, vy: -26 - (part % 4) * 9, fall: 150 + (a + b) * 4 }; },
 };

@@ -1,4 +1,5 @@
 import type { InputFrame } from '../core/types';
+import type { PadKind } from '../design/caps';
 
 /** The parts of the browser's gamepad that are used here. */
 export interface PadState {
@@ -215,10 +216,17 @@ export class Gamepads {
   }
 }
 
+/** Which signs are printed on this gamepad. The pictures of them are in src/design/caps.ts. */
+export function padKind(id: string): PadKind {
+  if (/054c|dualsense|dualshock|playstation|sony/i.test(id)) return /0ce6|0df2|dualsense/i.test(id) ? 'dualsense' : 'dualshock';
+  return /057e|nintendo|joy-con|switch/i.test(id) ? 'nintendo' : 'xbox';
+}
+
 interface Labels { jump: string; run: string; select: string; start: string; ok: Button; back: Button }
 /** What is printed on the buttons of this kind of gamepad, and which of them mean yes and back there. */
 export function labels(id: string): Labels {
-  if (/054c|dualsense|dualshock|playstation|sony/i.test(id)) return { jump: '✕', run: '□ or R2', select: /0ce6|0df2|dualsense/i.test(id) ? 'Create' : 'Share', start: 'Options', ok: 'bottom', back: 'right' };
-  if (/057e|nintendo|joy-con|switch/i.test(id)) return { jump: 'B', run: 'Y or ZR', select: '−', start: '+', ok: 'right', back: 'bottom' };
+  const kind = padKind(id);
+  if (kind === 'dualsense' || kind === 'dualshock') return { jump: '✕', run: '□ or R2', select: kind === 'dualsense' ? 'Create' : 'Share', start: 'Options', ok: 'bottom', back: 'right' };
+  if (kind === 'nintendo') return { jump: 'B', run: 'Y or ZR', select: '−', start: '+', ok: 'right', back: 'bottom' };
   return { jump: 'A', run: 'X or RT', select: 'View', start: 'Menu', ok: 'bottom', back: 'right' };
 }

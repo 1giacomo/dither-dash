@@ -90,9 +90,11 @@ function bestSpot(board: Board, rng: Rng, id: number, path: readonly Vec[], haza
     if (hazards.some(h => overlaps(h, { x: box.x - 4, y: box.y - 4, w: 24, h: 24 }))) continue;
     const ground = solids.some(c => c.kind !== 'hazard' && Math.abs(c.y - box.y - TILE) < 1 && c.x <= box.x + 3 && c.x + c.w >= box.x + 13);
     if (id === SAVE && !ground) continue;
-    const onTheWay = path.some(v => overlaps(box, { x: v.x, y: v.y, w: PLAYER_W, h: PLAYER_H }));
+    // A jetpack takes off with the next jump, so a run that so much as brushes past it seldom still wins
+    const area = id === JETPACK ? { x: box.x - 2, y: box.y - 2, w: box.w + 4, h: box.h + 4 } : box;
+    const onTheWay = path.some(v => overlaps(area, { x: v.x, y: v.y, w: PLAYER_W, h: PLAYER_H }));
     // a small detour makes it a choice. What only lasts a moment has to lie on the way, right before the danger
-    let score = (onTheWay ? (id === STAR ? 1.5 : -1) : 0) + rng.range(0, 2);
+    let score = (onTheWay ? (id === STAR ? 1.5 : id === JETPACK ? -3 : -1) : 0) + rng.range(0, 2);
     if (id === STAR || id === SHIELD || id === FREEZE) {
       const soon = path.slice(t, t + 70);
       if (soon.some(v => hazards.some(h => overlaps(h, { x: v.x - 20, y: v.y - 20, w: PLAYER_W + 40, h: PLAYER_H + 40 })))) score += 2;

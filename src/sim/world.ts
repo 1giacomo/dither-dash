@@ -4,7 +4,7 @@ import type { Collider, InputFrame, Level, PlayerState, SimEvent, Vec, World } f
 import { mapById, mapColliders } from '../maps';
 import { stepPlayer } from '../motion/step-player';
 import { pieceDef } from '../pieces';
-import { isFrozen, pickUps, POWER, takeHit, usePower } from '../pieces/powers/act';
+import { ignite, isFrozen, pickUps, POWER, takeHit, usePower } from '../pieces/powers/act';
 import { SAVE } from '../pieces/powers/kinds';
 
 export function createPlayer(at: Vec): PlayerState {
@@ -78,6 +78,7 @@ export function stepWorld(w: World, input: InputFrame): SimEvent[] {
   if (p.safe) p.safe = p.safe > STEP + 1e-6 ? p.safe - STEP : 0;
   const used = p.power ? usePower(w, input, colliders, force) : null;
   const { contacts, events } = stepPlayer(p, input, colliders, owners, force, STEP);
+  if (p.power) ignite(p, events);
   if (used?.length) events.unshift(...used);
   for (const contact of contacts) {
     if (!contact.piece) continue;

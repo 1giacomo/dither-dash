@@ -1,4 +1,4 @@
-/** Everybody who has been drawn. Who is in the game is decided in ../index.ts: nobody else ends up in the build. */
+/** Everybody who has been drawn. Who is in the game is decided in ../index.ts. */
 export { alpha } from './alpha';
 export { bare } from './bare';
 export { beta } from './beta';
