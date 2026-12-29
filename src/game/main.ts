@@ -14,6 +14,7 @@ import { Menu } from './menu';
 import { readyLevels } from './ready';
 import { Start } from './start';
 import { load, save } from './storage';
+import { iconPainter, Tab } from './tab';
 import { Title, type Choice } from './title';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -49,6 +50,9 @@ const start = new Start({
   onCharacter: c => save({ character: c.id }),
 });
 mountEditor(game, $('#editor'));
+
+const tab = new Tab(document, iconPainter(document), () => game.calm);
+game.overlay(() => tab.show(game.character));
 
 let mapChanged = false;
 const begin = async () => {
