@@ -4,7 +4,7 @@ import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
-import { MAPS } from '../maps';
+import { mapById, MAPS } from '../maps';
 import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
@@ -58,50 +58,62 @@ game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
 const modes: Partial<Record<ModeId, Mode>> = { infinite: flow };
 let mode: Mode = flow;
+const modeId = () => (Object.keys(modes) as ModeId[]).find(id => modes[id] === mode)!;
 /** False when there is no such mode yet. */
 const playMode = (id: ModeId): boolean => {
   const next = modes[id];
   if (!next) return false;
-  if (next !== mode) { mode.leave(); mode = next; mode.enter(); }
+  if (next !== mode) {
+    mode.leave(); mode = next; mode.enter();
+    // it brings its own level, on the chosen map if it is Infinite
+    started = true; mapChanged &&= mode !== flow;
+  }
   company.encounters.on = id === 'infinite';
   save({ mode: id });
   return true;
 };
 
+/** started: there is a game to go back to. mapChanged: Infinite has to go somewhere else. */
 let started = false, mapChanged = false;
 const begin = async () => {
-  const fresh = !started || mapChanged;
-  started = true; mapChanged = false;
+  const fresh = mode === flow && (!started || mapChanged);
+  started = true; mapChanged &&= !fresh;
   gamepads.release();
   canvas.focus();
-  if (fresh && mode === flow) void flow.skip();
+  if (fresh) void flow.skip();
   while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
 const menu = new Menu($('#menu'), {
-  characters: root => mountCharacterSelect(root, {
-    current: game.character.id,
-    who: roster.mine(),
-    onPick: playAs,
+  people: () => ({ mine: roster.mine(), all: roster.all.length }),
+  character: () => game.character,
+  characters: (root, onPick) => mountCharacterSelect(root, {
+    all: roster.all, mine: () => roster.mine(), current: game.character.id,
+    onPick: c => { playAs(c); onPick(c); },
   }),
-  maps: root => mountMapSelect(root, {
-    current: flow.mapId,
+  maps: (root, onPick, onLook) => mountMapSelect(root, {
+    current: flow.mapId, onLook,
     onPick: id => {
       mapChanged = id !== null && (!!flow.pending || id !== game.level.mapId);
       flow.mapId = id;
       save({ map: id });
+      onPick(mapById(id ?? game.level.mapId));
     },
   }),
-  onPlay: () => { game.mode = 'play'; void begin(); },
+  map: () => mapById(flow.mapId ?? game.level.mapId),
+  current: () => (started ? { id: modeId(), stays: mode !== flow || !mapChanged } : null),
+  onMode: id => { if (!playMode(id)) return; game.mode = 'play'; void begin(); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const openMenu = () => { game.paused = true; gamepads.release(); menu.show(started); };
+const openMenu = () => { game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => { if (started) { menu.hide(); void begin(); } };
+
+roster.onChange(() => menu.update());
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (menu.open) { if (e.code === 'Escape') closeMenu(); return; }
+  if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
   if (game.paused && mode.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;

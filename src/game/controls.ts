@@ -21,6 +21,7 @@ export const CONTROLS = {
   dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
   gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },
   debug: { does: 'Debug mode', keys: ['Tab'], pad: [] },
+  character: { does: 'Change character, in this menu', keys: ['Q', 'E'], pad: ['l2', 'r2'] },
   menu: { does: 'This menu', keys: ['Esc'], pad: ['start'] },
 } as const satisfies Record<string, Control>;
 export type ControlName = keyof typeof CONTROLS;

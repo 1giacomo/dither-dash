@@ -22,7 +22,7 @@ const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
-export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l3' | 'r3';
+export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l2' | 'r2' | 'l3' | 'r3';
 /** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. The d-pad up is the practice flag. */
 export type PadPlay = 'dance' | 'gesture' | 'flag';
 
@@ -223,7 +223,7 @@ export class Gamepads {
       for (const b of pressed) {
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
-        else if (b === 'start' || b === 'select' || b === 'l3' || b === 'r3') this.presses.push(b);
+        else if (b === 'start' || b === 'select' || b === 'l2' || b === 'r2' || b === 'l3' || b === 'r3') this.presses.push(b);
         else if (b === 'up') this.presses.push('flag');
       }
     }
