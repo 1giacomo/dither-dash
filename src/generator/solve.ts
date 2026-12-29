@@ -2,10 +2,12 @@ import { HEIGHT, PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
 import type { Collider, InputFrame, Level, PieceDef, PieceRuntime, PlayerState, SimEvent, SolveResult, Tile, Vec, World } from '../core/types';
 import { overlaps } from '../core/geometry';
 import { TUNING } from '../motion/tuning';
+import { pieceDef } from '../pieces';
+import { carries, wantsJump } from '../pieces/powers/act';
 import { cloneWorld, createWorld, stepWorld } from '../sim/world';
 import { guide } from './guide';
 import { Heap } from './heap';
-import { record } from './record';
+import { record, type Recording } from './record';
 import { unpack } from './tape';
 import { canClimb } from './walls';
 
@@ -22,6 +24,8 @@ export interface SolveOptions {
   hint?: readonly InputFrame[];
   /** Only ways that stay in here (the player's top-left corner). Left out: anywhere. */
   where?: (x: number, y: number) => boolean;
+  /** False: only a way that needs no power-up counts, as if none were there. */
+  powers?: boolean;
 }
 
 /** Somewhere to get to instead of the goal, for building a route step by step. */
@@ -30,6 +34,8 @@ export interface Target {
   tile: Tile;
   /** `on`: the id of the piece the player stands on or just bounced off. 0 = the base, -1 = in the air. */
   there(player: Readonly<PlayerState>, on: number): boolean;
+  /** Can be reached in mid-air. Otherwise `there` is only asked when the player stands on something. */
+  inAir?: boolean;
 }
 
 export interface Solution extends SolveResult {
@@ -47,6 +53,8 @@ const MAX_TICKS = 2400;
 const GREED = 3;
 /** How far things can be and still matter within one decision. */
 const NEAR = 68, CELL = 32;
+/** The same where power-ups lie around: dashes and blinks go further. */
+const NEAR_WITH_POWER = 130;
 
 const frame = (dir: number, run: boolean, jump: boolean, down = false): InputFrame =>
   ({ left: dir < 0, right: dir > 0, up: false, down, jump, run });
@@ -94,8 +102,28 @@ interface Node {
   ticks: number;
 }
 
-/** Can the level be beaten? Tries it with the real physics. */
+const isPower = (type: string): boolean => !!pieceDef(type).pickUp;
+/** The same level without anything to pick up. */
+export const withoutPowers = (level: Level): Level =>
+  level.pieces.some(p => isPower(p.type)) ? { ...level, pieces: level.pieces.filter(p => !isPower(p.type)) } : level;
+
+/**
+ * Can the level be beaten? Tries it with the real physics, first as if there
+ * were no power-ups. A run found that way has to win with them lying there too.
+ */
 export function solve(level: Level, options: SolveOptions = {}): Solution {
+  const bare = withoutPowers(level), first = attempt(bare, options), { where } = options;
+  if (bare === level || options.powers === false) return first;
+  if (first.solved) {
+    const path = replay(level, first.inputs, options.margin, options.walls);
+    if (path && (!where || path.every(p => where(p.x, p.y)))) return { ...first, path };
+  }
+  const maxMs = options.maxMs === undefined ? {} : { maxMs: options.maxMs / 2 };
+  const second = attempt(level, { ...options, ...maxMs }), explored = first.explored + second.explored;
+  return { ...second, explored, ...(second.solved && !first.solved ? { needsPower: true } : {}) };
+}
+
+function attempt(level: Level, options: SolveOptions): Solution {
   const { maxStates = 24000, maxMs = Infinity, where } = options, begun = performance.now();
   let explored = 0, closest: InputFrame[] = [];
   if (!options.hint && level.proof) {
@@ -128,7 +156,7 @@ export function replay(level: Level, inputs: readonly InputFrame[], margin = 0, 
   for (const input of inputs) {
     const events = stepWorld(w, input);
     path.push({ x: w.player.x, y: w.player.y });
-    if (w.player.dead || (!walls && events.some(e => e.type === 'walljump'))) return null;
+    if (w.player.dead || wasHit(events) || (!walls && events.some(e => e.type === 'walljump'))) return null;
     if (w.player.finished) return path;
   }
   return null;
@@ -140,6 +168,14 @@ export function track(level: Level, inputs: readonly InputFrame[]): SolveResult[
   for (const input of inputs) { stepWorld(w, input); path.push({ x: w.player.x, y: w.player.y }); }
   return path;
 }
+
+/**
+ * A shield or a save point kept the player alive. No proof may count on that:
+ * with a bigger margin it happens where it would not in the real game.
+ */
+const wasHit = (events: readonly SimEvent[]): boolean => events.some(e => e.type === 'power' && (e.what === 'hit' || e.what === 'load'));
+/** Ticks the pieces have been moving. Less than world.tick when they were frozen for a while. */
+const clockOf = (w: World): number => Math.round(w.time * 60);
 
 /** A hazard with some room around it. */
 const grow = (c: Collider, by: number): Collider =>
@@ -161,7 +197,7 @@ function careful(w: World, margin: number): World {
 
 /** Stands in for all recorded pieces. */
 const TAPE = -7;
-const isInert = (d: PieceDef) => !d.step && !d.onContact && !d.force;
+const isInert = (d: PieceDef) => !d.step && !d.onContact && !d.force && !d.pickUp;
 
 /** Best-first search over short bursts of held keys. */
 function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0, walls = true, hint, where }: SolveOptions, shortcuts: boolean, fine: boolean,
@@ -180,19 +216,29 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     return timed[row * 40 + col] ??= busy.some(r => overlaps(r, here));
   };
   const base = first.base.map(c => grow(c, margin));
-  const still = tapes.flatMap(t => (isInert(t.def) ? t.colliders(0).map(c => grow(c, margin)) : []));
-  const fixed: Collider[] = [...base, ...still].map((c, part) => ({ ...c, part }));
+  const anyPower = tapes.some(t => t.def.pickUp);
+  /** Can be handed over as part of the ground. Not what kills while power-ups are around: in the ground it would count as the void, which nothing protects from. */
+  const inGround = (t: Recording) => isInert(t.def) && !(anyPower && t.colliders(0).some(c => c.kind === 'hazard'));
+  const stay = (t: Recording) => t.colliders(0).map(c => grow(c, margin));
+  const fixed: Collider[] = [...base, ...tapes.filter(inGround).flatMap(stay)].map((c, part) => ({ ...c, part }));
+  /** The same for the sense of direction, which only has to know where things are. */
+  const seen = [...fixed, ...tapes.filter(t => isInert(t.def) && !inGround(t)).flatMap(stay)];
   const lifts = tapes.flatMap(t => {
     const climb = t.def.force ? 4 : Math.max(0, ...t.footing.map(c => ((c.bounce ?? 0) ** 2) / (2 * TUNING.gravity * 16)));
     return climb > 3 || (t.def.role === 'gadget' && !isInert(t.def)) ? [{ area: t.def.reach(t.piece), climb: Math.max(3, climb) }] : [];
   });
-  const compass = guide({
-    goal: target?.tile ?? level.goal, fixed, lifts,
+  const goal = target?.tile ?? level.goal;
+  const walking = guide({
+    goal, fixed: seen, lifts,
     footing: [...first.base, ...tapes.filter(t => !t.moving).flatMap(t => t.colliders(0))],
     movers: tapes.filter(t => t.moving && t.footing.length).map(t => (tick: number) => t.colliders(tick)),
     passing: tapes.filter(t => t.moving).flatMap(t => t.footing),
     ...(where ? { where } : {}),
   });
+  // whoever can fly or jump in mid-air needs nothing to jump from
+  const flying = anyPower ? guide({ goal, fixed: seen, footing: [], needsFooting: false, ...(where ? { where } : {}) }) : walking;
+  const compass = { of: (p: Readonly<PlayerState>, tick: number) => (carries(p) ? Math.min(walking.of(p, tick), flying.from(p.x, p.y)) : walking.of(p, tick)) };
+  const wide = anyPower ? NEAR_WITH_POWER : NEAR;
 
   // Pieces that can never change become part of the ground, those that ignore the
   // player come from a recording, and only what is near gets checked.
@@ -203,12 +249,12 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     const inCell = (list: readonly Collider[], cell: number) => {
       const x = (cell % across) * CELL, y = Math.floor(cell / across) * CELL;
       return list.filter(c =>
-        c.x < x + CELL + PLAYER_W + NEAR && c.x + c.w > x - NEAR && c.y < y + CELL + PLAYER_H + NEAR && c.y + c.h > y - NEAR);
+        c.x < x + CELL + PLAYER_W + wide && c.x + c.w > x - wide && c.y < y + CELL + PLAYER_H + wide && c.y + c.h > y - wide);
     };
     const ground: Collider[][] = [];
-    const taped = tapes.filter(t => t.independent && !isInert(t.def));
+    const taped = tapes.filter(t => t.independent && !inGround(t));
     reacting = tapes.filter(t => !t.independent);
-    owners = [...base.map(() => 0), ...tapes.flatMap((t, i) => (isInert(t.def) ? t.colliders(0).map(() => ids[i]!) : []))];
+    owners = [...base.map(() => 0), ...tapes.flatMap((t, i) => (inGround(t) ? t.colliders(0).map(() => ids[i]!) : []))];
     tapedIds = taped.map(t => ids[tapes.indexOf(t)]!);
     first.pieces = first.pieces.filter((_, i) => !tapes[i]!.independent).map(rt => (margin ? { ...rt, def: grown(rt.def, margin) } : rt));
 
@@ -222,13 +268,13 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       // these get the real piece, because some only push whoever stands on them and look for their own id
       const pushing = taped.filter(t => t.def.force).map(t => ({ tape: t, rt: { piece: level.pieces[tapes.indexOf(t)]!, def: t.def, state: {} } as PieceRuntime }));
       const def = {
-        step: (rt: PieceRuntime, _dt: number, world: World) => { rt.state.t = world.tick; },
+        step: (rt: PieceRuntime) => { rt.state.t = (rt.state.t as number) + 1; },
         colliders: (rt: PieceRuntime) => now(rt.state.t as number),
         force: pushing.length ? (rt: PieceRuntime, player: World['player'], world: World) => {
-          const sum = { x: 0, y: 0 }, seen = player.groundPiece === TAPE ? { ...player, groundPiece: tapedIds[Math.floor(player.groundPart / 1000)]! } : player;
+          const sum = { x: 0, y: 0 }, who = player.groundPiece === TAPE ? { ...player, groundPiece: tapedIds[Math.floor(player.groundPart / 1000)]! } : player;
           for (const { tape, rt: one } of pushing) {
             one.state = tape.state(rt.state.t as number);
-            const f = tape.def.force!(one, seen, world);
+            const f = tape.def.force!(one, who, world);
             if (f) { sum.x += f.x; sum.y += f.y; }
           }
           return sum;
@@ -251,12 +297,17 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     key = key * 16 + Math.max(0, Math.min(15, Math.round(p.vy / 90) + 8));
     key = key * 4 + (p.grounded ? 2 : 0) + (p.jumping ? 1 : 0);
     key = key * 3 + wallOf(p) + 1;
-    key = key * 256 + (matters(p.x, p.y) ? Math.floor(w.tick / slot) & 255 : 0);
+    const clock = clockOf(w);
+    key = key * 256 + (matters(p.x, p.y) ? Math.floor(clock / slot) & 255 : 0);
     // pieces the player has set off: compare them with how they would be if left alone
     let hash = 0;
     for (let i = 0; i < reacting.length; i++) {
-      const now = w.pieces[i]!.state, then = reacting[i]!.state(w.tick);
+      const now = w.pieces[i]!.state, then = reacting[i]!.state(clock);
       for (const k in now) if (now[k] !== then[k]) hash = (Math.imul(hash, 31) + coarse(now[k]!) + i * 7 + 1) & 0xfff;
+    }
+    if (p.power || p.dash || p.safe) {
+      const mine = p.power * 64 + (p.powerOn || p.dash ? 32 : 0) + (p.safe ? 16 : 0) + Math.min(15, Math.ceil((p.powerLeft / (p.powerFull || 1)) * (fine ? 12 : 6)));
+      hash = (Math.imul(hash, 31) + Math.imul(mine + 1, 0x9e3779b1 >>> 8)) & 0xfff;
     }
     return key * 4096 + hash;
   };
@@ -272,27 +323,27 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     return ids[tapes.findIndex(t => overlaps(feet, t.def.reach(t.piece)))] ?? -1;
   };
   const arrived = target
-    ? (w: World, events: readonly SimEvent[]) => { const on = standsOn(w, events); return on >= 0 && target.there(w.player, on); }
+    ? (w: World, events: readonly SimEvent[]) => { const on = standsOn(w, events); return (on >= 0 || !!target.inAir) && target.there(w.player, on); }
     : (w: World) => w.player.finished;
 
   for (const input of prefix) {
     if (look) look(first.player.x, first.player.y);
-    stepWorld(first, input);
+    if (wasHit(stepWorld(first, input))) return { solved: false, inputs: [], path: [], explored: 0, closest: [] };
   }
   if (first.player.dead || first.player.finished) return { solved: false, inputs: [], path: [], explored: 0, closest: [] };
   const heap = new Heap<Node>(), visited = new Set<number>([bucket(first)]);
-  heap.push({ world: first, parent: null, input: IDLE, release: false, ticks: 0 }, GREED * compass.of(first.player, first.tick));
+  heap.push({ world: first, parent: null, input: IDLE, release: false, ticks: 0 }, GREED * compass.of(first.player, clockOf(first)));
   let explored = 0, nearest = heap.first(), least = Infinity;
   if (hint?.length) {
     let last: Node = { world: first, parent: null, input: IDLE, release: false, ticks: 0 };
     for (let t = 0; t < hint.length; t += HOLD) {
       const w = cloneWorld(last.world), q = w.player, frames = hint.slice(t, t + HOLD);
       if (look) { look(q.x, q.y); w.base = first.base; }
-      const jumped = frames.map(input => stepWorld(w, input)).some(events => events.some(e => e.type === 'walljump'));
-      if (q.dead || q.finished || (jumped && !walls) || (where && !where(q.x, q.y))) break;
+      const events = frames.flatMap(input => stepWorld(w, input));
+      if (q.dead || q.finished || wasHit(events) || (!walls && events.some(e => e.type === 'walljump')) || (where && !where(q.x, q.y))) break;
       last = { world: w, parent: last, input: IDLE, frames, release: false, ticks: frames.length };
       visited.add(bucket(w));
-      heap.push(last, w.tick + GREED * compass.of(q, w.tick));
+      heap.push(last, w.tick + GREED * compass.of(q, clockOf(w)));
     }
   }
   for (let node = heap.pop(); node; node = heap.pop()) {
@@ -302,21 +353,23 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     if (look) { look(p.x, p.y); from.base = first.base; }
     const canJump = p.grounded || p.coyote > 0, wall = canJump ? 0 : wallOf(p);
     let options = canJump ? can.ground : p.jumping ? can.rising : can.falling;
+    if (p.powerOn) options = can.rising;
     if (wall && walls) options = [...options, ...(wall < 0 ? can.offLeft : can.offRight)];
+    else if (!canJump && wantsJump(p)) options = [...options, ...can.again];
     else if (!canJump && watching.some(r => overlaps(r, { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }))) options = [...options, ...can.again];
     for (let i = p.grounded && canDrop(p) ? -1 : 0; i < options.length; i++) {
       const { input, press } = i < 0 ? DROP : options[i]!;
       const w = cloneWorld(from), q = w.player;
       const release = press && q.jumpHeld;
-      let ticks = 0;
-      if (release) { stepWorld(w, RELEASE[(input.right ? 1 : 0) - (input.left ? 1 : 0) + 1]!); ticks++; }
+      let ticks = 0, spoiled = false;
+      if (release) { spoiled = wasHit(stepWorld(w, RELEASE[(input.right ? 1 : 0) - (input.left ? 1 : 0) + 1]!)); ticks++; }
       const wasGrounded = q.grounded && !input.jump;
-      let done = false, onWall = wallOf(q), climbed = false;
-      while (ticks < HOLD && !q.dead && !q.finished) {
+      let done = false, onWall = wallOf(q);
+      while (!spoiled && ticks < HOLD && !q.dead && !q.finished) {
         const events = stepWorld(w, input);
         ticks++;
         // a jump pressed a moment too early can still turn into one off a wall
-        if (!walls && events.some(e => e.type === 'walljump')) { climbed = true; break; }
+        if (wasHit(events) || (!walls && events.some(e => e.type === 'walljump'))) { spoiled = true; break; }
         if (!q.dead && arrived(w, events)) { done = true; break; }
         // decide again the moment the feet touch or leave something, or a wall comes within reach
         if (q.grounded !== wasGrounded) break;
@@ -325,13 +378,13 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
         onWall = now;
       }
       explored++;
-      if (climbed) continue;
+      if (spoiled) continue;
       if (done) return { solved: true, inputs: [...prefix, ...unwind({ world: w, parent: node, input, release, ticks })], path: [], explored, closest: [], end: { x: q.x, y: q.y } };
       if (q.dead || q.finished || w.tick > MAX_TICKS || (where && !where(q.x, q.y))) continue;
       const key = bucket(w);
       if (visited.has(key)) continue;
       visited.add(key);
-      const next = { world: w, parent: node, input, release, ticks }, left = compass.of(q, w.tick);
+      const next = { world: w, parent: node, input, release, ticks }, left = compass.of(q, clockOf(w));
       if (q.grounded && left < least) { least = left; nearest = next; }
       heap.push(next, w.tick + GREED * left);
     }

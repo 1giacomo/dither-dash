@@ -4,12 +4,15 @@ import type { CharacterDef, Piece, SimEvent, View } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
+import { BLINK, powerKind } from '../pieces/powers/kinds';
 import { T } from '../design/theme';
 import { drawText, textWidth } from '../design/text';
 
 interface Spark { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; color: string; weight: number }
 
-const WIPE = 0.4, ARRIVE = 1.4, MESSAGE = 2.2;
+const WIPE = 0.4, ARRIVE = 1.4, MESSAGE = 2.2, HINT = 1.8;
+/** How often a power-up explains itself. */
+const EXPLAIN = 2;
 
 /** Everything on screen that only decorates: dust, sparks, the wipe between scenarios, messages. */
 export class Effects {
@@ -20,13 +23,16 @@ export class Effects {
   private text = '';
   private textAt = -9;
   private count = 0;
+  /** The name of what was just picked up, and how to use it. */
+  private hint = { name: '', how: '', x: 0, y: 0, at: -9 };
+  private explained = new Map<number, number>();
 
   /** A new scenario: the picture builds up out of the dark. */
   wipe(now: number): void { this.wipedAt = now; this.arrivals = []; }
   /** Point at pieces that were just added. */
   arrive(pieces: Piece[], now: number): void { this.arrivals = pieces; this.arrivedAt = now; }
   /** Another level was loaded from outside: nothing from the last one may stay on screen. */
-  clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = -9; }
+  clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = this.hint.at = -9; }
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
 
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
@@ -47,8 +53,24 @@ export class Effects {
       if (e.type === 'walljump') this.burst(8, e.wall < 0 ? e.x : e.x + PLAYER_W, e.y + PLAYER_H / 2, now, { speed: 45, up: 4, colors: [T.edge, T.light, T.line], life: 0.35, weight: 90 });
       if (e.type === 'land') this.burst(6, x, feet - 1, now, { speed: 35, up: 14, colors: [T.edge, T.light, T.line], life: 0.35, weight: 120 });
       if (e.type === 'bounce') this.burst(10, x, feet, now, { speed: 60, up: 30, colors: [COLOR.gold, COLOR.ink], life: 0.45, weight: 160 });
+      if (e.type === 'power') this.power(e, now);
+      if (e.type === 'die') this.hint.at = -9;
       if (e.type === 'finish') this.burst(46, x, e.y, now, { speed: 130, up: 70, colors: [COLOR.gold, COLOR.ink, COLOR.orange, character.color], life: 1.1, weight: 220 });
     }
+  }
+
+  private power(e: SimEvent & { type: 'power' }, now: number): void {
+    const x = e.x + PLAYER_W / 2, y = e.y + PLAYER_H / 2, kind = powerKind(e.power), colors = [COLOR.power, COLOR.ink, COLOR.powerShade];
+    if (e.what === 'get' && kind) {
+      this.burst(18, x, y, now, { speed: 90, up: 20, colors, life: 0.5, weight: 60 });
+      const times = this.explained.get(e.power) ?? 0;
+      this.explained.set(e.power, times + 1);
+      this.hint = { name: kind.name, how: times < EXPLAIN ? kind.how : '', x, y: e.y, at: now };
+    }
+    if (e.what === 'use') this.burst(e.power === BLINK ? 26 : 10, x, e.power === BLINK ? y : e.y + PLAYER_H, now, { speed: e.power === BLINK ? 40 : 60, up: -10, colors, life: 0.4, weight: 40 });
+    if (e.what === 'hit') this.burst(34, x, y, now, { speed: 150, up: 10, colors, life: 0.6, weight: 120 });
+    if (e.what === 'load') this.burst(30, x, Math.min(y, HEIGHT - 8), now, { speed: 110, up: 40, colors, life: 0.7, weight: 120 });
+    if (e.what === 'end') this.burst(6, x, y, now, { speed: 40, up: 10, colors: [COLOR.powerShade, COLOR.dim], life: 0.35, weight: 90 });
   }
 
   draw(g: CanvasRenderingContext2D, { time: now, calm }: View): void {
@@ -57,6 +79,14 @@ export class Effects {
       const t = now - s.born;
       g.fillStyle = s.color;
       g.fillRect(Math.round(s.x + s.vx * t), Math.round(s.y + s.vy * t + s.weight * t * t), s.size, s.size);
+    }
+
+    const { hint } = this, shown = now - hint.at;
+    if (shown < HINT) {
+      const up = calm ? 16 : 16 + Math.round(Math.min(1, shown * 3) * 8), lines = hint.how ? [hint.name, hint.how] : [hint.name];
+      const half = Math.max(...lines.map(l => textWidth(l))) / 2 + 4, cx = Math.max(half, Math.min(WIDTH - half, hint.x));
+      const top = hint.y - up - lines.length * 7 < 4 ? hint.y + PLAYER_H + 10 : hint.y - up - lines.length * 7;
+      lines.forEach((line, i) => rimmed(g, line, cx, top + i * 8, i ? COLOR.ink : COLOR.power));
     }
 
     const arrival = now - this.arrivedAt;
@@ -80,6 +110,12 @@ function corners(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
   for (const [cx, dx] of [[x, 1], [x + w - 1, -1]] as const) for (const [cy, dy] of [[y, 1], [y + h - 1, -1]] as const) {
     for (let i = 0; i < 5; i++) { g.fillRect(cx + dx * i, cy, 1, 1); g.fillRect(cx, cy + dy * i, 1, 1); }
   }
+}
+
+/** Text that can be read in front of anything. */
+function rimmed(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) drawText(g, text, x + dx, y + dy, T.outline, 1, 'center');
+  drawText(g, text, x, y, color, 1, 'center');
 }
 
 function banner(g: CanvasRenderingContext2D, text: string): void {

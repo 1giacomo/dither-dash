@@ -23,6 +23,10 @@ A portal is never decoration. One that is not the way on is left out (`dropDoors
 - `evolve(…, { close: way })` answers: it first makes sure that there is another way (the planned one, one the solver finds elsewhere, or a newly built one), and then closes the player's (`block.ts`).
 - When that does not work out, the level just gets harder, and the next win is another chance.
 
+## Power-ups
+
+The engine works as if there were none (`{ powers: false }`). They come last, when nothing else in a level changes any more, and only where the runs that win without them still win. So a jetpack may help around a trick, but no level needs one. A closed way stays closed: a power-up that would open it again goes. See `power-ups.md`.
+
 ## What a level carries
 
 | Field | Meaning |

@@ -5,6 +5,7 @@ import type { GenerateOptions, InputFrame, Level, MapDef, Piece, PieceDef, Tile,
 import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { isBarrier, plug } from './block';
+import { addPowers } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { replay, solve } from './solve';
@@ -20,9 +21,20 @@ export const care = (difficulty: number): { margin: number; walls: boolean } => 
 /** The same for the last check. What is solved within this is also solved with the solver's usual, bigger limit. */
 const FINAL_STATES = 5000;
 
-/** The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too. */
-export const beatable = (level: Level, walls = climbs(level.difficulty)): boolean =>
-  solve(level, { maxStates: FINAL_STATES }).solved && (walls || !canClimb || solve(level, { walls, maxStates: FINAL_STATES }).solved);
+/**
+ * The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too.
+ * Returns the runs that did it, or null. Never with the help of a power-up: those are a bonus.
+ */
+export function winningRuns(level: Level, walls = climbs(level.difficulty)): InputFrame[][] | null {
+  const runs: InputFrame[][] = [];
+  for (const o of walls || !canClimb ? [{}] : [{}, { walls }]) {
+    const found = solve(level, { ...o, powers: false, maxStates: FINAL_STATES });
+    if (!found.solved) return null;
+    runs.push(found.inputs);
+  }
+  return runs;
+}
+export const beatable = (level: Level, walls?: boolean): boolean => !!winningRuns(level, walls);
 /** How much danger a level may hold. */
 const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
 /** What a finished level should at least have of it. The gentlest may be harmless. */
@@ -60,12 +72,20 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
     if (drafts.length < DRAFTS && !(draft && draft.score >= goodEnough(difficulty))) continue;
     drafts.sort((a, b) => b.score - a.score);
     const best = drafts.shift()!, level = finish(best, rng);
-    if (level && (level.teams || dangerOf(level) >= atLeast(difficulty))) return level;
+    if (level && (level.teams || dangerOf(level) >= atLeast(difficulty))) return withBonus(level, rng);
     // too little of the trouble stayed: only good enough when nothing better comes along
     if (level && tame.push(level) >= 3 && (budget.ideas <= 0 || attempt >= STUNT_DRAFTS)) break;
   }
   if (!tame.length && drafts[0]) tame.push(...[finish(drafts[0], rng)].filter(l => l !== null));
-  return tame.sort((a, b) => dangerOf(b) - dangerOf(a))[0] ?? simplest({ map, seed, difficulty }, rng);
+  const best = tame.sort((a, b) => dangerOf(b) - dangerOf(a))[0];
+  return best ? withBonus(best, rng) : simplest({ map, seed, difficulty }, rng);
+}
+
+/** The very last step: something to pick up, now and then. Nothing may change afterwards, because it is proven against the finished level. */
+function withBonus(level: Level, rng: Rng): Level {
+  const { difficulty } = level, runs = winningRuns(level);
+  if (runs) addPowers(new Board(level), rng, runs, safety(difficulty), climbs(difficulty));
+  return level;
 }
 
 /** The same seed must not mean the same pieces on every map. */

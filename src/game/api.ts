@@ -1,4 +1,4 @@
-import type { CharacterDef, Level, SimEvent, Vec, View, World } from '../core/types';
+import type { CharacterDef, Level, PlayerState, SimEvent, Vec, View, World } from '../core/types';
 
 export type Status = 'playing' | 'dead' | 'won';
 
@@ -25,6 +25,8 @@ export interface GameApi {
   speed: number;
   /** Hazards don't kill. */
   god: boolean;
+  /** edit: somebody else than the waiting player is shown in the level, such as the solver's run. Where they are at this tick. */
+  shown: ((tick: number) => Readonly<PlayerState> | undefined) | null;
   /** Load a level and start it from the beginning. */
   setLevel(level: Level): void;
   /** Build a new scenario. Anything left out is picked or kept from the current level. */

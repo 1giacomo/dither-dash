@@ -3,9 +3,10 @@ import { GADGETS } from './gadgets';
 import { HAZARDS } from './hazards';
 import { LANDMARKS } from './landmarks';
 import { PLATFORMS } from './platforms';
+import { POWERUPS } from './powers';
 
 /** Every component in the game. Add new ones in the folder they belong to, not here. */
-export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS, ...LANDMARKS];
+export const PIECES: readonly PieceDef<any>[] = [...PLATFORMS, ...HAZARDS, ...GADGETS, ...LANDMARKS, ...POWERUPS];
 
 const byType = new Map(PIECES.map(d => [d.type, d]));
 

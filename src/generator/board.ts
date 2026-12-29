@@ -16,6 +16,8 @@ export class Board {
   readonly pieces: Piece[];
   readonly base: readonly Collider[];
   readonly baseSpans: readonly Span[];
+  /** Pieces that are off the board for now and will come back: their place stays free. */
+  away: readonly Piece[] = [];
   constructor(readonly level: Level) {
     this.map = mapById(level.mapId);
     this.pieces = level.pieces;
@@ -53,7 +55,7 @@ export class Board {
       const free = around(t, deadly ? 2 : 1, deadly ? 3 : 2);
       if (overlaps(reach, around(t, 1, 2)) || own.some(r => overlaps(r, free))) return false;
     }
-    for (const p of this.pieces) {
+    for (const p of [...this.pieces, ...this.away]) {
       if (p === ignore || p.id === ignore?.id) continue;
       const theirs = [pieceRect(p), ...occupied(p)];
       if (own.some(r => theirs.some(o => overlaps(r, o)))) return false;

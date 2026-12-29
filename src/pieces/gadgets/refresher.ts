@@ -39,6 +39,7 @@ export const refresher: PieceDef<{ wait: number; kick: boolean }> = {
       && overlaps(playerRect(p), catchArea(rt.piece));
     if (s.kick) s.wait = param(rt.piece, 'recharge', 2);
   },
+  takesJump: (rt, p) => rt.state.wait === 0 && overlaps(playerRect(p), catchArea(rt.piece)),
   // one tick: whatever is missing to a fresh jump
   force: (rt, player) => rt.state.kick
     ? { x: 0, y: (-launchFor(param(rt.piece, 'height', 3.25)) - player.vy) / STEP }
