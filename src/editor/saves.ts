@@ -78,7 +78,9 @@ export function readLevel(data: unknown): Parsed {
     if (!id || ids.has(id)) { fixed++; for (id = 1; ids.has(id);) id++; }
     ids.add(id);
     const origin = v.origin === 'generated' || v.origin === 'helper' ? v.origin : 'edited';
-    return { id, type: v.type, col, row, ...size, rot, params, origin };
+    // how long a power-up has been there: a note of the engine, so anything odd is left out without a word
+    const rounds = typeof v.rounds === 'number' && Number.isSafeInteger(v.rounds) && v.rounds >= 0 ? { rounds: v.rounds } : {};
+    return { id, type: v.type, col, row, ...size, rot, params, origin, ...rounds };
   }
 
   try {

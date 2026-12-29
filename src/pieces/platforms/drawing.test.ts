@@ -78,7 +78,9 @@ describe('drawing', () => {
     return null;
   }
 
-  for (const def of PLATFORMS) it(`${def.type} is clear and tidy in every world`, () => {
+  // what hangs from the sky has no top on the screen, and always reaches up to the edge: see sky.test.ts
+  const GROUND = PLATFORMS.filter(d => !d.sky);
+  for (const def of GROUND) it(`${def.type} is clear and tidy in every world`, () => {
     const w = worldOf(place(def.type));
     standOn(w); // runs through everything it does, with somebody on it at first
     for (let i = 1; i <= 400; i++) {
@@ -115,7 +117,7 @@ describe('drawing', () => {
   });
 
   it('everything looks the same in every corner of the level', () => {
-    for (const def of PLATFORMS) {
+    for (const def of GROUND) {
       const [here, corner] = [{}, { col: 0, row: 0 }].map(spot => worldOf(place(def.type, {}, spot)));
       for (let i = 0; i < 300; i++) {
         stepWorld(here!, keys());

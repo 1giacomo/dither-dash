@@ -90,6 +90,8 @@ export interface Piece {
   params: Record<string, number>;
   /** Who put it there. "helper" pieces were added to make a level easier. */
   origin: 'generated' | 'helper' | 'edited';
+  /** Power-ups and what closes the sky, in generated levels: how many rounds have been won since it came. Left out: none yet. */
+  rounds?: number;
 }
 
 /** A number of a piece that can be changed in debug mode. */
@@ -164,6 +166,12 @@ export interface PieceDef<S extends PieceState = PieceState> {
    * adds, swaps or removes one.
    */
   home?: string;
+  /**
+   * Hangs from the top edge and goes on far above the screen, so that nobody gets past above it.
+   * Only the part on the screen is in reach(). Never picked at random: the generator puts one
+   * there when somebody keeps going over everything, and takes it away again.
+   */
+  sky?: boolean;
   /** Every pixel it can ever reach, moving parts and its effect on the player included. */
   reach(piece: Piece): Rect;
   /**
