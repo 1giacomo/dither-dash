@@ -16,4 +16,6 @@ body { height: 100dvh; overflow: hidden; }
 .menu .keys div { display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
 .menu .keys dt { color: var(--gold); }
 .menu .keys dd { margin: 0; color: var(--dim); }
+/* the focus is where the gamepad is, also in browsers that only show it after a key press */
+.with-gamepad .menu :focus { outline: 2px solid var(--gold); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -23,4 +23,15 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | Tab | Debug mode |
 | Esc | Menu and pause |
 
+Or plug in a gamepad and press any button. The menu then shows its buttons.
+
+| Gamepad | Does |
+|---|---|
+| Stick or D-pad | Move, down drops through thin platforms |
+| Bottom or top button (A or Y) | Jump |
+| Left or right button (X or B), any shoulder button | Run |
+| View, Share or − | Start again |
+| Press the right stick | New scenario |
+| Menu, Options or + | Menu and pause |
+
 `npm run check` runs the type checker and the tests.
