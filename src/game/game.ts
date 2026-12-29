@@ -95,6 +95,9 @@ export class Game implements GameApi {
     return this.keys.length < MEMORY && !this.saved ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
   }
 
+  /** The keys of this run, packed. Unlike `way`, also when a power-up saved it. null = it took too long to remember. */
+  get tape(): number[] | null { return this.keys.length < MEMORY ? pack(this.keys) : null; }
+
   toLevel(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect();
     return { x: ((clientX - r.left) / r.width) * WIDTH, y: ((clientY - r.top) / r.height) * HEIGHT };
