@@ -127,6 +127,7 @@ export class Game implements GameApi {
     if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
     const playing = this.status === 'playing', input = playing ? this.readInput() : IDLE;
     const events = stepWorld(this.world, input);
+    this.emit('tick', this.world);
     if (playing && this.keys.length < MEMORY) {
       const { x, y, grounded, groundPiece } = this.world.player;
       // a jump key that was held since before the start does nothing until it is let go

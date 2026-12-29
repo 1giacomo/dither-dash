@@ -11,7 +11,7 @@ export interface PadState {
 }
 
 /** Where buttons are, not what is printed on them. The numbers are those of the standard layout. */
-const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, r3: 11, up: 12, down: 13, west: 14, east: 15 } as const;
+const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, west: 14, east: 15 } as const;
 type Button = keyof typeof BUTTONS;
 const NAMES = Object.keys(BUTTONS) as Button[];
 
@@ -21,7 +21,7 @@ const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
-export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'r3';
+export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l3' | 'r3';
 
 /**
  * How far the stick has to go to count, and how far back until it no longer
@@ -204,7 +204,7 @@ export class Gamepads {
       for (const b of pressed) {
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
-        else if (b === 'start' || b === 'select' || b === 'r3') this.presses.push(b);
+        else if (b === 'start' || b === 'select' || b === 'l3' || b === 'r3') this.presses.push(b);
       }
     }
     for (const index of this.pads.keys()) if (!there.has(index)) {

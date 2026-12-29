@@ -67,7 +67,7 @@ export class Menu {
     if (what === 'back') { this.options.onClose(); return; }
     const now = document.activeElement as HTMLElement | null, inside = !!now && this.box.contains(now);
     if (what === 'ok') { if (inside) now.click(); else this.focus(this.button('play')); return; }
-    if (what === 'select' || what === 'r3') return;
+    if (what === 'select' || what === 'l3' || what === 'r3') return;
     if (!inside) { this.focus(this.button('play')); return; }
     const all = [...this.box.querySelectorAll<HTMLElement>('button')].filter(b => b !== now && b.getClientRects().length);
     const box = (el: HTMLElement) => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, w: width, h: height }; };

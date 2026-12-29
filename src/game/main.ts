@@ -8,6 +8,7 @@ import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { mountCompany } from './encounters/company';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Menu } from './menu';
@@ -25,6 +26,7 @@ const usePad = (id: string | null) => {
   padId = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
+  company.card.help(id);
 };
 const gamepads = new Gamepads({
   onUse: usePad,
@@ -40,6 +42,7 @@ const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
 const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id }); };
 roster.onChange(() => { if (!roster.has(game.character.id)) playAs(roster.mine()[0]!); });
+const company = mountCompany(game, $('#joined'), playAs);
 mountEditor(game, $('#editor'));
 
 /** Everything that can be played. A new mode goes in here, and loses its `soon` in modes.ts. */
@@ -50,6 +53,7 @@ const playMode = (id: ModeId): boolean => {
   const next = modes[id];
   if (!next) return false;
   if (next !== mode) { mode.leave(); mode = next; mode.enter(); }
+  company.encounters.on = id === 'infinite';
   save({ mode: id });
   return true;
 };
@@ -96,6 +100,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') mode.restart();
   if (e.code === 'KeyN') mode.skip?.();
+  if (e.key === 'Enter') company.card.accept();
   const pick = roster.mine()[Number(e.key) - 1];
   if (pick) playAs(pick);
 });
@@ -112,6 +117,7 @@ const askGamepads = () => {
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
     if (game.mode !== 'play' || (game.paused && mode.pending)) continue;
     if (what === 'select') mode.restart();
+    if (what === 'l3') company.card.accept();
     if (what === 'r3') mode.skip?.();
   }
 };
@@ -121,6 +127,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, playMode,
+  game, flow, playMode, encounters: company.encounters,
   everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });
