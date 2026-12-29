@@ -59,6 +59,8 @@ describe('changes between two versions', () => {
     expect(describeChange(level(), level(plain), 'easier')).toBe('Some help: Platform');
     expect(describeChange(level(spikes), level(), 'easier')).toBe('Some help: no more Spikes');
     expect(describeChange(level(), level(), 'harder')).toBe('Once more');
+    const shield = makePiece('power.shield', 3, 5, 5);
+    expect(describeChange(level(shield), level({ ...shield, col: 7, rounds: 1 }, spikes), 'harder')).toBe('New: Spikes');
     expect(describeChange(level(), { ...level(spikes), closed: 1 }, 'harder', 'again')).toBe('Same way again? Closed');
     expect(describeChange({ ...level(), closed: 1 }, { ...level(spikes), closed: 2 }, 'harder', 'shortcut')).toBe('Shortcut closed');
   });

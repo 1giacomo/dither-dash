@@ -75,7 +75,9 @@ export function changes(before: Level, after: Level): { added: Piece[]; removed:
 /** One short line about a change, for the message above the level. */
 export function describeChange(before: Level, after: Level, direction: 'harder' | 'easier', why?: Next['why']): string {
   if ((after.closed ?? 0) > (before.closed ?? 0)) return why === 'shortcut' ? 'Shortcut closed' : 'Same way again? Closed';
-  const { added, removed } = changes(before, after);
+  const { added: all, removed } = changes(before, after);
+  // a power-up that only moved a little is still the same one
+  const added = all.filter(p => p.rounds === undefined || !before.pieces.some(q => q.id === p.id && q.type === p.type));
   const names = (list: Piece[]) => [...new Set(list.map(p => pieceDef(p.type).name))].slice(0, 2).join(' and ');
   if (added.length) return `${direction === 'harder' ? 'New' : 'Some help'}: ${names(added)}`;
   if (removed.length) return `${direction === 'harder' ? 'Gone:' : 'Some help: no more'} ${names(removed)}`;

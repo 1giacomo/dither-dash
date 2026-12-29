@@ -80,7 +80,7 @@ describe('closing a way that needs a power-up', () => {
     expect(solved).toBe(true);
     return { path: track(steps, inputs), keys: pack(inputs) };
   };
-  it('takes the power-up away, and keeps it otherwise', () => {
+  it('closes it and still leaves the power-up there, if at all possible', () => {
     const way = flight();
     expect(isOpen(steps, way)).toBe(true);
     expect(isOpen({ ...steps, pieces: steps.pieces.filter(p => !isPower(p)) }, way)).toBe(false);
@@ -89,11 +89,12 @@ describe('closing a way that needs a power-up', () => {
       const next = evolve(steps, 'harder', seed, { close: way });
       expect(next.closed).toBe(1);
       expect(isOpen(next, way)).toBe(false);
-      expect(next.pieces.some(isPower)).toBe(false);
       expect(solve(next).solved).toBe(true);
-      if (evolve(steps, 'harder', seed).pieces.some(isPower)) kept++;
+      expect(solve(next).needsPower).toBeUndefined();
+      if (next.pieces.some(isPower)) kept++;
+      expect(evolve(steps, 'harder', seed).pieces.some(isPower)).toBe(true);
     }
-    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThanOrEqual(4);
   });
 });
 

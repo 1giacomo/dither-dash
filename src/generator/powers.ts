@@ -67,12 +67,15 @@ export function offerPower(board: Board, rng: Rng, runs: readonly (readonly Inpu
 }
 
 /** Is there a run that picks this one up and still wins, in the real level? */
-export function canUseIt(level: Level, piece: Piece, { margin, walls }: Pick<Offer, 'margin' | 'walls'>): boolean {
+export const canUseIt = (level: Level, piece: Piece, o: Pick<Offer, 'margin' | 'walls'>): boolean => !!usingIt(level, piece, o);
+
+/** The keys of such a run, or null. `patience`: how many times the usual states it may cost. */
+export function usingIt(level: Level, piece: Piece, { margin, walls }: Pick<Offer, 'margin' | 'walls'>, patience = 1): InputFrame[] | null {
   const id = POWERS.find(k => `power.${k.key}` === piece.type)!.id;
-  const got = proceed(level, [], { tile: { col: piece.col, row: piece.row }, inAir: true, there: p => p.power === id }, { maxStates: FETCH_STATES, margin, walls });
-  if (!got.solved) return false;
-  const on = proceed(level, got.inputs, null, { maxStates: ONWARD_STATES, margin, walls });
-  return on.solved && !!replay(level, on.inputs);
+  const got = proceed(level, [], { tile: { col: piece.col, row: piece.row }, inAir: true, there: p => p.power === id }, { maxStates: FETCH_STATES * patience, margin, walls });
+  if (!got.solved) return null;
+  const on = proceed(level, got.inputs, null, { maxStates: ONWARD_STATES * patience, margin, walls });
+  return on.solved && replay(level, on.inputs) ? on.inputs : null;
 }
 
 /** A good place for this kind. */

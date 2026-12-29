@@ -92,6 +92,8 @@ export interface Piece {
   params: Record<string, number>;
   /** Who put it there. "helper" pieces were added to make a level easier. */
   origin: 'generated' | 'helper' | 'edited';
+  /** Power-ups in generated levels: how many rounds have been won since it came. Left out: none yet. */
+  rounds?: number;
 }
 
 /** A number of a piece that can be changed in debug mode. */

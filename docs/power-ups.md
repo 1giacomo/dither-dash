@@ -11,6 +11,7 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 - **You see it on the character.** A pack, wings, a bubble or a trail, worked out from the character's own drawing, so it fits all of them.
 - **What is left is above the head:** a small bar, or a dot for each use. It blinks orange when it is about to end.
 - **In generated levels they are always a bonus, never needed.** Before one is placed, the generator proves that the level can be beaten without it, that the same runs still win with it lying there, and that somebody can pick it up and still win.
+- **They stay.** A power-up is there for five rounds or more, in the same place or close by, and the level grows around it. It goes earlier only when a way could not be closed otherwise. See `engine.md`.
 - **In debug mode you may build levels that need one.** The solver finds such a way too, and says that it needs a power-up. It never counts on a shield or a save point. Harder and Easier leave such a level as it is, and never take away a power-up that you placed.
 
 ## The ten

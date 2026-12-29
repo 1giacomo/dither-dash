@@ -248,6 +248,8 @@ describe('loading', () => {
     expect(parseLevel(JSON.stringify(l))).toEqual({ level: l, fixed: 0 });
   });
   it('keep what the engine wrote down, unless it makes no sense', () => {
+    const old = level(at('box', 1, 5, 5, { rounds: 3 }));
+    expect(parseLevel(JSON.stringify(old))).toEqual({ level: old, fixed: 0 });
     const noted = { ...level(), proof: [34, 60, 50, 12], teams: [[1, 2]] };
     expect(parseLevel(JSON.stringify(noted))).toEqual({ level: noted, fixed: 0 });
     for (const proof of ['x', [1], [1, -4], [1, 1e9], [1, null]]) expect(parseLevel(JSON.stringify({ ...level(), proof, teams: [3] }))).toEqual({ level: level(), fixed: 0 });

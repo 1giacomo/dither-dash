@@ -25,7 +25,14 @@ A portal is never decoration. One that is not the way on is left out (`dropDoors
 
 ## Power-ups
 
-The engine works as if there were none (`{ powers: false }`). They come last, when nothing else in a level changes any more, and only where the runs that win without them still win. So a jetpack may help around a trick, but no level needs one. A closed way stays closed: a power-up that would open it again goes. See `power-ups.md`.
+The engine works as if there were none (`{ powers: false }`). They come last, when nothing else in a level changes any more, and only where the runs that win without them still win. So a jetpack may help around a trick, but no level needs one. See `power-ups.md`.
+
+Whoever gets one keeps it for at least five rounds (`STAYS` in `evolve.ts`), so that it gives the level its character:
+
+- Its place stays free while the level changes. Afterwards it is proven again: the level can still be beaten past it, and with it.
+- Half of the new trouble goes where the power-up leads (`Lure`), but never so that it is of no use any more.
+- A way is closed so that it stays closed with the power-up there. When that does not work out, it moves by up to five tiles, and only when that does not help either does it go.
+- When the engine's own run would pick it up and lose, the proof becomes a run that goes around it.
 
 ## What a level carries
 
@@ -34,6 +41,7 @@ The engine works as if there were none (`{ powers: false }`). They come last, wh
 | `proof` | Keys that win. `solve` tries them first, because a combination is hard to find from nothing |
 | `teams` | Ids of pieces that only work together |
 | `closed` | How many ways have been closed |
+| `rounds` of a piece | Power-ups only: how many rounds have been won since it came |
 
 All of this is only a head start. A proof counts when the real physics confirm it.
 
