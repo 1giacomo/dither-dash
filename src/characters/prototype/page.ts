@@ -13,11 +13,6 @@ import { facingOf, frameOf, type Creature } from '../creature';
 import { drawDeathOf, drawWinOf } from '../effects';
 import { GLITCH, poseOf } from '../pose';
 
-/** The chosen ones first, in the order of the game. */
-const PLAYING: readonly string[] = CREATURES.map(c => c.id);
-const rank = (c: Creature): number => (PLAYING.indexOf(c.id) + 99) % 99;
-const ANIMALS: Creature[] = Object.values(cast).sort((a, b) => rank(a) - rank(b));
-
 /** The prototype for choosing the characters. Throwaway: bundled into one file with bundle.mjs. */
 const WHO: Record<string, string> = {
   fib: 'Smug fox. Its tail always arrives a bit later.',
@@ -41,24 +36,41 @@ const WHO: Record<string, string> = {
   heap: 'Shy yak with more hair than fits.',
   leak: 'Curious fish on a trip. The water gets out.',
   stack: 'Three in a pile. They can’t agree on the order.',
+  tilt: 'Flamingo. Perfect posture, until it tips over.',
+  byte: 'Snake in blocks. Only turns at right angles.',
+  beta: 'Egg. Not finished, but went out anyway.',
+  mono: 'Panda. Black and white, but not always the same way.',
+  root: 'Mole. Certain of everything, sees none of it.',
+  fork: 'Solemn moose. Its antlers never stop branching.',
+  skew: 'Giraffe. Its head is somewhere else. Literally.',
+  paste: 'Mother duck. Not every copy went well.',
+  undo: 'Axolotl. Loses parts, puts them back, keeps smiling.',
+  zip: 'Hamster. It all fits if you press hard enough.',
+  rex: 'Dinosaur from a very old version. Half the pixels.',
+  debug: 'Anteater. Finds every bug, except those on its back.',
+  crawl: 'Spider that wants a hug. The leg count is a guess.',
+  cloud: 'Grumpy thundercloud. Can’t keep anything to itself.',
+  boot: 'Dignified penguin. Restarts without warning.',
+  hang: 'Sloth. Four pictures a second is plenty.',
+  meg: 'Elephant. Its trunk leaves in front and returns behind.',
+  ping: 'Kangaroo. The little one reacts a second later.',
+  sync: 'Seal with a ball. The two are never quite together.',
+  swipe: 'Raccoon. Steals out of habit, now from itself.',
 };
+/** The groups on the page, in this order. Within a group: the order given here. */
+const GROUPS: { title: string; ids: string[] }[] = [
+  { title: 'In the game', ids: CREATURES.map(c => c.id) },
+  { title: 'New', ids: ['undo', 'rex', 'cloud', 'tilt', 'meg', 'swipe', 'zip', 'crawl', 'fork', 'paste', 'boot', 'debug', 'skew', 'mono', 'byte', 'ping', 'beta', 'hang', 'sync', 'root'] },
+];
+const grouped = new Set(GROUPS.flatMap(g => g.ids));
+GROUPS.push({ title: 'Earlier ideas', ids: Object.values(cast).map(c => c.id).filter(id => !grouped.has(id)) });
+const animalOf = (id: string): Creature => Object.values(cast).find(c => c.id === id)!;
+
 const MOVES = { idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', slide: 'Wall slide', win: 'Win', die: 'Die' };
-const TINTS = {
-  pink: { color: COLOR.pink, shade: COLOR.pinkShade },
-  mint: { color: COLOR.mint, shade: COLOR.mintShade },
-  violet: { color: COLOR.violet, shade: COLOR.violetShade },
-  blue: { color: COLOR.blue, shade: COLOR.blueShade },
-  green: { color: COLOR.green, shade: COLOR.greenShade },
-  lilac: { color: COLOR.lilac, shade: COLOR.lilacShade },
-};
-type Tint = keyof typeof TINTS;
-const TINT_NAMES = Object.keys(TINTS) as Tint[];
-const COLORS = { own: 'Their own', pink: 'Pink', mint: 'Mint', violet: 'Violet', blue: 'Blue', green: 'Green', lilac: 'Lilac' };
-const ownTint = (c: Creature): Tint => TINT_NAMES.find(name => TINTS[name].color === c.color) ?? 'blue';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let doing: keyof typeof MOVES = 'idle', tint: keyof typeof COLORS = 'own', glitch = GLITCH, time = 0;
+let doing: keyof typeof MOVES = 'idle', glitch = GLITCH, time = 0;
 const viewNow = (): View => ({ time, calm: calm.matches });
 
 const paint = (g: CanvasRenderingContext2D, c: Creature, p: PlayerState): void =>
@@ -71,7 +83,6 @@ function choices<K extends string>(into: HTMLElement, options: Record<K, string>
     const b = document.createElement('button');
     b.className = 'button';
     b.textContent = options[key];
-    if (key in TINTS) b.insertAdjacentHTML('afterbegin', `<span class="swatch" style="background:${TINTS[key as unknown as Tint].color}"></span>`);
     b.setAttribute('aria-pressed', String(key === current));
     b.onclick = e => {
       buttons.forEach(other => other.setAttribute('aria-pressed', String(other === b)));
@@ -83,7 +94,6 @@ function choices<K extends string>(into: HTMLElement, options: Record<K, string>
   });
 }
 choices($('moves'), MOVES, doing, key => { doing = key; cards.forEach(c => { c.since = time; }); });
-choices($('colors'), COLORS, tint, key => { tint = key; });
 const slider = $<HTMLInputElement>('glitch');
 const readSlider = () => {
   glitch = slider.valueAsNumber / 100;
@@ -101,7 +111,7 @@ function giveKeysBack(e: MouseEvent): void { if (e.detail) (e.currentTarget as H
 
 // ── The whole cast ──────────────────────────────────────────────────────────────
 
-const W = 48, H = 42, FLOOR = 36, AT = 22;
+const W = 60, H = 50, FLOOR = 44, AT = 31;
 function picture(w: number, h: number, floor: number, sun: [number, number, number]): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
@@ -111,7 +121,7 @@ function picture(w: number, h: number, floor: number, sun: [number, number, numb
   });
   return canvas;
 }
-const sky = picture(W, H, FLOOR, [W / 2, FLOOR, 23]);
+const sky = picture(W, H, FLOOR, [W / 2, FLOOR, 27]);
 
 function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, dx = 0, dy = 0): void {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -120,21 +130,28 @@ function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   }
 }
 
-const cards = ANIMALS.map(animal => {
-  const button = document.createElement('button');
-  button.className = 'button animal';
-  button.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><strong>${animal.name}</strong><small>${PLAYING.includes(animal.id) ? 'In the game. ' : ''}${WHO[animal.id]}</small>`;
-  button.setAttribute('aria-pressed', 'false');
-  button.onclick = e => { toggle(animal.id); giveKeysBack(e); };
-  $('cast').append(button);
-  return { animal, button, g: button.querySelector('canvas')!.getContext('2d')!, own: ownTint(animal), since: 0, travelled: 0 };
+const cards = GROUPS.flatMap(({ title, ids }) => {
+  const heading = document.createElement('h2');
+  heading.innerHTML = `${title} <small>${ids.length}</small>`;
+  $('cast').append(heading);
+  return ids.map(animalOf).map(animal => {
+    const button = document.createElement('button');
+    button.className = 'button animal';
+    button.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><strong>${animal.name}</strong><small>${WHO[animal.id]}</small>`;
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = e => { toggle(animal.id); giveKeysBack(e); };
+    $('cast').append(button);
+    const card = { animal, button, g: button.querySelector('canvas')!.getContext('2d')!, since: 0, travelled: 0, seen: true };
+    // what is scrolled away doesn't have to move
+    new IntersectionObserver(([entry]) => { card.seen = entry!.isIntersecting; }, { rootMargin: '100px' }).observe(button);
+    return card;
+  });
 });
 
 function drawCard(card: (typeof cards)[number], passed: number): void {
-  const { g, animal } = card, picked = trio.find(a => a.id === animal.id)?.tint;
-  const c = { ...animal, ...TINTS[tint === 'own' ? picked ?? card.own : tint] };
+  const { g, animal: c } = card;
   // nobody starts at exactly the same moment
-  const t = time - card.since + animal.offset * 0.07, p = createPlayer({ x: 0, y: FLOOR - PLAYER_H });
+  const t = time - card.since + c.offset * 0.07, p = createPlayer({ x: 0, y: FLOOR - PLAYER_H });
   p.grounded = true;
   const speed = doing === 'walk' ? TUNING.walk : doing === 'run' ? TUNING.run : 0;
   card.travelled += speed * passed;
@@ -170,7 +187,7 @@ function drawCard(card: (typeof cards)[number], passed: number): void {
 
 // ── The three on the ground ───────────────────────────────────────────────
 
-interface Actor { id: string; tint: Tint; p: PlayerState }
+interface Actor { id: string; p: PlayerState }
 const trio: Actor[] = [];
 let active = 0;
 const stage = $<HTMLCanvasElement>('stage'), sg = stage.getContext('2d')!;
@@ -213,7 +230,7 @@ function toggle(id: string): void {
   const at = trio.findIndex(a => a.id === id);
   if (at >= 0) trio.splice(at, 1);
   else {
-    const actor: Actor = { id, tint: ownTint(ANIMALS.find(c => c.id === id)!), p: createPlayer({ x: 0, y: 0 }) };
+    const actor: Actor = { id, p: createPlayer({ x: 0, y: 0 }) };
     trio.push(actor);
     fit();
     trio.forEach(place);
@@ -222,16 +239,15 @@ function toggle(id: string): void {
   show();
 }
 function show(): void {
-  try { localStorage.setItem('dither-characters', JSON.stringify(trio.map(a => [a.id, a.tint]))); } catch { /* private window */ }
+  try { localStorage.setItem('dither-characters', JSON.stringify(trio.map(a => a.id))); } catch { /* private window */ }
   cards.forEach(c => c.button.setAttribute('aria-pressed', String(trio.some(a => a.id === c.animal.id))));
   stage.hidden = !trio.length;
-  $('swap').hidden = trio.length < 2;
   $('trio').replaceChildren(...trio.map((a, i) => {
     const b = document.createElement('button');
     b.className = 'button';
-    b.innerHTML = `<span class="swatch" style="background:${TINTS[a.tint].color}"></span>${i + 1} ${ANIMALS.find(c => c.id === a.id)!.name}`;
+    b.innerHTML = `<span class="swatch" style="background:${animalOf(a.id).color}"></span>${i + 1} ${animalOf(a.id).name}`;
     b.setAttribute('aria-pressed', String(i === active));
-    b.setAttribute('aria-label', `Move ${ANIMALS.find(c => c.id === a.id)!.name}`);
+    b.setAttribute('aria-label', `Move ${animalOf(a.id).name}`);
     b.onclick = e => { const byMouse = e.detail > 0; active = i; show(); if (!byMouse) ($('trio').children[i] as HTMLElement).focus(); };
     return b;
   }));
@@ -240,11 +256,6 @@ function show(): void {
     ? '<span class="keys">A D or arrows to move, Space to jump, Shift to run. Slide down walls, jump off them.</span>'
     : 'Pick the ones you want to keep, as many as you like. They show up here at game size.');
 }
-$('swap').onclick = e => {
-  trio.forEach(a => { a.tint = TINT_NAMES[(TINT_NAMES.indexOf(a.tint) + 1) % TINT_NAMES.length]!; });
-  show();
-  giveKeysBack(e);
-};
 stage.onpointerdown = e => {
   const r = stage.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * sw;
   const near = trio.map((a, i) => [Math.abs(a.p.x + 5 - x), i] as const).sort((a, b) => a[0] - b[0])[0];
@@ -282,8 +293,7 @@ function move(a: Actor, keys: InputFrame): void {
 function drawStage(): void {
   sg.drawImage(backdrop, 0, 0);
   trio.forEach((a, i) => {
-    const c = { ...ANIMALS.find(x => x.id === a.id)!, ...TINTS[a.tint] };
-    paint(sg, c, a.p);
+    paint(sg, animalOf(a.id), a.p);
     if (i !== active || trio.length < 2) return;
     const x = Math.round(a.p.x) + 5, y = Math.round(a.p.y) - 17;
     sg.fillStyle = COLOR.gold;
@@ -294,8 +304,10 @@ function drawStage(): void {
 // ── Go ────────────────────────────────────────────────────────────────────
 
 try {
-  for (const [id, was] of JSON.parse(localStorage.getItem('dither-characters') ?? '[]') as [string, Tint][]) {
-    if (ANIMALS.some(a => a.id === id) && was in TINTS) trio.push({ id, tint: was, p: createPlayer({ x: 0, y: 0 }) });
+  // it used to keep a color with each of them
+  for (const entry of JSON.parse(localStorage.getItem('dither-characters') ?? '[]') as (string | string[])[]) {
+    const id = String(Array.isArray(entry) ? entry[0] : entry);
+    if (cards.some(c => c.animal.id === id) && !trio.some(a => a.id === id)) trio.push({ id, p: createPlayer({ x: 0, y: 0 }) });
   }
 } catch { /* start empty */ }
 show();
@@ -307,7 +319,7 @@ let last = performance.now(), owed = 0;
   const passed = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   time += passed;
-  for (const card of cards) drawCard(card, passed);
+  for (const card of cards) if (card.seen) drawCard(card, passed);
   if (!trio.length) return;
   owed += passed;
   while (owed >= STEP) { owed -= STEP; trio.forEach((a, i) => move(a, i === active ? input() : NOTHING)); }
