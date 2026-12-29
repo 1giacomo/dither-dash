@@ -112,6 +112,14 @@ describe('the keyboard', () => {
     expect(on()).toBe('');
     now.mockRestore();
   });
+  it('does not turn a press during a death into a new jump after it', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    down('Space'); on();
+    up('Space'); down('Space'); // nobody reads while the player is dead
+    now.mockReturnValue(1650);
+    expect([on(), on()], 'held all along, so the game waits for the next press').toEqual(['jump', 'jump']);
+    now.mockRestore();
+  });
   it('lets go of everything when the focus is lost', () => {
     for (const lose of [() => win.dispatchEvent(new Event('blur')), () => win.dispatchEvent(new Event('pagehide')), () => win.document.dispatchEvent(new Event('visibilitychange'))]) {
       down('KeyD'); down('Space');

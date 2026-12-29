@@ -12,6 +12,8 @@ const KEYS: Record<string, keyof InputFrame> = {
 
 /** A key pressed and let go between two reads still counts, unless it is older than this. */
 const TAP_MS = 120;
+/** After this many ms without a read the game was not listening, for example after a death. */
+const PAUSE_MS = 400;
 
 interface Press {
   down: boolean;
@@ -30,6 +32,7 @@ export class Keyboard {
   private jumped = false;
   /** Jump was pressed again before the last press was seen to end. */
   private again = false;
+  private lastRead = -Infinity;
 
   constructor(target: Window = window) {
     target.addEventListener('keydown', e => this.down(e));
@@ -45,6 +48,9 @@ export class Keyboard {
   read(): InputFrame {
     const f: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
     const now = performance.now();
+    // the last jump ended long ago: a moment without would make a held key look like a new press
+    if (now - this.lastRead > PAUSE_MS) this.again = false;
+    this.lastRead = now;
     for (const [code, press] of this.keys) {
       if (press.down || now - press.unseen! < TAP_MS) {
         const key = KEYS[code]!;

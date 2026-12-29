@@ -35,6 +35,10 @@ const DOWN_ON = 0.55, DOWN_OFF = 0.42;
 const FIRST_REPEAT = 380, NEXT_REPEAT = 110;
 /** A press that began and ended between two reads still counts, unless it is older than this. */
 const TAP_MS = 120;
+/** After this many ms without a read the game was not listening, for example after a death. */
+const PAUSE_MS = 400;
+/** In menus, how much further the stick has to point another way before that way counts. */
+const CLEARLY = 1.4;
 
 /** One gamepad, and what is remembered about it. */
 class Pad {
@@ -74,9 +78,10 @@ class Pad {
     if (this.cross && this.cross !== crossed) this.newest = 'cross';
     this.stick = stick;
     this.low = this.low ? y > DOWN_OFF && y > 0.8 * Math.abs(x) : y > DOWN_ON && y > Math.abs(x);
+    const flat = Math.abs(x) * (this.aim === 'left' || this.aim === 'right' ? CLEARLY : 1) >= Math.abs(y) * (this.aim === 'up' || this.aim === 'down' ? CLEARLY : 1);
     this.aim = this.held.has('up') ? 'up' : this.held.has('down') ? 'down' : this.held.has('west') ? 'left' : this.held.has('east') ? 'right'
       : Math.max(Math.abs(x), Math.abs(y)) < (this.aim ? OFF : ON) ? null
-      : Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down';
+      : flat ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down';
     return pressed;
   }
 
@@ -127,6 +132,7 @@ export class Gamepads {
   private tap = -Infinity;
   /** Jump was pressed on a second button while the first was still down. */
   private again = false;
+  private lastRead = -Infinity;
   private aim: { way: Direction | null; next: number } = { way: null, next: 0 };
 
   constructor(private options: GamepadOptions = {}) {}
@@ -134,8 +140,11 @@ export class Gamepads {
   /** What is on right now, for one tick. */
   read(): InputFrame {
     this.look();
-    const pad = this.active, dir = pad?.dir ?? 0;
-    const jump = !this.again && (!!pad?.has(JUMP) || performance.now() - this.tap < TAP_MS);
+    const pad = this.active, dir = pad?.dir ?? 0, now = performance.now();
+    // the last jump ended long ago: a moment without would make a held button look like a new press
+    if (now - this.lastRead > PAUSE_MS) this.again = false;
+    this.lastRead = now;
+    const jump = !this.again && (!!pad?.has(JUMP) || now - this.tap < TAP_MS);
     // after a moment without it, the second press is still to come
     if (!this.again) this.tap = -Infinity;
     this.again = false;

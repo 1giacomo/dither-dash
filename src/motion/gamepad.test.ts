@@ -80,6 +80,12 @@ describe('playing with a gamepad', () => {
     hold(RT); on();
     hold(A, RT); expect(on()).toBe('right jump run');
   });
+  it('does not turn a press during a death into a new jump after it', () => {
+    hold(A); on();
+    hold(); pads.pressed(); hold(A); pads.pressed(); // nobody reads while the player is dead
+    now += 650;
+    expect([on(), on()], 'held all along, so the game waits for the next press').toEqual(['jump', 'jump']);
+  });
   it('forgets a tap from long ago', () => {
     hold(A); pads.pressed(); hold(); pads.pressed();
     now += 500;
@@ -145,7 +151,9 @@ describe('a gamepad in menus', () => {
   });
   it('goes one of four ways, never two at once', () => {
     pad.stick(0.7, 0.71); expect(pads.pressed()).toEqual(['down']);
-    pad.stick(0.71, 0.7); expect(pads.pressed()).toEqual(['right']);
+    pad.stick(0.71, 0.7); expect(pads.pressed(), 'a trembling thumb').toEqual([]);
+    pad.stick(0.9, 0.4); expect(pads.pressed()).toEqual(['right']);
+    pad.stick(0.7, 0.71); expect(pads.pressed()).toEqual([]);
   });
   it('does not move because the player was running when it opened', () => {
     pad.stick(1); pads.pressed();
