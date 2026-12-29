@@ -3,6 +3,7 @@ import type { Level, SimEvent } from '../core/types';
 import { evolveAsync, generateAhead, generateAsync } from '../generator';
 import { MAPS, mapById } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
+import { drawDark } from './dark';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Golden, LEVELS } from './golden';
@@ -48,6 +49,7 @@ export class Flow {
     game.overlay((g, view) => {
       const playing = this.active && game.mode === 'play';
       if (playing) {
+        if (this.twist?.kind === 'dark') drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
         if (!game.paused && this.golden.follow(game.world)) this.say(`${LEVELS} levels without falling`);
         this.golden.draw(g, view);
       }
@@ -198,10 +200,11 @@ export class Flow {
     this.rounds.changed();
     const lesson = !!lessonOf(level.mapId);
     this.golden.arrive(level, this.rounds.round, !lesson);
-    if (direction === 'harder') this.dress(lesson ? null : twistFor(level, this.rounds.round));
-    const now = this.game.time;
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
+    if (direction === 'harder') this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
+    else if (this.twist?.kind === 'dark') this.dress(null); // help: the light is back on
+    const now = this.game.time;
     if (same) {
       this.effects.arrive(added, now);
       this.say(describeChange(before, level, direction, why));
@@ -211,8 +214,8 @@ export class Flow {
       if (lesson) this.effects.hush(); else this.say(mapById(level.mapId).name);
     }
     if (direction === 'harder' && this.twist) {
-      this.game.tear = 1;
-      this.say('Something is wrong');
+      if (this.twist.kind === 'broken') this.game.tear = 1;
+      this.say(this.twist.kind === 'broken' ? 'Something is wrong' : 'Lights out');
     }
     this.remember();
   }

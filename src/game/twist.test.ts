@@ -20,16 +20,29 @@ describe('a broken level', () => {
   });
   it('is about one in thirty, and none in the first rounds', () => {
     let n = 0, broken = 0;
-    for (let i = 0; i < 3000; i++) if (twistFor(level(), 10, () => (n++ % 997) / 997)?.kind === 'broken') broken++;
+    for (let i = 0; i < 3000; i++) if (twistFor(level(), 10, false, () => (n++ % 997) / 997)?.kind === 'broken') broken++;
     expect(broken).toBeGreaterThan(60);
     expect(broken).toBeLessThan(150);
-    expect(twistFor(level(), 2, dice(0))).toBeNull();
-    expect(twistFor(level(), 10, dice(0, 0.99))).toEqual({ kind: 'broken', look: looksFor(level().mapId).at(-1) });
+    expect(twistFor(level(), 2, true, dice(0))).toBeNull();
+    expect(twistFor(level(), 10, false, dice(0, 0.99))).toEqual({ kind: 'broken', look: looksFor(level().mapId).at(-1) });
   });
   it('is remembered, unless it makes no sense', () => {
-    const twist = twistFor(level(), 10, dice(0));
+    const twist = twistFor(level(), 10, false, dice(0));
     expect(readTwist(JSON.parse(JSON.stringify(twist)), level())).toEqual(twist);
     for (const bad of [null, 3, 'broken', {}, { kind: 'broken' }, { kind: 'broken', look: 'atlantis' }, { kind: 'broken', look: level().mapId }]) expect(readTwist(bad, level())).toBeNull();
     expect(readTwist(twist, null)).toBeNull();
+  });
+});
+
+describe('the lights', () => {
+  it('go out only in a level one knows, and not in the first rounds', () => {
+    expect(twistFor(level(), 10, true, dice(0))).toEqual({ kind: 'dark' });
+    expect(twistFor(level(), 10, false, dice(0))?.kind).toBe('broken');
+    expect(twistFor(level(), 6, true, dice(0))?.kind).toBe('broken');
+    expect(twistFor(level(), 10, true, dice(0.5))).toBeNull();
+  });
+  it('stay out when one comes back', () => {
+    expect(readTwist({ kind: 'dark' }, level())).toEqual({ kind: 'dark' });
+    expect(readTwist({ kind: 'dark' }, null)).toBeNull();
   });
 });
