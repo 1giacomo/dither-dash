@@ -58,6 +58,14 @@ beforeEach(() => { disk = undefined; helped = false; said = []; vi.useFakeTimers
 afterEach(() => { story.leave(); vi.useRealTimers(); });
 
 describe('the story', () => {
+  it('does not build the level of the day before somebody enters', () => {
+    const build = vi.fn(async () => daily), progress = new Progress(undefined, () => {});
+    const other = new Story({ game: game as unknown as Game, worlds: JOURNEY, progress, records: new LocalRecords(s => progress.run(s)), characters: [], announce() {}, helped: () => false, today: () => new Date(2026, 11, 29), build, hints: { board() {}, won() {} } });
+    expect(build).not.toHaveBeenCalled();
+    other.enter();
+    expect(build).toHaveBeenCalledOnce();
+    other.leave();
+  });
   it('begins on the board, and the first level is one press away', () => {
     expect([story.race, game.paused]).toEqual([null, true]);
     story.press('ok');

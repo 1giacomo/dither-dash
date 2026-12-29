@@ -49,7 +49,8 @@ export class Story {
   private states: PlaceState[] = [];
   private camera = 0;
   private onToday = false;
-  private today: { id: string; day: number; month: string; stage: Stage | null };
+  /** Read when the story is entered: building its level is work that nobody wants who plays something else. */
+  private today: { id: string; day: number; month: string; stage: Stage | null } = { id: '', day: 0, month: '', stage: null };
   private last = 0;
   /** `game.time` when the level was won. */
   private won = 0;
@@ -63,7 +64,6 @@ export class Story {
     this.journey = layOut(o.worlds);
     const at = this.journey.places.findIndex(p => p.stage.id === o.progress.at);
     this.walker = new Walker(this.journey.places, Math.max(0, at));
-    this.today = this.readDay();
   }
 
   // ── Coming and going ────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ export class Story {
 
   private readDay(): Story['today'] {
     const date = this.o.today(), day = dayOf(date);
-    if (this.today?.id === day.id && this.today.stage) return this.today;
+    if (this.today.id === day.id && this.today.stage) return this.today;
     const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()]!;
     const today: Story['today'] = { id: day.id, day: date.getDate(), month, stage: null };
     this.o.progress.forgetKeys(day.id, DAY);

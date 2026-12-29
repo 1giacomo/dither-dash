@@ -22,7 +22,7 @@ describe('the level of the day', () => {
     expect(new Set(maps.slice(0, MAPS.length)).size).toBe(MAPS.length);
     maps.forEach((m, i) => i && expect(m).not.toBe(maps[i - 1]));
   });
-  it('can be beaten, with the best run it comes with', { timeout: 120_000 }, () => {
+  it('can be beaten, with the best run it comes with', () => {
     const day = days(1)[0]!, stage = buildDay(day, 60), inputs = unpack(stage.level.proof!);
     expect(replay(stage.level, inputs)?.length).toBe(inputs.length + 1);
     // the engine builds the same level every time, see v2.test.ts, and so does the search for a faster run
