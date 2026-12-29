@@ -158,11 +158,13 @@ export class Frame {
   ground(): void { this.cells.fill(CLEAR, (PLAYER_H - TOP) * W); }
   /** A dark rim keeps the character readable in front of every sky. Never below `floor`, the feet. */
   outline(floor = PLAYER_H): void {
-    const rim: [number, number][] = [];
-    for (let y = TOP; y < floor; y++) for (let x = LEFT; x < LEFT + W; x++) {
-      if (!this.get(x, y) && (this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1))) rim.push([x, y]);
+    const { cells } = this, rim: number[] = [], end = Math.min(H, floor - TOP) * W;
+    for (let i = 0; i < end; i++) {
+      if (cells[i]) continue;
+      const col = i % W;
+      if ((col > 0 && cells[i - 1]) || (col < W - 1 && cells[i + 1]) || cells[i - W] || cells[i + W]) rim.push(i);
     }
-    for (const [x, y] of rim) this.set(x, y, NIGHT);
+    for (const i of rim) cells[i] = NIGHT;
   }
 
   /** Draw with the collision box at (x, y), which must be whole pixels. */

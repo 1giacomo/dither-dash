@@ -14,6 +14,8 @@ const W = 48, H = 30, GROUND = 26, LEFT = (W - PLAYER_W) / 2, TOP = GROUND - PLA
 const SPEED = 130;
 /** How long a picked character celebrates, in seconds. */
 const CHEER = 1.6;
+/** How many portraits are drawn in one picture, on top of the one under the mouse. */
+const TURNS = 10;
 
 const STANDING: PlayerState = { ...createPlayer({ x: 0, y: TOP }), grounded: true };
 
@@ -39,22 +41,22 @@ function drawGround(g: CanvasRenderingContext2D, travelled: number): void {
 }
 
 /**
- * Live portraits of everybody in CHARACTERS, however many there are. Tab, arrow
+ * Live portraits of `who`, or of everybody there is. Tab, arrow
  * keys, Home and End move, Enter and Space pick. Brings no title: put it under one.
  */
 export function mountCharacterSelect(
   root: HTMLElement,
-  options: { current: string; onPick(character: CharacterDef): void },
+  options: { current: string; who?: readonly CharacterDef[]; onPick(character: CharacterDef): void },
 ): { destroy(): void } {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const grid = document.createElement('div');
+  const grid = document.createElement('div'), who = options.who ?? CHARACTERS;
   grid.className = 'character-select';
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Character');
-  grid.style.setProperty('--count', String(CHARACTERS.length));
+  grid.style.setProperty('--count', String(who.length));
   const sunset = backdrop();
 
-  const cards = CHARACTERS.map(character => {
+  const cards = who.map(character => {
     const button = document.createElement('button'), canvas = document.createElement('canvas'), name = document.createElement('span');
     button.type = 'button';
     button.className = 'button character-card';
@@ -94,14 +96,18 @@ export function mountCharacterSelect(
     g.restore();
   }
 
-  let last = performance.now(), request = 0;
+  let last = performance.now(), request = 0, turn = 0;
   const frame = (now: number): void => {
     request = requestAnimationFrame(frame);
     const passed = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     if (!grid.getClientRects().length) return; // hidden
     time += passed;
-    withTheme(SUNSET, () => { for (const card of cards) draw(card, passed, { time, calm: calm.matches }); });
+    // a big collection takes turns, only whoever has the attention moves in every picture
+    turn = (turn + TURNS) % cards.length;
+    withTheme(SUNSET, () => cards.forEach((card, i) => {
+      if ((i - turn + cards.length) % cards.length < TURNS || time - card.pickedAt < CHEER || card.button.matches(':hover, :focus-visible')) draw(card, passed, { time, calm: calm.matches });
+    }));
   };
 
   grid.addEventListener('keydown', e => {

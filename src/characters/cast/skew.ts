@@ -27,7 +27,7 @@ const HEAD = [
 const WALK: Gait = { stride: 18, stance: 9, lift: 2 }, RUN: Gait = { stride: 32, stance: 10, lift: 4 };
 
 export const skew: Creature = {
-  id: 'skew', name: 'Skew', ...COAT.giraffe, offset: 26.3, back: 4,
+  id: 'skew', name: 'Skew', ...COAT.giraffe, offset: 26.3, back: -2,
   dance: { tempo: 1.6, steps: ['wave', 'shuffle', 'limbo', 'sway'] },
   legs: { walk: WALK, run: RUN, front: 8, stand: [0, 6] },
   build(out, pose) {

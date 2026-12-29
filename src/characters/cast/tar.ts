@@ -19,7 +19,7 @@ const JAW = ['.aa...w.w.w..', '..aaaaaaaaa..'];
 const WALK: Gait = { stride: 18, stance: 9, lift: 2 }, RUN: Gait = { stride: 32, stance: 10, lift: 4 };
 
 export const tar: Creature = {
-  id: 'tar', name: 'Tar', ...COAT.fossil, offset: 133.8, back: 5, onWall: 5,
+  id: 'tar', name: 'Tar', ...COAT.fossil, offset: 133.8, back: 3, onWall: 5,
   dance: { tempo: 1.4, steps: ['stomp', 'limbo', 'groove', 'robot'] },
   legs: { walk: WALK, run: RUN, front: 7, stand: [0, 5] },
   build(f, pose) {

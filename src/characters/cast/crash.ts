@@ -61,7 +61,7 @@ export const crash: Creature = {
     f.slip(1, 3, slip(pose, 8, 4) + knock);
     out.add(pose.move === 'slide' ? f.ontoWall() : f);
   },
-  cheer: age => ({ up: age < 0.96 ? Math.round(Math.abs(Math.sin((age / 0.32) * Math.PI)) * 7) : 0, facing: age < 0.32 || age > 0.64 ? 1 : -1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.3) * Math.PI)) * 7) : 0, facing: age < 0.3 || age > 0.6 ? 1 : -1, stretch: 0 }),
   // breaks into slabs, like a wall
   scatter: (_x, y) => {
     const slab = Math.floor((y + 8) / 3);

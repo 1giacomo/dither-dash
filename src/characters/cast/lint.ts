@@ -63,7 +63,7 @@ export const lint: Creature = {
     b.stamp(['nn', 'ww'], 4, Math.round(cy) + 2);
     f.add(b);
   },
-  cheer: age => ({ up: age < 1 ? Math.round(Math.abs(Math.sin(age * 9.4)) * 5) : 0, facing: 1, stretch: 0 }),
+  cheer: age => ({ up: age < 0.9 ? Math.round(Math.abs(Math.sin((age / 0.3) * Math.PI)) * 5) : 0, facing: 1, stretch: 0 }),
   // no tragedy: it only becomes several smaller ones
   scatter: (x, y) => {
     const part = Math.floor((x + 6) / 5);

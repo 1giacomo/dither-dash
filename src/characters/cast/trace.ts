@@ -20,7 +20,7 @@ const SKULL = [
 const WALK: Gait = { stride: 18, stance: 9, lift: 2 }, RUN: Gait = { stride: 32, stance: 10, lift: 4 };
 
 export const trace: Creature = {
-  id: 'trace', name: 'Trace', ...COAT.boneGiraffe, offset: 124.6, back: 4,
+  id: 'trace', name: 'Trace', ...COAT.boneGiraffe, offset: 124.6, back: -2,
   dance: { tempo: 1.7, steps: ['limbo', 'wave', 'robot', 'headbang'] },
   legs: { walk: WALK, run: RUN, front: 8, stand: [0, 6] },
   build(out, pose) {

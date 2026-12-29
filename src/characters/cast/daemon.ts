@@ -22,7 +22,7 @@ const TAIL = [1, 1.7, 2.4, 2.9, 3, 2.7, 2, 1.1];
 const FLAME = [['..a.', '.aa.', 'awwa', 'awea', '.aa.'], ['.a..', '.aa.', 'awwa', 'aewa', '.aa.']];
 
 export const daemon: Creature = {
-  id: 'daemon', name: 'Daemon', ...COAT.ghost, offset: 139.5, back: 2, onWall: 3,
+  id: 'daemon', name: 'Daemon', ...COAT.ghost, offset: 139.5, back: 1, onWall: 2,
   dance: { tempo: 1.6, steps: ['float', 'chorus', 'wave', 'negative'] },
   legs: { walk: { stride: 20, stance: 10, lift: 2 }, run: { stride: 32, stance: 10, lift: 3 }, front: 8, stand: [2, 6] },
   build(f, pose) {

@@ -1,6 +1,6 @@
 import '../design/ui.css';
 import './game.css';
-import { CHARACTERS } from '../characters';
+import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
@@ -39,9 +39,11 @@ const gamepads = new Gamepads({
     if (playing && game.mode === 'play' && !menu.open) openMenu();
   },
 });
-const game = new Game(canvas, roster.mine().find(c => c.id === saved.character) ?? CHARACTERS[0]!, attentive(together(keyboard, gamepads)));
+const game = new Game(canvas, roster.mine().find(c => c.id === saved.character) ?? roster.mine()[0]!, attentive(together(keyboard, gamepads)));
 const flow = new Flow(game, text => { $('#announce').textContent = text; });
 flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
+const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id }); };
+roster.onChange(() => { if (!roster.has(game.character.id)) playAs(roster.mine()[0]!); });
 mountEditor(game, $('#editor'));
 
 const practice = new Practice(game, () => mode.restart(), text => { $('#announce').textContent = text; });
@@ -75,7 +77,8 @@ const begin = async () => {
 const menu = new Menu($('#menu'), {
   characters: root => mountCharacterSelect(root, {
     current: game.character.id,
-    onPick: c => { game.character = c; save({ character: c.id }); },
+    who: roster.mine(),
+    onPick: playAs,
   }),
   maps: root => mountMapSelect(root, {
     current: flow.mapId,
@@ -105,7 +108,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') mode.skip?.();
   if (e.code === 'KeyC') practice.press();
   const pick = roster.mine()[Number(e.key) - 1];
-  if (pick) { game.character = pick; save({ character: pick.id }); }
+  if (pick) playAs(pick);
 });
 
 // Any key or click: the keyboard is back in use. Capturing, because menus keep some keys to themselves.
@@ -130,4 +133,7 @@ openMenu();
 askGamepads();
 
 // For trying things in the browser console, and for tests
-Object.assign(window, { game, flow, playMode });
+Object.assign(window, {
+  game, flow, playMode,
+  everybody: () => roster.everybody(), nobody: () => roster.nobody(),
+});
