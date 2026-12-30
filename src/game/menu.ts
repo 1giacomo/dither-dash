@@ -1,87 +1,86 @@
 import { capElement } from '../design/caps';
-import { ditherRamp } from '../design/dither';
+import { ditherPattern } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
-import type { CharacterDef, MapDef } from '../core/types';
+import type { CharacterDef } from '../core/types';
 import type { CharacterSelect } from '../characters/select';
+import type { MapSelect } from '../maps/select';
+import { WIDTH } from '../core/constants';
 import type { PadPress } from '../motion/gamepad';
 import { capsFor, CONTROLS, padCap, type ControlName } from './controls';
-import { nextTo } from './focus';
-import { MenuScene } from './menu-scene';
+import { menuSizes } from './menu-fit';
 import { MODES, type ModeId } from './modes';
 
 export interface MenuOptions {
+  /** The game's picture. It stays in view behind the menu. */
+  game: HTMLCanvasElement;
   /** Everybody who can be chosen, and how many there are in all. */
   people(): { mine: readonly CharacterDef[]; all: number };
   character(): CharacterDef;
   characters(root: HTMLElement, onPick: (c: CharacterDef) => void): CharacterSelect;
-  maps(root: HTMLElement, onPick: (map: MapDef) => void, onLook: (name: string) => void): { destroy(): void };
-  /** The world to stand in. */
-  map(): MapDef;
-  /** What is being played. stays: it goes on right where it was left. null = nothing yet. */
-  current(): { id: ModeId; stays: boolean } | null;
-  /** Start this one, or go on with it. */
+  maps(root: HTMLElement, on: { pick(): void; go(): void }): MapSelect;
+  /** The chosen world is not the one behind the menu. */
+  elsewhere(): boolean;
+  /** Leave this level for the chosen world. */
+  onGo(): void;
+  /** What is being played. null = nothing yet. */
+  current(): ModeId | null;
+  /** Start this one. If it is being played, it goes on right where it was left. */
   onMode(id: ModeId): void;
   onDebug(): void;
-  /** Back to the game, if there is one. */
+  /** Back to where the menu was opened. */
   onClose(): void;
 }
 
-/** The board is drawn in level pixels too. This many of them fit into the window. */
-const ACROSS = 426, DOWN = 236;
-/** Room below the board for whoever stands there, in pixels of the scene. */
-const STAND = 44;
+/** How much of the game the menu covers with darkness. */
+const VEIL = 0.78;
 
 /**
- * Who, where and what: a board in front of a real world, with whoever is chosen
- * standing below it. Opens with Esc or Start, and the game waits behind it.
+ * The pause menu. The game stands still behind it, under a dithered veil, and
+ * goes on at the very same spot. Three rows: characters, worlds, ways to play.
+ * Up and down goes from row to row, left and right moves the row.
  */
 export class Menu {
   private box: HTMLElement;
-  private scene: MenuScene;
   private who: CharacterSelect | null = null;
-  private where: { destroy(): void } | null = null;
+  private where: MapSelect | null = null;
   private pad: string | null = null;
-  private time = 0;
-  private calm = matchMedia('(prefers-reduced-motion: reduce)');
   private coarse = matchMedia('(pointer: coarse)');
   open = false;
 
   constructor(private root: HTMLElement, private options: MenuOptions) {
+    const leaf = (row: string, before: string, after: string) => `
+      <div class="leaf">
+        <button class="step" data-do="${row}-before" tabindex="-1" aria-label="${before}"></button>
+        <h2 data-words="${row}"></h2>
+        <button class="step" data-do="${row}-after" tabindex="-1" aria-label="${after}"></button>
+      </div>`;
     root.innerHTML = `
       <div class="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden>
-        <canvas class="scene" aria-hidden="true"></canvas>
-        <div class="board">
-          <header>
-            <h1></h1>
-            <div class="aside">
-              <button class="button" data-do="controls" aria-expanded="false">Controls</button>
-              <button class="button" data-do="debug">Debug mode</button>
-            </div>
-          </header>
-          <div data-page="choose">
-            <section aria-label="Who?">
-              <h2 data-words="who"></h2>
-              <div class="who">
-                <button class="step" data-do="before" tabindex="-1" aria-label="Character before"></button>
-                <div data-slot="characters"></div>
-                <button class="step" data-do="after" tabindex="-1" aria-label="Next character"></button>
-              </div>
-            </section>
-            <section aria-label="Where?"><h2 data-words="where"></h2><div data-slot="maps"></div></section>
-            <section aria-label="What?"><h2 data-words="what"></h2><div class="modes"></div></section>
-          </div>
-          <dl class="keys" data-page="controls" hidden></dl>
+        <header>
+          <h1 data-words="title"></h1>
+          <button class="button" data-do="controls" aria-expanded="false">Controls</button>
+          <button class="button" data-do="debug">Debug mode</button>
+        </header>
+        <div class="rows" data-page="choose">
+          <section aria-label="Character"><div data-slot="characters"></div>${leaf('who', 'Character before', 'Next character')}</section>
+          <section aria-label="World">
+            <div class="world"><div data-slot="maps"></div><button class="button" data-do="go" tabindex="-1" hidden></button></div>
+            ${leaf('where', 'World before', 'Next world')}
+          </section>
+          <section class="modes" aria-label="Ways to play"></section>
         </div>
+        <dl class="keys" data-page="controls" hidden></dl>
       </div>`;
     this.box = root.querySelector('.menu')!;
-    this.scene = new MenuScene(root.querySelector('.scene')!, options.map(), options.character());
-    logo(root.querySelector('h1')!);
-    words(this.part('[data-words=what]'), [['What?', COLOR.dim]]);
     this.button('controls').onclick = () => this.page(this.button('controls').ariaExpanded !== 'true');
     this.button('debug').onclick = () => { this.hide(); options.onDebug(); };
-    this.button('before').onclick = () => this.step(-1);
-    this.button('after').onclick = () => this.step(1);
+    this.button('go').onclick = () => this.go();
+    for (const by of [-1, 1] as const) {
+      const end = by < 0 ? 'before' : 'after';
+      this.button(`who-${end}`).onclick = () => this.step(by);
+      this.button(`where-${end}`).onclick = () => this.where?.step(by);
+    }
     this.box.addEventListener('keydown', e => this.key(e));
     addEventListener('resize', () => this.fit());
     this.help(null);
@@ -100,12 +99,17 @@ export class Menu {
       row.append(dt, dd);
       return [row];
     }));
+    this.button('go').replaceChildren(capElement(pad === null ? 'Enter' : padCap('bottom', pad)), ' Play here');
     this.steps();
   }
-  /** What chooses the character, on both sides of the row. `pressed`: the one that was just used. */
+  /** What moves the characters and the worlds, on both sides of their names. `pressed`: the one that was just used. */
   private steps(pressed = 0): void {
     const names = this.pad !== null ? [padCap('l2', this.pad), padCap('r2', this.pad)] : this.coarse.matches ? ['←', '→'] : ['Q', 'E'];
-    [-1, 1].forEach((by, i) => this.button(by < 0 ? 'before' : 'after').replaceChildren(capElement(names[i]!, by === pressed)));
+    [-1, 1].forEach((by, i) => {
+      const end = by < 0 ? 'before' : 'after';
+      this.button(`who-${end}`).replaceChildren(capElement(names[i]!, by === pressed));
+      this.button(`where-${end}`).replaceChildren(capElement(by < 0 ? '←' : '→'));
+    });
   }
 
   /** The character before or after this one, wherever the focus is. */
@@ -119,11 +123,12 @@ export class Menu {
     this.button('controls').ariaExpanded = String(controls);
     this.part('[data-page=choose]').hidden = controls;
     this.part('[data-page=controls]').hidden = !controls;
+    this.fit();
   }
 
   private key(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const way = ({ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const)[e.key];
+    const way = ({ ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' } as const)[e.code];
     if (way) { e.preventDefault(); this.press(way); return; }
     const pick = this.options.people().mine[Number(e.key) - 1];
     if (pick) this.who?.pick(pick.id);
@@ -134,18 +139,30 @@ export class Menu {
   /** What a gamepad does in here. */
   press(what: PadPress): void {
     if (what === 'l2' || what === 'r2') { this.step(what === 'l2' ? -1 : 1); return; }
-    if (what === 'start') { this.main.click(); return; }
+    if (what === 'start') { this.options.onClose(); return; }
     if (what === 'back') { this.back(); return; }
     const now = document.activeElement as HTMLElement | null, inside = !!now && this.box.contains(now);
     if (what === 'ok') { if (inside) now.click(); else this.focus(this.main); return; }
-    if (what === 'select' || what === 'l3' || what === 'r3') return;
+    if (what !== 'left' && what !== 'right' && what !== 'up' && what !== 'down') return;
     if (!inside) { this.focus(this.main); return; }
-    // along the characters, moving is choosing
-    if (now.role === 'radio' && (what === 'left' || what === 'right')) { this.who?.step(what === 'left' ? -1 : 1); return; }
-    const all = [...this.box.querySelectorAll<HTMLButtonElement>('button')].filter(b => b !== now && b.tabIndex >= 0 && !b.disabled && b.getClientRects().length);
-    const box = (el: HTMLElement) => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, w: width, h: height }; };
-    const next = all[nextTo(what, box(now), all.map(box))];
+    const by = what === 'left' || what === 'up' ? -1 : 1, rows = this.rows(), at = Math.max(0, rows.findIndex(row => row.box.contains(now)));
+    if (what === 'up' || what === 'down') { const to = rows[at + by]; if (to) this.focus(to.home); return; }
+    const row = rows[at]!;
+    if (row.step) { this.focus(row.home); row.step(by); return; }
+    const all = [...row.box.querySelectorAll('button')].filter(b => !b.disabled), next = all[all.indexOf(now as HTMLButtonElement) + by];
     if (next) this.focus(next);
+  }
+  /** What is on the screen from top to bottom: where the focus lands, and what left and right do if they don't move it. */
+  private rows(): { box: HTMLElement; home: HTMLElement; step?: (by: 1 | -1) => void }[] {
+    const top = { box: this.part('header'), home: this.button('controls') };
+    if (this.part('[data-page=choose]').hidden) return [top];
+    const chosen = (slot: string) => this.part(`[data-slot=${slot}] [aria-checked=true]`);
+    return [
+      top,
+      { box: this.part('section'), home: chosen('characters'), step: by => this.step(by) },
+      { box: this.part('section:nth-of-type(2)'), home: chosen('maps'), step: by => this.where?.step(by) },
+      { box: this.part('.modes'), home: this.main },
+    ];
   }
   /** One step back: out of the controls, else out of the menu. */
   back(): void {
@@ -153,40 +170,43 @@ export class Menu {
   }
   /** Without a key press, browsers do not show by themselves where the focus is. */
   private focus(el: HTMLElement): void { el.focus({ focusVisible: true } as FocusOptions); }
-  /** What Start does: the golden button. */
+  /** The golden button: going on, or beginning. */
   private get main(): HTMLButtonElement { return this.root.querySelector('.modes .primary')!; }
+  /** To the world in the middle. When that is where one is already, the game just goes on. */
+  private go(): void {
+    if (!this.options.elsewhere()) { this.main.click(); return; }
+    this.hide();
+    this.options.onGo();
+  }
 
   show(): void {
     if (this.open) return;
     this.open = true;
     this.box.hidden = false;
-    this.page(false);
-    this.fit();
-    const { options, scene } = this;
-    scene.map = options.map(); scene.character = options.character();
+    const { options } = this, now = options.current();
+    words(this.part('[data-words=title]'), [[now ? 'Paused' : 'Menu', COLOR.dim]]);
     this.part('.modes').replaceChildren(...MODES.map(mode => {
-      const el = document.createElement('button');
+      const el = document.createElement('button'), main = mode.id === (now ?? MODES[0]!.id), stays = mode.id === now;
       el.dataset.mode = mode.id;
+      el.className = main ? 'button primary' : 'button';
       el.title = mode.text;
       el.disabled = !!mode.soon;
+      el.textContent = stays ? 'Keep playing' : mode.name;
+      const more = mode.soon ? 'later' : stays ? mode.name : '';
+      if (more) { const small = document.createElement('small'); small.textContent = more; el.append(' ', small); }
       el.onclick = () => { this.hide(); options.onMode(mode.id); };
       return el;
     }));
-    this.what();
-    this.who = options.characters(this.part('[data-slot=characters]'), c => { scene.pick(c, this.time); this.name(c); });
+    this.who = options.characters(this.part('[data-slot=characters]'), c => this.name(c));
     this.name(options.character());
-    this.where = options.maps(this.part('[data-slot=maps]'), map => { scene.map = map; this.what(); },
-      name => words(this.part('[data-words=where]'), [['Where?', COLOR.dim], [name, COLOR.gold]]));
-    this.main.focus();
-    let last = performance.now();
-    const frame = (now: number) => {
-      if (!this.open) return;
-      requestAnimationFrame(frame);
-      this.time += Math.max(0, Math.min(0.1, (now - last) / 1000));
-      last = now;
-      scene.draw({ time: this.time, calm: this.calm.matches });
+    const world = () => {
+      words(this.part('[data-words=where]'), [[this.where!.name, COLOR.gold]]);
+      this.button('go').hidden = !options.elsewhere();
     };
-    requestAnimationFrame(frame);
+    this.where = options.maps(this.part('[data-slot=maps]'), { pick: world, go: () => this.go() });
+    world();
+    this.page(false);
+    this.main.focus();
   }
   hide(): void {
     if (!this.open) return;
@@ -201,34 +221,41 @@ export class Menu {
   update(): void {
     if (!this.open) return;
     const c = this.options.character();
-    if (c !== this.scene.character) this.scene.pick(c, this.time);
     this.who?.update(c.id);
     this.name(c);
   }
 
-  /** The ways to play. Gold is what goes on, or what to begin with. */
-  private what(): void {
-    const now = this.options.current();
-    for (const mode of MODES) {
-      const el = this.part(`[data-mode=${mode.id}]`), main = mode.id === (now?.id ?? MODES[0]!.id);
-      el.className = main ? 'button primary' : 'button';
-      el.textContent = main && now?.stays ? 'Keep playing' : mode.name;
-      const more = mode.soon ? 'later' : main && now?.stays ? mode.name : '';
-      if (more) { const small = document.createElement('small'); small.textContent = more; el.append(' ', small); }
-    }
-  }
   private name(c: CharacterDef): void {
-    const { mine, all } = this.options.people();
-    words(this.part('[data-words=who]'), [['Who?', COLOR.dim], [c.name, COLOR.gold], ...(mine.length < all ? [[`${mine.length}/${all}`, COLOR.dim] as const] : [])],
-      mine.length < all ? `Who? ${c.name}. You have ${mine.length} of ${all}.` : undefined);
+    const { mine, all } = this.options.people(), some = mine.length < all;
+    words(this.part('[data-words=who]'), [[c.name, COLOR.gold], ...(some ? [[`${mine.length}/${all}`, COLOR.dim] as const] : [])],
+      some ? `${c.name}. You have ${mine.length} of ${all}.` : undefined);
   }
   private fit(): void {
     if (!this.open) return;
-    const { clientWidth: w, clientHeight: h } = document.documentElement;
-    const u = Math.max(2, Math.floor(Math.min(w / ACROSS, h / DOWN) * devicePixelRatio) / devicePixelRatio);
-    this.scene.resize(w, h);
-    this.box.style.setProperty('--u', `${u}px`);
-    this.box.style.setProperty('--stand', `${Math.round(STAND * this.scene.scale)}px`);
+    this.veil();
+    if (!this.who || !this.where || this.part('[data-page=choose]').hidden) return;
+    const { box } = this, slots = ['characters', 'maps'].map(name => this.part(`[data-slot=${name}]`));
+    // everything else is as high as it is, and what is left belongs to these two
+    for (const slot of slots) slot.style.display = 'none';
+    const { paddingTop, paddingBottom } = getComputedStyle(box), used = this.part('.rows').getBoundingClientRect().bottom - this.part('header').getBoundingClientRect().top;
+    const room = box.clientHeight - used - parseFloat(paddingTop) - parseFloat(paddingBottom);
+    for (const slot of slots) slot.style.display = '';
+    const { map, big, small } = menuSizes(box.clientWidth, Math.max(240, room), devicePixelRatio);
+    this.where.fit(map);
+    // both rows end where the pictures end, so more of the game can be seen beside them
+    slots[0]!.style.width = `${slots[1]!.firstElementChild!.clientWidth}px`;
+    this.who.fit(big, small);
+  }
+  /** Darkness in the pixels of the game: most of them night, the rest untouched. */
+  private veil(): void {
+    const { left, top, width } = this.options.game.getBoundingClientRect(), tile = document.createElement('canvas'), g = tile.getContext('2d')!;
+    tile.width = tile.height = 8;
+    g.fillStyle = ditherPattern(g, COLOR.night, VEIL);
+    g.fillRect(0, 0, 8, 8);
+    const { style } = this.box;
+    style.backgroundImage = `url(${tile.toDataURL()})`;
+    style.backgroundSize = `${(8 * width) / WIDTH}px`;
+    style.backgroundPosition = `${left}px ${top}px`;
   }
 }
 
@@ -244,16 +271,4 @@ function words(el: HTMLElement, parts: readonly (readonly [string, string])[], s
   text.textContent = spoken;
   el.classList.add('pixel-words');
   el.replaceChildren(canvas, text);
-}
-
-/** The name as a small sunset: pixel letters filled with the dithered palette. */
-function logo(el: HTMLElement): void {
-  const scale = 6;
-  words(el, [['Dither Dash', COLOR.gold]]);
-  const canvas = el.querySelector('canvas')!, g = canvas.getContext('2d')!;
-  canvas.width = textWidth('Dither Dash', scale); canvas.height = 5 * scale;
-  canvas.style.setProperty('--w', String(canvas.width));
-  drawText(g, 'Dither Dash', 0, 0, COLOR.gold, scale);
-  g.globalCompositeOperation = 'source-atop';
-  ditherRamp(g, { x: 0, y: 0, w: canvas.width, h: canvas.height }, [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.red]);
 }

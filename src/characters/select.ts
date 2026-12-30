@@ -3,33 +3,32 @@ import './select.css';
 import { PLAYER_H, PLAYER_W } from '../core/constants';
 import type { CharacterDef, PlayerState, View } from '../core/types';
 import { COLOR } from '../design/palette';
+import { beside, slide, wayTo } from '../design/ring';
 import { SUNSET, withTheme } from '../design/theme';
 import { createPlayer } from '../sim/world';
 import { drawWin } from '.';
 
-/** The row in level pixels: frames, the room above them for ears, and from one frame to the next. */
-const FRAME = 20, ABOVE = 13, PITCH = 30, HIGH = ABOVE + FRAME + 1;
-const FEET = ABOVE + FRAME - 2;
+/** Height of the row in pixels of the chosen one, and where its feet stand: room above them for ears and for jumping. */
+export const HIGH = 32;
+const FEET = HIGH - 2;
+/** Room for one of the others, in pixels of theirs. */
+const PITCH = 30;
 const SPEED = 130;
 /** How long a picked character celebrates, in seconds. */
 const CHEER = 1.6;
-/** How fast the row slides: the share of the way that is left after a second. */
-const GLIDE = 0.0002;
 
-const STANDING: PlayerState = { ...createPlayer({ x: 0, y: FEET - PLAYER_H }), grounded: true };
+const STANDING: PlayerState = { ...createPlayer({ x: -PLAYER_W / 2, y: -PLAYER_H }), grounded: true };
 
 /**
- * Where the row starts, so that the chosen one can be seen. A short row stands
- * in the middle and stays there. A long one slides, with the chosen one in its
- * middle, but never past its ends.
+ * Where somebody stands and how big, `away` places from the middle. All in
+ * screen pixels: `big` and `small` are what one of their pixels takes. On the
+ * way to the middle they grow in whole steps.
  */
-export function rowStart(count: number, chosen: number, wide: number): number {
-  const long = count * PITCH;
-  if (long <= wide) return Math.floor((wide - long) / 2);
-  return Math.round(Math.max(wide - long, Math.min(0, wide / 2 - (chosen + 0.5) * PITCH)));
+export function spotAt(away: number, big: number, small: number): { x: number; size: number } {
+  const far = Math.abs(away), near = Math.min(1, far);
+  const x = near * (big * 13 + small * 12) + (far - near) * small * PITCH;
+  return { x: Math.round(Math.sign(away) * x), size: Math.round(big + (small - big) * near) };
 }
-/** The one before or after, round and round. */
-export const beside = (count: number, chosen: number, by: number): number => (count ? (((chosen + by) % count) + count) % count : -1);
 
 /** Whoever has not been met yet is only a dark shape. Drawn once: they stand still. */
 const shapes = new Map<string, HTMLCanvasElement>();
@@ -41,7 +40,7 @@ function shapeOf(character: CharacterDef): HTMLCanvasElement {
     done.width = SHAPE.w; done.height = SHAPE.h;
     const g = done.getContext('2d')!;
     g.translate(SHAPE.x, SHAPE.y);
-    character.draw(g, { ...STANDING, y: 0 }, { time: 0, calm: true });
+    character.draw(g, { ...STANDING, x: 0, y: 0 }, { time: 0, calm: true });
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = COLOR.line;
@@ -65,15 +64,16 @@ export interface CharacterSelect {
   pick(id: string): void;
   /** Somebody new has arrived, or somebody was chosen elsewhere. */
   update(current: string): void;
+  /** CSS pixels for a pixel of the chosen one and of the others. Also after the window has changed. */
+  fit(big: number, small: number): void;
   destroy(): void;
 }
 
 /**
- * Everybody in a row of small frames, big enough for ears and tails to stick
- * out. First whoever is there, then the dark shapes of the others. For the
- * keyboard the row is one stop: Tab reaches the chosen one, arrow keys, Home
- * and End choose. Brings no title. Set --u on something around it: the size of
- * one of its pixels.
+ * Everybody in a ring: the chosen one big in the middle, the others smaller to
+ * both sides. First whoever is there, then the dark shapes of the others. For
+ * the keyboard it is one stop: Tab reaches the chosen one. What moves it is up
+ * to whoever shows it, see `step`. Brings no title, and needs `fit` once.
  */
 export function mountCharacterSelect(root: HTMLElement, options: CharacterSelectOptions): CharacterSelect {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -87,7 +87,8 @@ export function mountCharacterSelect(root: HTMLElement, options: CharacterSelect
   const g = canvas.getContext('2d')!;
 
   interface Spot { character: CharacterDef; button: HTMLButtonElement | null; travelled: number; pickedAt: number }
-  let spots: Spot[] = [], mine = 0, chosen = 0, start: number | null = null, time = 0;
+  /** at: who is in the middle right now, also on the way from one to the next. big, small: in screen pixels. */
+  let spots: Spot[] = [], mine = 0, chosen = 0, at = 0, time = 0, big = 0, small = 0;
 
   const show = (index: number) => {
     chosen = index;
@@ -101,7 +102,7 @@ export function mountCharacterSelect(root: HTMLElement, options: CharacterSelect
     if (!spot?.button) return;
     show(index);
     spot.pickedAt = time;
-    if (focus) spot.button.focus({ preventScroll: true });
+    if (focus) { spot.button.hidden = false; spot.button.focus({ preventScroll: true }); }
     options.onPick(spot.character);
   };
   const focused = () => spots.findIndex(s => s.button !== null && s.button === document.activeElement);
@@ -117,60 +118,50 @@ export function mountCharacterSelect(root: HTMLElement, options: CharacterSelect
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-label', character.name);
       button.title = character.name;
-      button.addEventListener('click', () => pick(spots.findIndex(s => s.button === button)));
+      button.addEventListener('click', () => pick(spots.findIndex(s => s.button === button), true));
       return { character, button, travelled: 0, pickedAt: before.get(character.id)?.pickedAt ?? -Infinity };
     });
     group.replaceChildren(...spots.flatMap(s => (s.button ? [s.button] : [])));
-    row.style.setProperty('--long', String(spots.length * PITCH));
     show(Math.max(0, spots.findIndex(s => s.character.id === current)));
+    if (!before.size) at = chosen;
     if (had) spots[chosen]?.button?.focus({ preventScroll: true });
   }
 
-  group.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const to = { ArrowLeft: beside(mine, chosen, -1), ArrowRight: beside(mine, chosen, 1), Home: 0, End: mine - 1 }[e.key];
-    if (to === undefined) return;
-    // while the row has the focus these keys belong to it, not to the game behind
-    e.preventDefault();
-    e.stopPropagation();
-    pick(to, true);
-  });
-
-  function drawOne(spot: Spot, x: number, passed: number, view: View): void {
-    const left = x + (FRAME - PLAYER_W) / 2;
-    if (!spot.button) { g.drawImage(shapeOf(spot.character), left - SHAPE.x, FEET - PLAYER_H - SHAPE.y); return; }
-    const cheering = time - spot.pickedAt;
-    if (cheering < CHEER) { drawWin(g, spot.character, left, FEET - PLAYER_H, cheering, view); return; }
-    const running = !view.calm && spot.button.matches(':hover');
-    if (running) spot.travelled += SPEED * passed;
-    const far = Math.round(spot.travelled);
+  function drawOne(spot: Spot, x: number, size: number, passed: number, view: View): void {
     g.save();
-    g.translate(left - far, 0);
-    spot.character.draw(g, running ? { ...STANDING, x: far, vx: SPEED, running: true } : { ...STANDING, x: far }, view);
+    g.translate(x, FEET * big);
+    g.scale(size, size);
+    const cheering = time - spot.pickedAt;
+    if (!spot.button) g.drawImage(shapeOf(spot.character), -PLAYER_W / 2 - SHAPE.x, -PLAYER_H - SHAPE.y);
+    else if (cheering < CHEER) drawWin(g, spot.character, STANDING.x, STANDING.y, cheering, view);
+    else {
+      const running = !view.calm && spot.button.matches(':hover');
+      if (running) spot.travelled += SPEED * passed;
+      const far = Math.round(spot.travelled), x = STANDING.x + far;
+      g.translate(-far, 0);
+      spot.character.draw(g, running ? { ...STANDING, x, vx: SPEED, running: true } : { ...STANDING, x }, view);
+    }
     g.restore();
   }
 
   function draw(passed: number): void {
-    const u = parseFloat(getComputedStyle(row).getPropertyValue('--u')) || 2, wide = Math.floor(row.clientWidth / u);
-    if (!wide) return;
-    if (canvas.width !== wide || canvas.height !== HIGH) { canvas.width = wide; canvas.height = HIGH; start = null; }
-    const goal = rowStart(spots.length, chosen, wide), view: View = { time, calm: calm.matches };
-    start = start === null || view.calm || Math.abs(goal - start) < 0.5 ? goal : goal + (start - goal) * GLIDE ** passed;
-    const from = Math.round(start), at = (i: number) => from + i * PITCH + (PITCH - FRAME) / 2;
-    g.clearRect(0, 0, wide, HIGH);
-    // whoever is a little outside may still have a tail that isn't
-    const seen = spots.map((_, i) => i).filter(i => at(i) > -PITCH && at(i) < wide + PITCH);
-    for (const i of seen) {
-      const spot = spots[i]!, x = at(i);
-      g.fillStyle = i === chosen ? COLOR.gold : spot.button ? COLOR.line : COLOR.panel;
-      g.fillRect(x, ABOVE, FRAME, FRAME);
-      g.fillStyle = spot.button ? COLOR.panel : COLOR.night;
-      g.fillRect(x + 1, ABOVE + 1, FRAME - 2, FRAME - 2);
-      if (spot.button) spot.button.style.left = `${x * u}px`;
+    const wide = canvas.width, dpr = devicePixelRatio, view: View = { time, calm: calm.matches };
+    at = slide(spots.length, at, chosen, passed, view.calm);
+    g.clearRect(0, 0, wide, canvas.height);
+    const seen = spots.map((spot, i) => ({ spot, away: wayTo(spots.length, at, i), ...spotAt(wayTo(spots.length, at, i), big, small) }))
+      .filter(s => Math.abs(s.x) < wide / 2 + PITCH * s.size)
+      // the one in the middle in front of everybody
+      .sort((a, b) => Math.abs(b.away) - Math.abs(a.away));
+    const there = new Set(seen.map(s => s.spot));
+    for (const spot of spots) if (spot.button) spot.button.hidden = !there.has(spot);
+    for (const { spot, x, size } of seen) {
+      const middle = Math.round(wide / 2) + x;
+      drawOne(spot, middle, size, passed, view);
+      if (!spot.button) continue;
+      const { style } = spot.button;
+      style.left = `${(middle - 11 * size) / dpr}px`; style.top = `${(FEET * big - 20 * size) / dpr}px`;
+      style.width = `${(22 * size) / dpr}px`; style.height = `${(21 * size) / dpr}px`;
     }
-    for (const i of seen) if (i !== chosen) drawOne(spots[i]!, at(i), passed, view);
-    if (spots[chosen]) drawOne(spots[chosen]!, at(chosen), passed, view);
-    for (let i = 0; i < mine; i++) spots[i]!.button!.hidden = !seen.includes(i);
   }
 
   let last = performance.now(), request = 0;
@@ -178,7 +169,7 @@ export function mountCharacterSelect(root: HTMLElement, options: CharacterSelect
     request = requestAnimationFrame(frame);
     const passed = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
-    if (!row.getClientRects().length) return; // hidden
+    if (!big || !row.getClientRects().length) return; // hidden
     time += passed;
     withTheme(SUNSET, () => draw(passed));
   };
@@ -190,6 +181,14 @@ export function mountCharacterSelect(root: HTMLElement, options: CharacterSelect
     step: by => pick(beside(mine, chosen, by), focused() >= 0),
     pick: id => pick(spots.findIndex(s => s.character.id === id), focused() >= 0),
     update,
+    fit(b, s) {
+      const dpr = devicePixelRatio;
+      big = Math.round(b * dpr); small = Math.round(s * dpr);
+      row.style.height = `${(HIGH * big) / dpr}px`;
+      canvas.width = Math.max(1, Math.round(row.clientWidth * dpr)); canvas.height = HIGH * big;
+      canvas.style.width = `${canvas.width / dpr}px`; canvas.style.height = row.style.height;
+      g.imageSmoothingEnabled = false;
+    },
     destroy() { cancelAnimationFrame(request); row.remove(); },
   };
 }
