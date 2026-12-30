@@ -14,6 +14,12 @@ const MORE = 2;
 export const iceOf = (c: Collider): Rect | null =>
   (c.ice !== undefined ? c.ice : { x: c.x - MORE, y: c.y - MORE, w: c.w + 2 * MORE, h: c.h + 2 * MORE });
 
+/** The same colliders in the cold, in their full size: for finding out where one could stand then. */
+export const inTheCold = (list: readonly Collider[]): Collider[] => list.flatMap(c => {
+  const ice = c.kind === 'hazard' ? iceOf(c) : c;
+  return ice ? [{ ...c, x: ice.x, y: ice.y, w: ice.w, h: ice.h, vx: 0, vy: 0, belt: 0, kind: c.kind === 'hazard' ? 'solid' : c.kind, round: false }] : [];
+});
+
 /** A collider of piece `id` while everything stands still for this player, who never ends up inside the ice. */
 export function standStill(c: Collider, id: number, p: Readonly<PlayerState>): Collider | null {
   if (c.kind !== 'hazard') return { ...c, vx: 0, vy: 0, belt: 0 };
