@@ -70,8 +70,6 @@ export interface PlayerState {
   dash: number;
   /** Seconds in which hazards can't hurt. The void still can. */
   safe: number;
-  /** Where a save point brings the player back to. */
-  savedX: number; savedY: number;
 
   dead: boolean;
   finished: boolean;
@@ -92,6 +90,8 @@ export interface Piece {
   params: Record<string, number>;
   /** Who put it there. "helper" pieces were added to make a level easier. */
   origin: 'generated' | 'helper' | 'edited';
+  /** Power-ups and what closes the sky, in generated levels: how many rounds have been won since it came. Left out: none yet. */
+  rounds?: number;
 }
 
 /** A number of a piece that can be changed in debug mode. */
@@ -166,6 +166,12 @@ export interface PieceDef<S extends PieceState = PieceState> {
    * adds, swaps or removes one.
    */
   home?: string;
+  /**
+   * Hangs from the top edge and goes on far above the screen, so that nobody gets past above it.
+   * Only the part on the screen is in reach(). Never picked at random: the generator puts one
+   * there when somebody keeps going over everything, and takes it away again.
+   */
+  sky?: boolean;
   /** Every pixel it can ever reach, moving parts and its effect on the player included. */
   reach(piece: Piece): Rect;
   /**
@@ -280,10 +286,10 @@ export type SimEvent =
   /** wall: the side the wall is on. The player leaves in the other direction. */
   | { type: 'walljump'; wall: -1 | 1; x: number; y: number }
   /**
-   * get: picked up. use: jumped, dashed or blinked with it, from (x, y). hit: it took a hit for the player.
-   * load: died at (x, y) and went back to the save point. end: used up.
+   * get: picked up. use: jumped, dashed or blinked with it, from (x, y).
+   * hit: it took a hit for the player. end: used up.
    */
-  | { type: 'power'; what: 'get' | 'use' | 'hit' | 'load' | 'end'; power: number; x: number; y: number }
+  | { type: 'power'; what: 'get' | 'use' | 'hit' | 'end'; power: number; x: number; y: number }
   | { type: 'die'; cause: DeathCause; x: number; y: number };
 
 /** The result of moving the player for one tick. */

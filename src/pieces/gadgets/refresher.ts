@@ -1,27 +1,48 @@
-import type { PieceDef, Piece, Rect } from '../../core/types';
+import type { PieceDef, PieceRuntime, Piece, PlayerState, Rect, World } from '../../core/types';
 import { STEP } from '../../core/constants';
 import { overlaps, pieceRect, playerRect } from '../../core/geometry';
 import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
+import { TUNING } from '../../motion/tuning';
 import { param } from '../kit';
+import { answersItself } from '../powers/act';
 import { brightSky, drawChevron, launchFor } from './parts';
 
 /** Seconds that the burst of a jump can be seen. */
 const BURST = 0.4;
 
-/** A little bigger than it looks: catching it should feel generous. */
+/** px around the picture that still count. */
+const ROOM = 10;
+/** Seconds after flying through it in which a press still counts. */
+const LATE = 0.12;
+
+/** Much bigger than it looks: whoever flies past it at full speed has only a moment to press. */
 const catchArea = (p: Piece): Rect => {
   const r = pieceRect(p);
-  return { x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6 };
+  return { x: r.x - ROOM, y: r.y - ROOM, w: r.w + 2 * ROOM, h: r.h + 2 * ROOM };
 };
 
+interface State extends Record<string, number | boolean> {
+  /** Seconds until it can be used again. */
+  wait: number;
+  /** Seconds in which it still answers to the player, who is there or has just been. */
+  near: number;
+  kick: boolean;
+}
+const recharge = (rt: PieceRuntime): number => param(rt.piece, 'recharge', 2);
+/** Another one has just answered: a press is remembered for a moment, and must not count twice. */
+const answered = (w: World): boolean =>
+  w.pieces.some(rt => rt.def.type === refresher.type && (rt.state.wait as number) > recharge(rt) - TUNING.leapBuffer);
+const touched = (rt: PieceRuntime<State>, p: Readonly<PlayerState>): boolean => overlaps(playerRect(p), catchArea(rt.piece));
+
 /**
- * Hangs in the air and lends one more jump: press jump while touching it.
- * It works through `force` alone. The player remembers a jump pressed in
- * mid-air for a moment (`buffer`), and that is what this piece answers to.
+ * Hangs in the air and lends one more jump: press jump while flying through it,
+ * a little before or a little after. It works through `force` alone. The player
+ * remembers a jump pressed in mid-air for a moment (`buffer`), and that is what
+ * this piece answers to, unless the ground or a wall is about to.
  */
-export const refresher: PieceDef<{ wait: number; kick: boolean }> = {
+export const refresher: PieceDef<State> = {
   type: 'gadget.refresher', name: 'Air jump', role: 'gadget', danger: 0,
   size: { cols: 1, rows: 1 },
   params: [
@@ -30,29 +51,30 @@ export const refresher: PieceDef<{ wait: number; kick: boolean }> = {
   ],
   reach: catchArea,
   occupies: p => [pieceRect(p)],
-  create: () => ({ wait: 0, kick: false }),
+  create: () => ({ wait: 0, near: 0, kick: false }),
   colliders: () => [],
   step: (rt, dt, world) => {
     const s = rt.state, p = world.player;
     s.wait = Math.max(0, s.wait - dt);
-    s.kick = s.wait === 0 && !p.dead && !p.grounded && p.coyote <= 0 && p.buffer > 0
-      && overlaps(playerRect(p), catchArea(rt.piece));
-    if (s.kick) s.wait = param(rt.piece, 'recharge', 2);
+    s.near = p.dead || p.grounded ? 0 : touched(rt, p) ? LATE : Math.max(0, s.near - dt);
+    s.kick = s.wait === 0 && s.near > 0 && p.coyote <= 0 && p.buffer > 0 && !answered(world) && !answersItself(world);
+    if (s.kick) { s.wait = recharge(rt); s.near = 0; }
   },
-  takesJump: (rt, p) => rt.state.wait === 0 && overlaps(playerRect(p), catchArea(rt.piece)),
+  takesJump: (rt, p) => rt.state.wait === 0 && (rt.state.near > 0 || touched(rt, p)),
   // one tick: whatever is missing to a fresh jump
   force: (rt, player) => rt.state.kick
     ? { x: 0, y: (-launchFor(param(rt.piece, 'height', 3.25)) - player.vy) / STEP }
     : null,
 
   draw: (g, rt, view) => {
-    const r = pieceRect(rt.piece), recharge = param(rt.piece, 'recharge', 2), ready = rt.state.wait === 0;
-    const full = 1 - rt.state.wait / recharge, day = brightSky();
+    const r = pieceRect(rt.piece), whole = recharge(rt), ready = rt.state.wait === 0;
+    const full = 1 - rt.state.wait / whole, day = brightSky();
     const bob = view.calm || !ready ? 0 : Math.round(Math.sin(view.time * 3 + rt.piece.id) * 1.4);
     const cx = r.x + 8, cy = r.y + 8 + bob;
     const pulse = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(view.time * 5);
+    // the glow reaches as far as it can be caught
     if (ready) for (let i = 2; i > 0; i--) {
-      const h = 7 + i * 2;
+      const h = ROOM - 3 + i * 5;
       ditherRect(g, { x: cx - h + 2, y: cy - h, w: h * 2 - 4, h: h * 2 }, day ? T.line : COLOR.gold, 0.05 + pulse * 0.06);
       ditherRect(g, { x: cx - h, y: cy - h + 2, w: h * 2, h: h * 2 - 4 }, day ? T.line : COLOR.gold, 0.05 + pulse * 0.06);
     }
@@ -70,7 +92,7 @@ export const refresher: PieceDef<{ wait: number; kick: boolean }> = {
     const color = ready ? COLOR.ink : COLOR.line;
     drawChevron(g, cx - 1, cy - 2, 2, 0, color);
     drawChevron(g, cx - 1, cy + 2, 2, 0, color);
-    const since = recharge - rt.state.wait;
+    const since = whole - rt.state.wait;
     if (!ready && since < BURST) drawBurst(g, cx, cy, since / BURST, view.calm);
   },
 };

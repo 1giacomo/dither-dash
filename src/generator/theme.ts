@@ -1,7 +1,7 @@
 import { TILE } from '../core/constants';
 import type { Rng } from '../core/rng';
-import type { PieceDef, World } from '../core/types';
-import { makePiece, occupied, PIECES } from '../pieces';
+import type { Piece, PieceDef, World } from '../core/types';
+import { makePiece, occupied, pieceDef, PIECES } from '../pieces';
 import { createPlayer } from '../sim/world';
 import { probe } from './probe';
 import { climbs } from './walls';
@@ -20,8 +20,11 @@ export interface Theme {
   tools: PieceDef[];
 }
 
-/** Everything the generator may put anywhere. Landmarks belong to their map, which has placed them already. */
-export const LOOSE: readonly PieceDef<any>[] = PIECES.filter(d => !d.home);
+/** Everything the generator may put anywhere. Landmarks belong to their map, which has placed them already, and the sky is only closed for a reason. */
+export const LOOSE: readonly PieceDef<any>[] = PIECES.filter(d => !d.home && !d.sky);
+/** What closes the sky: see `sky.ts`. */
+export const SKY: readonly PieceDef<any>[] = PIECES.filter(d => d.sky);
+export const isSky = (p: Piece): boolean => !!pieceDef(p.type).sky;
 
 interface Kind {
   inert: boolean; bounce: boolean; stands: boolean; tall: boolean;

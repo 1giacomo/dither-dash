@@ -1,10 +1,10 @@
 import { STEP, TILE } from '../../core/constants';
-import { pieceRect, standIn } from '../../core/geometry';
+import { pieceRect } from '../../core/geometry';
 import type { Piece, PieceDef, Rect } from '../../core/types';
 import { param } from '../kit';
 import { give } from './act';
 import { drawCapsule } from './icons';
-import { POWERS, SAVE, STAR, type PowerKind } from './kinds';
+import { POWERS, STAR, type PowerKind } from './kinds';
 
 /** A little bigger than it looks: catching it should feel generous. */
 const catchArea = (p: Piece): Rect => {
@@ -27,10 +27,6 @@ const pickup = (kind: PowerKind): PieceDef<{ there: boolean }> => ({
     const amount = kind.amount ? param(rt.piece, kind.amount.key, kind.amount.default) : 1;
     give(player, kind.id, amount);
     if (kind.id === STAR) player.safe = Math.max(player.safe, amount + STEP);
-    if (kind.id === SAVE) {
-      const at = standIn(rt.piece);
-      player.savedX = at.x; player.savedY = at.y;
-    }
     return true;
   },
   draw: (g, rt, view) => {

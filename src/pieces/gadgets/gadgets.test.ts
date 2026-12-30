@@ -314,6 +314,50 @@ describe('air jump', () => {
     expect(jumpFrom(w).high).toBeCloseTo(jumpFrom(room([], onFloor(10))).high, 1);
     expect(w.pieces[0]!.state.wait).toBe(0);
   });
+  /** Falls past it, 6 px beside the picture. `at`: when jump is pressed, in ticks after leaving the picture's height behind. */
+  const fallPast = (at: number, pieces: Piece[] = [], x = 11 * TILE + 6) => {
+    const w = room([put('gadget.refresher', 10, 6), ...pieces], { x, y: 3 * TILE }), under = 7 * TILE;
+    let past = 0;
+    for (let t = 0; t < 60; t++) {
+      if (w.player.y > under) past++;
+      const due = at < 0 ? w.player.y + PLAYER_H + w.player.vy * STEP * -at > 6 * TILE : past > at;
+      stepWorld(w, keys({ jump: due }));
+      if (w.pieces[0]!.state.kick) return true;
+    }
+    return false;
+  };
+  it('is easy to catch: beside the picture, a little early and a little late, but not long after', () => {
+    for (const at of [-6, -3, 0, 2, 5]) expect(fallPast(at), `pressed at ${at}`).toBe(true);
+    expect(fallPast(20)).toBe(false);
+    expect(fallPast(0, [], 13 * TILE)).toBe(false);
+  });
+  it('two of them side by side answer to one press like one of them', () => {
+    const both = [put('gadget.refresher', 10, 12), { ...put('gadget.refresher', 11, 12), id: 2 }];
+    expect(twice(both)).toBeCloseTo(twice(both.slice(0, 1)), 1);
+    const w = room(both, { x: 11 * TILE - PLAYER_W / 2, y: 12 * TILE });
+    play(w, 0.25, i => keys({ jump: i > 6 }));
+    expect(w.pieces.filter(rt => rt.state.wait as number > 0)).toHaveLength(1);
+  });
+  it('leaves a press to the ground that is about to answer to it', () => {
+    // right above the floor: landing comes first
+    const jumps = (pieces: Piece[]) => {
+      const w = room(pieces, { x: 10 * TILE, y: FLOOR - PLAYER_H - 12 });
+      w.player.vy = 200;
+      return play(w, 0.3, () => keys({ jump: true })).ys;
+    };
+    expect(jumps([put('gadget.refresher', 10, 13)])).toEqual(jumps([]));
+  });
+  it('and to a wall', () => {
+    const wall = { ...put('block.wall', 12, 4), id: 2, rows: 10 };
+    const jumps = (pieces: Piece[]) => {
+      const w = room(pieces, { x: 12 * TILE - PLAYER_W - 10, y: 8 * TILE });
+      w.player.vx = 120;
+      const run = play(w, 0.4, i => keys({ right: true, run: true, jump: i > 0 }));
+      expect(run.events.some(e => e.type === 'walljump')).toBe(true);
+      return run.ys;
+    };
+    expect(jumps([wall, put('gadget.refresher', 11, 8)])).toEqual(jumps([wall]));
+  });
   it('needs time to recharge', () => {
     const w = room([put('gadget.refresher', 10, 12, { recharge: 1 })], on(10, 13));
     stepWorld(w, keys());

@@ -1,7 +1,7 @@
 import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
-import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SAVE, SHIELD, SLOW, STAR } from './kinds';
+import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SHIELD, SLOW, STAR } from './kinds';
 
 /** 10 × 10 pictures. w = near-white, p = the color of power-ups, s = its shade, g and o = fire. */
 export const ICONS: Record<number, readonly string[]> = {
@@ -82,17 +82,6 @@ export const ICONS: Record<number, readonly string[]> = {
     '..wppssw..',
     '...wpsw...',
     '....ww....'],
-  [SAVE]: [
-    'ppsssssp..',
-    'ppswwsspp.',
-    'ppswwssppp',
-    'ppsssssppp',
-    'pppppppppp',
-    'pwwwwwwwwp',
-    'pwsssssswp',
-    'pwwwwwwwwp',
-    'pwsssssswp',
-    'pwwwwwwwwp'],
   [FREEZE]: [
     '....ww....',
     '.w..ww..w.',

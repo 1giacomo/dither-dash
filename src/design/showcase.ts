@@ -7,7 +7,7 @@ import { MAPS, drawBase } from '../maps';
 import { PIECES, makePiece } from '../pieces';
 import { give } from '../pieces/powers/act';
 import { drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
-import { DASH, POWERS, SAVE, STAR } from '../pieces/powers/kinds';
+import { DASH, POWERS, STAR } from '../pieces/powers/kinds';
 import { createPlayer } from '../sim/world';
 import { capElement, capWord, drawCapText, PAD_PARTS, PADS } from './caps';
 import { ditherRamp, ditherRect } from './dither';
@@ -171,7 +171,6 @@ POWERS.forEach((kind, n) => {
       p.running = true;
       if (busy) { p.vx = 150; p.vy = 40; if (kind.id === DASH) p.dash = 0.1; }
       if (kind.id === STAR) p.safe = left;
-      if (kind.id === SAVE) { p.savedX = x - 18; p.savedY = 34; }
       const w = { player: p, pieces: [] } as unknown as World;
       g.save();
       drawPowerBehind(g, c, w, view);

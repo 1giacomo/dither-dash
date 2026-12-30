@@ -42,6 +42,7 @@ Never use transparency, blur or smooth gradients. Mix two colors with the patter
 - Everything sits on whole pixels: round before drawing.
 - A hazard's collider is a little smaller than its drawing. A platform's is exactly its drawing.
 - Show what is about to happen: anything that falls, fires or flips gives a visible warning for at least 0.4 s.
+- Nobody jumps blind: above the picture, a marker at the edge shows the player's head, right over where they are, and a dot for every tile they are away (`src/game/offscreen.ts`).
 - Glitch (`src/design/glitch.ts`) is for things going wrong: dying, crumbling, warping. Not for decoration.
 - When `view.calm` is true: no shaking, flashing or tearing. The level must stay playable.
 
