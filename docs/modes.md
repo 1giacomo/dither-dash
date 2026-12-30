@@ -43,19 +43,21 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 
 | Key | Gamepad | Does |
 |---|---|---|
-| A D, arrows, Space, Shift, S | stick, A, X, down | move, jump, run, drop |
-| R | Select | this level from the start |
-| N | R3 | another level (Infinite). On the title: a new run, asks once |
-| H | L3, in the first 3 seconds, while the question is on the screen | after help has come: another kind, or none (Infinite) |
-| Esc | Start | menu. In a level of the Story: back to the board |
+| A D, arrows, Space, Shift, S | stick, A, X or RT, stick down | move, jump, rush, drop |
+| R | Y | this level from the start, at once |
+| N | D-pad down | another level: a new one in Infinite, the board in the Story. On the title: a new run, asks once |
+| H | D-pad, in the first 3 seconds, while the question is on the screen: left yes, right no, down another kind | after help has come: another kind, or none (Infinite) |
+| Esc | Start | menu |
 | Tab | | debug mode |
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |
 | C | D-pad up | practice flag: put it down, move it, or take it away when standing at it |
-| Enter | L3 | play as whoever has just joined, while the card is there |
+| Enter | D-pad left, or right for no | play as whoever has just joined, while the card is there |
 | T | | ghost on or off (Story) |
 | M | | sound off (kept free for the sounds) |
 | Q E, in the menu | LT RT | character before, character after |
+
+The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody. It answers: up practice flag, left yes, right no, down something else.
 
 ## Meeting somebody new
 
