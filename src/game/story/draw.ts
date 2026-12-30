@@ -102,7 +102,7 @@ export function drawResult(g: CanvasRenderingContext2D, race: Race, best: Best, 
   while (textWidth(time, scale) > w - 24) scale--;
   drawText(g, time, cx, y + 21 + Math.floor(((BIG - scale) * 5) / 2), better ? COLOR.gold : COLOR.ink, scale, 'center');
   const [news, color] = !counts ? ['practice', COLOR.dim] : record ? ['world record', COLOR.gold] : !before ? ['first win', COLOR.gold]
-    : better ? [`new best ${gap(ticks - before.ticks)}`, COLOR.gold] : [`${gap(ticks - before.ticks)} to your best`, COLOR.ink];
+    : better ? [`new best ${gap(ticks - before.ticks)}`, COLOR.gold] : [ticks === before.ticks ? 'your best again' : `${gap(ticks - before.ticks)} to your best`, COLOR.ink];
   drawText(g, news, cx, y + 75, color, 2, 'center');
   const mine = before && !better ? `best ${clock(before.ticks)}   ` : '';
   drawText(g, `${mine}WR ${best.who} ${clock(best.ticks)}`, cx, y + 93, COLOR.dim, 1, 'center');
