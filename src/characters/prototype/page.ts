@@ -54,7 +54,7 @@ const WHO: Record<string, string> = {
   cloud: 'Grumpy thundercloud. Can’t keep anything to itself.',
   boot: 'Dignified penguin. Restarts without warning.',
   hang: 'Sloth. Four pictures a second is plenty.',
-  meg: 'Elephant. Its trunk leaves in front and returns behind.',
+  meg: 'Elephant. Never remembers how long its trunk is.',
   ping: 'Kangaroo. The little one reacts a second later.',
   sync: 'Seal with a ball. The two are never quite together.',
   swipe: 'Raccoon. Steals out of habit, now from itself.',
