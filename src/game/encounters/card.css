@@ -6,9 +6,9 @@
 }
 /* the menu shows everybody anyway */
 body:has(.menu:not([hidden])) .joined { display: none; }
-.joined canvas { display: block; width: 80px; height: 60px; image-rendering: pixelated; }
+.joined > canvas { display: block; width: 80px; height: 60px; image-rendering: pixelated; }
 .joined .button { pointer-events: auto; white-space: nowrap; }
-.joined kbd { font: inherit; color: var(--gold); margin-left: 8px; }
+.joined i { margin-left: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .joined { animation: joined .3s steps(6); }
   @keyframes joined { from { transform: translateY(calc(-100% - 8px)); } }
