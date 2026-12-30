@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STRANGERS } from '../../characters';
-import { Card, STAYS, stickName } from './card';
+import { Card, STAYS } from './card';
 
 const bug = STRANGERS.common[0];
 /** Just enough page: elements are made when somebody asks for them. */
@@ -64,9 +64,9 @@ describe('the card of somebody new', () => {
     card.show(bug);
     expect(sign()).toBe('Enter');
     card.help('Xbox Wireless Controller');
-    expect(sign()).toBe('LS');
+    expect(sign()).toBe('D-pad left');
     card.help(null);
     expect(sign()).toBe('Enter');
-    expect([stickName('DualSense Wireless Controller'), stickName('Nintendo Switch Pro Controller')]).toEqual(['L3', 'L stick']);
+    expect([card.decline(), card.open, card.decline()]).toEqual([true, false, false]);
   });
 });

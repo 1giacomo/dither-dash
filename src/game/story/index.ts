@@ -2,7 +2,7 @@ import { capTextSize, drawCapText } from '../../design/caps';
 import { COLOR } from '../../design/palette';
 import { drawText } from '../../design/text';
 import type { PadPress } from '../../motion/gamepad';
-import { capsFor, inHand } from '../controls';
+import { capsFor } from '../controls';
 import type { Game } from '../game';
 import type { Mode } from '../modes';
 import { roster } from '../roster';
@@ -18,7 +18,7 @@ import { Story, type StoryPress } from './story';
 /** What a key does, by where it is on the keyboard. */
 const KEYS: Record<string, StoryPress> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  Space: 'ok', Enter: 'ok', Escape: 'start', KeyT: 'ghost',
+  Space: 'ok', Enter: 'ok', KeyT: 'ghost',
 };
 /** The only ones that go on for as long as they are held. */
 const HELD: readonly StoryPress[] = ['left', 'right'];
@@ -43,7 +43,7 @@ export class StoryMode implements Mode {
       today: () => new Date(), build: dayStage,
       hints: {
         board: (g, x, y) => drawHints(g, [cap('jump', 'play')], x, y, 'right'),
-        won: (g, x, y) => drawHints(g, [cap('restart', 'again'), inHand.pad === null ? `[T] ghost ${progress.ghost ? 'off' : 'on'}` : '', cap('jump', 'next')], x, y, 'center'),
+        won: (g, x, y) => drawHints(g, [cap('restart', 'again'), cap('jump', 'next'), cap('next', 'levels')], x, y, 'center'),
       },
     });
   }
@@ -65,6 +65,8 @@ export class StoryMode implements Mode {
     this.story.leave();
   }
   restart(): void { this.story.restart(); }
+  /** Another level: here one picks it on the board. */
+  async skip(): Promise<void> { this.story.leaveLevel(); }
 
   get still(): boolean { return !this.story.race; }
   key({ code, repeat }: KeyboardEvent): boolean {
@@ -74,7 +76,7 @@ export class StoryMode implements Mode {
   press(what: PadPress): boolean { return this.story.press(what); }
 }
 
-const cap = (control: 'jump' | 'restart', does: string): string => `[${capsFor(control)[0]}] ${does}`;
+const cap = (control: 'jump' | 'restart' | 'next', does: string): string => `[${capsFor(control)[0]}] ${does}`;
 
 /** What some keys do, side by side: the caps of whatever is in hand. (x, y) is the middle or the right end of the words, at their top. */
 function drawHints(g: CanvasRenderingContext2D, hints: string[], x: number, y: number, align: 'center' | 'right'): void {

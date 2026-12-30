@@ -38,7 +38,9 @@ describe('the story as a mode', () => {
     expect([mode.still, mode.key(key('Escape'))]).toEqual([true, false]);
     mode.key(key('Space'));
     expect(mode.still).toBe(false);
-    expect([mode.key(key('Escape')), mode.still]).toEqual([true, true]);
+    expect([mode.key(key('Escape')), mode.still], 'in a level too').toEqual([false, false]);
+    void mode.skip();
+    expect(mode.still, 'another level is picked on the board').toBe(true);
   });
   it('takes no key away from the player during a level', () => {
     mode.key(key('Enter'));

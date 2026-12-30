@@ -13,7 +13,7 @@ Until the menu offers it, `playMode('story')` in the browser console starts it.
 | Play | Space or Enter | Jump | Click where you already are |
 | To the menu | Esc | Start | |
 
-- A place is a small picture of its level. Its frame turns bronze, silver or gold.
+- A place is a small picture of its level. Your best time stands below it. Its frame lights up when it is beaten, and turns gold when nobody is faster than you.
 - The next three levels that are not done yet are always open (`SKIP` in `board.ts`), so one hard level never blocks the way.
 - The strip at the bottom shows all levels as dots, and where you are.
 
@@ -22,10 +22,11 @@ Until the menu offers it, `playMode('story')` in the browser console starts it.
 - **Clock:** simulated ticks, 60 a second, never the time on the wall. Slow motion and a stuttering computer change nothing.
 - **Ghost:** your best run comes along as loose pixels. T turns it on and off, and the halfway time with it. A run is only its list of keys, played again in a world of its own (`ghost.ts`). When its keys no longer win, because the movement or the level has changed, it stays at home.
 - **Halfway:** how far ahead (-) or behind (+) you are, compared with when the ghost was where you are. Whoever goes another way sees it when the ways meet again, or not at all.
-- **Medals:** `medals.ts` says how the times are worked out, and is the only place that does. They come from the engine's best run, which is the `proof` of the level.
+- **Your time** is what the finish screen is about, in hundredths and as big as it fits, so that one can show it to others later. `times.ts` writes all times.
 - **WR:** the best time there is, with the name of whoever it belongs to. For now that is Dither, the engine, or you. For records from the internet, write another `Records` (`records.ts`).
-- **R**, or Select, starts again at once, also at the flag.
-- **Esc**, or Start, goes back to the board. At the flag, Space, Jump or a click goes on: to the board, and there to the next level.
+- **R**, or Y, starts again at once, also at the flag.
+- At the flag, Space, Jump or a click lands you straight in the next level. After the last one it is one that is still to be beaten, or the first.
+- **N**, or down on the d-pad, goes to the board, also from the flag. Esc and Start open the menu.
 - A run with practice help, in debug mode, in slow motion or on a changed level never counts.
 
 Best runs are kept by the id of the level, with a checksum of it. Change a level, and its old times are gone.

@@ -1,12 +1,9 @@
 import type { Vec, World } from '../../core/types';
 import { Ghost } from './ghost';
-import { limitOf, medalFor, nextMedal, type Medal } from './medals';
 import { ticksOf, type Run, type Stage } from './stage';
 
 export interface Result {
   ticks: number;
-  /** null = a win without a medal, or a run that does not count. */
-  medal: Medal | null;
   /** The best run until now. */
   before: Run | null;
   /** Faster than ever before. */
@@ -34,11 +31,6 @@ export class Race {
   }
 
   get mine(): Run | null { return this.best; }
-  /** What to go for next: the next medal, and how many ticks it allows. null once it is gold. */
-  get goal(): { medal: Medal; ticks: number } | null {
-    const next = nextMedal(this.best && medalFor(this.best.ticks, this.par));
-    return next && { medal: next, ticks: limitOf(next, this.par) };
-  }
 
   /** Call this for every picture. A new world means a new try. `fair`: nothing makes it easier right now. */
   watch(world: World, fair: boolean): void {
@@ -62,7 +54,7 @@ export class Race {
   /** You made it. `run` as the game recorded it. */
   won(run: Run, fair: boolean): Result {
     const before = this.best, counts = this.counts && fair, better = counts && (!before || run.ticks < before.ticks);
-    this.result = { ticks: run.ticks, medal: counts ? medalFor(run.ticks, this.par) : null, before, better, counts };
+    this.result = { ticks: run.ticks, before, better, counts };
     if (better) {
       this.best = run;
       // from the next try on: this time the old one is still on its way

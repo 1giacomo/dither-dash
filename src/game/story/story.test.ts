@@ -72,21 +72,25 @@ describe('the story', () => {
     expect(story.race!.stage.id).toBe('first-light-1');
     expect([game.paused, game.level]).toEqual([false, JOURNEY[0]!.stages[0]!.level]);
   });
-  it('keeps the result at the flag until one goes on, and then points at the next level', () => {
+  it('keeps the result at the flag until one goes on, and then lands in the next level', () => {
     story.press('ok');
     win();
-    expect(story.race!.result).toMatchObject({ medal: 'gold', better: true, counts: true });
+    expect(story.race!.result).toMatchObject({ better: true, counts: true });
     expect(story.press('ok'), 'jump is still held').toBe(false);
     wait(1);
     expect(story.press('ok')).toBe(true);
-    expect(story.race).toBe(null);
+    expect([story.race!.stage.id, story.race!.result, game.paused]).toEqual(['first-light-2', null, false]);
+  });
+  it('always has a next level: at the end one that is still to be beaten, and then from the first one on', () => {
+    const all = JOURNEY.flatMap(w => w.stages), seen: string[] = [];
     story.press('ok');
-    expect(story.race!.stage.id).toBe('first-light-2');
+    for (let i = 0; i < all.length + 1; i++) { seen.push(story.race!.stage.id); win(); wait(1); story.press('ok'); }
+    expect(seen).toEqual([...all.map(s => s.id), all[0]!.id]);
   });
   it('starts again at once, also from the flag', () => {
     story.press('ok');
     win();
-    story.press('select');
+    story.restart();
     expect([game.status, game.world.tick, !!story.race]).toEqual(['playing', 0, true]);
     expect(story.race!.ghost, 'the run just now is the ghost').not.toBe(null);
   });
@@ -99,7 +103,7 @@ describe('the story', () => {
     expect(game.status).toBe('playing');
   });
   it('remembers times, and where one was', () => {
-    story.press('ok'); win(); wait(1); story.press('ok'); story.press('right');
+    story.press('ok'); win(); wait(1); story.press('ok');
     story.leave();
     open();
     story.press('left');
@@ -117,10 +121,10 @@ describe('the story', () => {
   });
   it('leaves a level for the board, and leaves the way from there to the menu to others', () => {
     story.press('ok');
-    expect(story.press('back'), 'the run button').toBe(false);
-    expect(story.press('start')).toBe(true);
+    expect([story.press('back'), story.press('start')], 'the menu opens in front of the level').toEqual([false, false]);
+    expect(story.leaveLevel()).toBe(true);
     expect([story.race, game.paused]).toEqual([null, true]);
-    expect(story.press('start')).toBe(false);
+    expect([story.press('start'), story.leaveLevel()]).toEqual([false, false]);
   });
   it('turns the ghost on and off', () => {
     story.press('ok');
@@ -140,7 +144,7 @@ describe('what does not count', () => {
     story.press('ok');
     help();
     win();
-    expect(story.race!.result).toMatchObject({ counts: false, medal: null });
+    expect(story.race!.result).toMatchObject({ counts: false, better: false });
     expect(disk?.runs?.['first-light-1']).toBe(undefined);
   });
   it('debug mode', () => {

@@ -213,6 +213,40 @@ describe('the next level', () => {
       game.practising = true; expect(flow.asks).toBe(false); game.practising = false;
       game.world.time = 3.1; expect(flow.asks).toBe(false);
     });
+    describe('on the d-pad', () => {
+      const asking = async (other = true) => {
+        const game = Object.assign(fakeGame(), { world: { time: 0 }, paused: false, practising: false }), flow = new Flow(game as unknown as Game);
+        game.level = { ...level(1), pieces: [saw] };
+        flow.begin({ ...newRun(), difficulty: 0.5, lessons: [] });
+        for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+        await answer('evolve', { ...level(1), pieces: [saw, step(1)] });
+        if (other) await answer('other', { ...level(1), pieces: [] });
+        return { game, flow, ids: () => game.level.pieces.map(p => p.id) };
+      };
+      it('yes keeps the help and ends the question, so the next press is about something else', async () => {
+        const { flow, ids } = await asking();
+        expect([flow.answer('yes'), ids(), flow.asks, flow.answer('other')]).toEqual([true, [9, 1], false, false]);
+      });
+      it('no takes it away, and yes brings it back', async () => {
+        const { flow, ids } = await asking();
+        expect([flow.answer('no'), ids()]).toEqual([true, [9]]);
+        expect([flow.answer('no'), ids()], 'a second no changes nothing').toEqual([true, [9]]);
+        expect([flow.answer('yes'), ids()]).toEqual([true, [9, 1]]);
+      });
+      it('down goes to the other help and back', async () => {
+        const { flow, ids } = await asking();
+        expect([flow.answer('other'), ids(), flow.answer('other'), ids()]).toEqual([true, [], true, [9, 1]]);
+      });
+      it('down does not cost the level when the other help is not ready yet', async () => {
+        const { flow, ids } = await asking(false);
+        expect([flow.answer('other'), ids()]).toEqual([true, [9, 1]]);
+      });
+      it('says nothing once the question is gone', async () => {
+        const { game, flow, ids } = await asking();
+        game.world.time = 3.1;
+        expect([flow.answer('no'), flow.answer('other'), ids()]).toEqual([false, false, [9, 1]]);
+      });
+    });
     it('is not there in a lesson', async () => {
       const game = fakeGame(), flow = new Flow(game as unknown as Game), lesson = { ...level(1), mapId: 'lesson-jump' };
       game.level = lesson;

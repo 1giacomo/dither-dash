@@ -31,8 +31,8 @@ const hold = (...buttons: number[]) => { pad.on = new Set(buttons); };
 
 describe('playing with a gamepad', () => {
   it.each([
-    [A, 'jump'], [Y, 'jump'], [B, 'run'], [X, 'run'], [4, 'run'], [5, 'run'], [6, 'run'], [RT, 'run'],
-    [LEFT, 'left'], [RIGHT, 'right'], [DOWN, 'down'], [VIEW, ''], [MENU, ''],
+    [A, 'jump'], [Y, ''], [B, 'run'], [X, 'run'], [4, 'run'], [5, 'run'], [6, 'run'], [RT, 'run'],
+    [LEFT, ''], [RIGHT, ''], [DOWN, ''], [VIEW, ''], [MENU, ''],
   ])('button %i means "%s"', (button, meaning) => {
     hold(button); expect(on()).toBe(meaning);
     hold(); expect(on()).toBe('');
@@ -58,17 +58,10 @@ describe('playing with a gamepad', () => {
     pad.stick(0.1, 0.95); expect(on()).toBe('down');
     pad.stick(0.5, 0.86); expect(on()).toBe('right down');
   });
-  it('lets the newest of stick and d-pad win', () => {
-    pad.stick(1); on();
-    hold(LEFT); expect(on()).toBe('left');
-    hold(); expect(on()).toBe('right');
-    hold(LEFT); on(); pad.stick(0); on();
-    pad.stick(1); expect(on()).toBe('right');
+  it('never jumps or walks with the buttons that say something else', () => {
+    for (const b of [Y, 12, 13, LEFT, 15]) { hold(b); expect(on(), `button ${b}`).toBe(''); hold(); on(); }
   });
-  it('sees a second jump on the other button, and one that began and ended between two ticks', () => {
-    hold(A); expect(on()).toBe('jump');
-    hold(A, Y); expect([on(), on(), on()]).toEqual(['', 'jump', 'jump']);
-    hold(); expect(on()).toBe('');
+  it('sees a press that began and ended between two ticks', () => {
     hold(A); pads.pressed(); hold(); pads.pressed();
     expect([on(), on()]).toEqual(['jump', '']);
     hold(A); on(); hold(); pads.pressed(); hold(A); pads.pressed();
@@ -118,14 +111,16 @@ describe('the right stick', () => {
   });
 });
 
-describe('the practice flag', () => {
-  it('is up on the d-pad, once per press, and never the stick', () => {
-    hold(12);
-    expect(pads.pressed()).toEqual(['flag', 'up']);
-    expect(on()).toBe('');
-    now += 1000; expect(pads.pressed()).toEqual(['up']);
-    hold(); pads.pressed();
-    pad.stick(0, -1); expect(pads.pressed()).toEqual(['up']);
+describe('the buttons that answer', () => {
+  it('start again on top, and say yes, no, something else or practice on the d-pad, once per press', () => {
+    for (const [button, what] of [[Y, 'again'], [12, 'flag'], [LEFT, 'yes'], [15, 'no'], [13, 'other']] as const) {
+      hold(button); expect(pads.pressed()[0]).toBe(what);
+      now += 1000; expect(pads.pressed()).not.toContain(what);
+      hold(); pads.pressed();
+    }
+  });
+  it('are never the stick', () => {
+    for (const [x, y] of [[0, -1], [0, 1], [1, 0], [-1, 0]] as const) { pad.stick(x, y); expect(pads.pressed()).toHaveLength(1); pad.stick(0, 0); pads.pressed(); }
   });
 });
 

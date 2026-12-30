@@ -3,7 +3,6 @@ import { replay } from '../../generator';
 import { unpack } from '../../generator/tape';
 import { faults } from '../../generator/testing';
 import { JOURNEY, LEVELS, WORLDS } from './journey';
-import { limitOf } from './medals';
 
 describe('the levels of the story', () => {
   it('have ids and names of their own', () => {
@@ -25,7 +24,6 @@ describe('the levels of the story', () => {
       expect(path, 'the best run no longer wins').not.toBe(null);
       expect(path!.length, 'the best run wins sooner than it says').toBe(inputs.length + 1);
       expect(faults(level)).toEqual([]);
-      expect(limitOf('gold', inputs.length)).toBeGreaterThan(inputs.length);
     });
   });
 });
