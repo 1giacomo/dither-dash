@@ -1,14 +1,10 @@
 import './select.css';
-import { COLS, HEIGHT, ROWS, WIDTH } from '../core/constants';
-import type { MapDef } from '../core/types';
-import { bayer, ditherRect } from '../design/dither';
-import { COLOR, rgb } from '../design/palette';
+import { COLOR } from '../design/palette';
+import { ditherRect } from '../design/dither';
 import { beside, slide, wayTo } from '../design/ring';
 import { drawText } from '../design/text';
-import { T, withTheme } from '../design/theme';
-import { landmarksOf } from '../pieces';
-import { createWorld, stepPieces } from '../sim/world';
-import { baseAt, drawBase, MAPS } from '.';
+import { H, paintMap, W } from './picture';
+import { mapById, MAPS } from '.';
 
 export interface MapSelectOptions {
   /** The map to begin with. null = "Surprise me". */
@@ -28,118 +24,15 @@ export interface MapSelect {
   destroy(): void;
 }
 
-/** This many level pixels become one of the picture. */
-export const SHRINK = 2;
-const W = WIDTH / SHRINK, H = HEIGHT / SHRINK, CELL = W / COLS;
-
-function canvas(w: number, h: number): CanvasRenderingContext2D {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return c.getContext('2d')!;
-}
-
-/** Ticks the landmarks have been running when their picture is taken. */
-const SHOWN_AT = 150;
-const previews = new Map<string, HTMLCanvasElement>();
-type Rgb = readonly number[];
-
-/** Finds the two colors that make up a mixed one best, and how much of the second it takes. */
-function mixer(colors: readonly string[]): (r: number, g: number, b: number) => readonly [Rgb, Rgb, number] {
-  return mixerOf([...new Set(colors)].map(rgb));
-}
-function mixerOf(all: readonly Rgb[]): (r: number, g: number, b: number) => readonly [Rgb, Rgb, number] {
-  const known = new Map<number, readonly [Rgb, Rgb, number]>();
-  return (r, g, b) => {
-    const key = (r >> 2) << 12 | (g >> 2) << 6 | b >> 2;
-    let best = known.get(key);
-    if (best) return best;
-    let least = Infinity;
-    for (const from of all) for (const to of all) {
-      const d = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!], long = d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2;
-      const t = long ? Math.max(0, Math.min(1, ((r - from[0]!) * d[0]! + (g - from[1]!) * d[1]! + (b - from[2]!) * d[2]!) / long)) : 0;
-      // two colors that are close to each other make a calmer pattern
-      const off = (r - from[0]! - d[0]! * t) ** 2 + (g - from[1]! - d[1]! * t) ** 2 + (b - from[2]! - d[2]! * t) ** 2 + long * t * (1 - t) * 0.12;
-      if (off < least) { least = off; best = [from, to, t]; }
-    }
-    known.set(key, best!);
-    return best!;
-  };
-}
-
-/** Shrinking the dithered picture would turn it to mush, so the small one is dithered anew, in the map's own colors. */
-function preview(map: MapDef): HTMLCanvasElement {
-  let done = previews.get(map.id);
-  if (!done) previews.set(map.id, done = withTheme(map.theme, () => shrink(map)));
-  return done;
-}
-
-function shrink(map: MapDef): HTMLCanvasElement {
-  const big = canvas(WIDTH, HEIGHT), g = canvas(W, H);
-  map.backdrop(big);
-  map.scene?.(big, { time: 2, calm: true });
-  drawBase(big, map);
-  // what only this map has belongs in its picture
-  const front = canvas(WIDTH, HEIGHT), world = createWorld({
-    mapId: map.id, seed: 0, difficulty: 0, start: map.starts[0]!, goal: map.goals[0]!, pieces: landmarksOf(map),
-  });
-  for (let i = 0; i < SHOWN_AT; i++) stepPieces(world);
-  for (const rt of world.pieces) rt.def.draw(front, rt, { time: 2, calm: true });
-  const things = front.getImageData(0, 0, WIDTH, HEIGHT).data, seen = new Map<number, Rgb>();
-  for (let i = 0; i < things.length; i += 4) {
-    if (things[i + 3]) seen.set(things[i]! << 16 | things[i + 1]! << 8 | things[i + 2]!, [things[i]!, things[i + 1]!, things[i + 2]!]);
-  }
-  const thing = mixerOf([...seen.values()]);
-  const { data } = big.getImageData(0, 0, WIDTH, HEIGHT), small = g.createImageData(W, H);
-  const air = mixer([...T.sky, T.void]), body = mixer([T.light, T.mid, T.dark, T.deep, T.line, T.outline]);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const sum = [0, 0, 0];
-    for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
-      const i = ((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4;
-      for (let c = 0; c < 3; c++) sum[c]! += data[i + c]! / SHRINK ** 2;
-    }
-    const part = [0, 0, 0];
-    let much = 0;
-    for (let dy = 0; dy < SHRINK; dy++) for (let dx = 0; dx < SHRINK; dx++) {
-      const i = ((y * SHRINK + dy) * WIDTH + x * SHRINK + dx) * 4;
-      if (things[i + 3]) { much++; for (let c = 0; c < 3; c++) part[c]! += things[i + c]!; }
-    }
-    if (much > SHRINK ** 2 * 0.4) {
-      const [from, to, t] = thing(part[0]! / much, part[1]! / much, part[2]! / much), color = t > bayer(x & 7, y & 7) ? to : from;
-      small.data.set([color[0]!, color[1]!, color[2]!, 255], (y * W + x) * 4);
-      continue;
-    }
-    const tile = baseAt(map, Math.floor(x / CELL), Math.floor(y / CELL));
-    const [from, to, t] = (tile === '#' ? body : air)(sum[0]!, sum[1]!, sum[2]!);
-    const color = t > bayer(x & 7, y & 7) ? to : from;
-    small.data.set([color[0]!, color[1]!, color[2]!, 255], (y * W + x) * 4);
-  }
-  g.putImageData(small, 0, 0);
-
-  // what matters for playing gets a clean line of its own
-  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
-    const tile = baseAt(map, col, row), x = col * CELL, y = row * CELL;
-    const open = row > 0 && baseAt(map, col, row - 1) !== tile;
-    if (tile === '.' || !open && tile !== '~') continue;
-    if (tile === '~') {
-      g.fillStyle = T.void;
-      g.fillRect(x, y, CELL, CELL);
-      g.fillStyle = T.voidSpark;
-      if (open) g.fillRect(x, y + (col * 7 % 3), 3, 1);
-      continue;
-    }
-    g.fillStyle = T.edge;
-    g.fillRect(x, y, CELL, 1);
-    if (tile === '=') { g.fillStyle = T.mid; g.fillRect(x, y + 1, CELL, 1); }
-  }
-  return g.canvas;
-}
+/** The pictures that are painted already. */
+const pictures = new Map<string, CanvasImageSource>();
 
 /** "Surprise me" shows slices of these, with a question mark in front. */
 const SLICES = MAPS.slice(1, 5);
 function drawSurprise(g: CanvasRenderingContext2D, x: number, y: number): void {
   const wide = W / SLICES.length;
   SLICES.forEach((map, i) => {
-    const done = previews.get(map.id);
+    const done = pictures.get(map.id);
     if (done) g.drawImage(done, i * wide, 0, wide, H, x + i * wide, y, wide, H);
     g.fillStyle = COLOR.night;
     if (i) g.fillRect(x + i * wide - 1, y, 2, H);
@@ -164,7 +57,8 @@ const SWIPE = 30, WHEEL = 180;
  */
 export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): MapSelect {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const strip = document.createElement('div'), g = canvas(1, H + 2 * RIM);
+  const strip = document.createElement('div'), g = document.createElement('canvas').getContext('2d')!;
+  g.canvas.height = H + 2 * RIM;
   strip.className = 'map-select';
   strip.setAttribute('role', 'radiogroup');
   strip.setAttribute('aria-label', 'Map');
@@ -216,9 +110,27 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): Ma
   }, { passive: false });
 
   // ── Drawing ─────────────────────────────────────────────────────────────
-  /** The next picture that is needed and not painted yet: first what is in the middle, then what peeks in. */
-  const missing = (): MapDef | undefined => [chosen, beside(count, chosen, 1), beside(count, chosen, -1)]
-    .flatMap(i => (choices[i]!.id === null ? SLICES : [MAPS[i - 1]!])).find(map => !previews.has(map.id));
+  /** The pictures that are needed and not there yet: first what is in the middle, then what peeks in, then what comes after that. */
+  const missing = () => [0, 1, -1, 2, -2].map(by => choices[beside(count, chosen, by)]!.id)
+    .flatMap(id => (id === null ? SLICES.map(map => map.id) : [id])).filter(id => !pictures.has(id) && !asked.has(id));
+  /** Paints them, so that nothing ever stutters. null = there can't be one here. */
+  let painter: Worker | null | undefined;
+  const asked = new Set<string>();
+  const arrived = (id: string, picture: CanvasImageSource) => { pictures.set(id, picture); stale = true; };
+  function ask(): void {
+    const ids = missing();
+    if (!ids.length) return;
+    if (painter === undefined) {
+      try {
+        painter = new Worker(new URL('./picture-worker.ts', import.meta.url), { type: 'module' });
+        painter.onmessage = ({ data }) => arrived(data.id, data.picture);
+        painter.onerror = () => { painter = null; asked.clear(); };
+      } catch { painter = null; }
+    }
+    if (painter) for (const id of ids) { asked.add(id); painter.postMessage(id); }
+    // one after the other then, and none while it slides
+    else if (at === chosen) arrived(ids[0]!, paintMap(mapById(ids[0]!)));
+  }
 
   function draw(): void {
     const wide = g.canvas.width;
@@ -232,7 +144,7 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): Ma
       g.fillRect(x - RIM, 0, W + 2 * RIM, H + 2 * RIM);
       g.fillStyle = COLOR.night;
       g.fillRect(x, RIM, W, H);
-      const picture = id === null ? null : previews.get(id);
+      const picture = id === null ? null : pictures.get(id);
       if (id === null) drawSurprise(g, x, RIM); else if (picture) g.drawImage(picture, x, RIM);
       ditherRect(g, { x, y: RIM, w: W, h: H }, COLOR.night, Math.min(1, Math.abs(away)) * DIM);
     });
@@ -245,10 +157,8 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): Ma
     const passed = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     if (at !== chosen) { at = slide(count, at, chosen, passed, calm.matches); stale = true; }
-    if (stale) { stale = false; draw(); return; }
-    // one picture at a time, and none while it slides, so that nothing ever stutters
-    const map = missing();
-    if (map) { preview(map); stale = true; }
+    if (stale) { stale = false; draw(); }
+    ask();
   });
   return {
     step,
@@ -261,6 +171,6 @@ export function mountMapSelect(root: HTMLElement, options: MapSelectOptions): Ma
       strip.style.setProperty('--wide', `${(W + 2 * RIM) * scale}px`);
       stale = true;
     },
-    destroy() { cancelAnimationFrame(request); strip.remove(); },
+    destroy() { cancelAnimationFrame(request); painter?.terminate(); strip.remove(); },
   };
 }

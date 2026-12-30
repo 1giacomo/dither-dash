@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HIGH } from '../characters/select';
 import { HEIGHT, WIDTH } from '../core/constants';
-import { SHRINK } from '../maps/select';
+import { SHRINK } from '../maps/picture';
 import { menuSizes } from './menu-fit';
 
 const wide = WIDTH / SHRINK, high = HEIGHT / SHRINK;

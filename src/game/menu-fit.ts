@@ -1,6 +1,6 @@
 import { HEIGHT, WIDTH } from '../core/constants';
 import { HIGH } from '../characters/select';
-import { SHRINK } from '../maps/select';
+import { SHRINK } from '../maps/picture';
 
 /** How much of the window's width the picture of a map takes at most, so that its neighbours peek in. */
 const ACROSS = 0.84;

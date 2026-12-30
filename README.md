@@ -24,6 +24,7 @@ can. Come back later and your character sleeps where you left it.
 | S or ↓ | Drop through thin platforms |
 | 1 to 9 | Change character |
 | Q E | In the menu: the character before, the next one |
+| ← → or A D, or the wheel | In the menu, on the big picture: the world before, the next one. Enter plays there |
 | R | Start again |
 | N | New scenario. Does not count as a round. On the title: a new run |
 | H | After help has come: another kind of help, or none |

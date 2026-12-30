@@ -53,7 +53,7 @@ const gamepads = new Gamepads({
 const chosen = roster.mine().find(c => c.id === saved.character) ?? null;
 const game = new Game(canvas, chosen ?? roster.mine()[0]!, attentive(together(keyboard, gamepads)), readyLevels()[0]);
 const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite, mode: 'infinite' }));
-const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
+const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time), covered: () => menu.open });
 const start = new Start({
   game, flow, title, saved: saved.infinite, first: isFirstVisit(saved), cast: () => roster.mine(), chosen,
   onCharacter: c => save({ character: c.id }),

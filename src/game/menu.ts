@@ -99,7 +99,8 @@ export class Menu {
       row.append(dt, dd);
       return [row];
     }));
-    this.button('go').replaceChildren(capElement(pad === null ? 'Enter' : padCap('bottom', pad)), ' Play here');
+    const press = pad !== null ? [capElement(padCap('bottom', pad)), ' '] : this.coarse.matches ? [] : [capElement('Enter'), ' '];
+    this.button('go').replaceChildren(...press, 'Play here');
     this.steps();
   }
   /** What moves the characters and the worlds, on both sides of their names. `pressed`: the one that was just used. */

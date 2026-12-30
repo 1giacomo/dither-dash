@@ -42,7 +42,7 @@ export class Title {
   private asking = false;
   private spots: { choice: Choice; box: Rect }[] = [];
 
-  constructor(private game: Game, private options: { /** Another demo begins. */ onDemo?(): void } = {}) {
+  constructor(private game: Game, private options: { /** Another demo begins. */ onDemo?(): void; /** Something else is in front: only the level stays. */ covered?(): boolean } = {}) {
     game.overlay((g, view) => this.draw(g, view));
   }
 
@@ -150,6 +150,7 @@ export class Title {
       if (this.wonAt < 0) this.wonAt = time;
       else if (time - this.wonAt > AFTER_WIN) { this.turn++; this.run(); this.options.onDemo?.(); }
     }
+    if (this.options.covered?.()) return;
     drawLogo(g, this.top);
     let y = this.top + 5 * SCALE + 16;
     const { asking } = this, any = inHand.pad === null ? 'key' : 'button', back = shown.kind === 'back' ? shown : null;
