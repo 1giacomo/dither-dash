@@ -58,7 +58,7 @@ export const tide: PieceDef<State> = {
   colliders: ({ piece, state: s }) => {
     const now = surface(piece, s.t), was = surface(piece, s.t - STEP), wet = sea(piece, now);
     const out: Collider[] = boats(piece).map((off, i) => ride(deck(piece, off, now), deck(piece, off, was), i));
-    if (wet.h > 0) out.push(box(wet, 'hazard', { part: 2, vy: (now - was) / STEP }));
+    if (wet.h > 0) out.push(box(wet, 'hazard', { part: 2, vy: (now - was) / STEP, ice: sea(piece, now - SAFE) }));
     return out;
   },
   draw: (g, { piece, state: s }, view) => {

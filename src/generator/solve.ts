@@ -4,6 +4,7 @@ import { overlaps } from '../core/geometry';
 import { TUNING } from '../motion/tuning';
 import { pieceDef } from '../pieces';
 import { carries, wantsJump } from '../pieces/powers/act';
+import { iceOf } from '../pieces/powers/ice';
 import { cloneWorld, createWorld, stepWorld } from '../sim/world';
 import { guide } from './guide';
 import { Heap } from './heap';
@@ -177,9 +178,9 @@ const wasHit = (events: readonly SimEvent[]): boolean => events.some(e => e.type
 /** Ticks the pieces have been moving. Less than world.tick when they were frozen for a while. */
 const clockOf = (w: World): number => Math.round(w.time * 60);
 
-/** A hazard with some room around it. */
+/** A hazard with some room around it. The ice it may turn into stays as big as it is: there the feet have to be right. */
 const grow = (c: Collider, by: number): Collider =>
-  c.kind === 'hazard' ? { ...c, x: c.x - by, w: c.w + 2 * by, y: c.y - Math.min(by, 2), h: c.h + 2 * Math.min(by, 2) } : c;
+  c.kind === 'hazard' && by ? { ...c, ice: iceOf(c), x: c.x - by, w: c.w + 2 * by, y: c.y - Math.min(by, 2), h: c.h + 2 * Math.min(by, 2) } : c;
 
 function grown(def: PieceDef, by: number): PieceDef {
   const copy = Object.create(def) as PieceDef;

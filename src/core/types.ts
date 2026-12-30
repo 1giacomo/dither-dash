@@ -120,6 +120,11 @@ export interface Collider extends Rect {
   grip?: number;
   /** Hazards only: use the ellipse inside the box instead of the box. */
   round?: boolean;
+  /**
+   * Hazards only: the solid block it is while a power-up freezes everything. Left out: its box and
+   * 2 px more on each side, which is about what one sees. null: nothing, because there is nothing to see.
+   */
+  ice?: Rect | null;
 }
 
 /** From the player's point of view: "bottom" means the player stands on it. */

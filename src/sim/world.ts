@@ -5,6 +5,7 @@ import { mapById, mapColliders } from '../maps';
 import { stepPlayer } from '../motion/step-player';
 import { pieceDef } from '../pieces';
 import { ignite, isFrozen, pickUps, takeHit, usePower } from '../pieces/powers/act';
+import { standStill } from '../pieces/powers/ice';
 import { isRetired } from '../pieces/retired';
 
 export function createPlayer(at: Vec): PlayerState {
@@ -43,11 +44,12 @@ export function cloneWorld(w: World): World {
 /** Every collider right now, and which piece each one belongs to (0 = the base, so its hazards are the void). */
 export function worldColliders(w: World): { colliders: Collider[]; owners: number[] } {
   const colliders: Collider[] = [...w.base];
-  const owners: number[] = new Array(w.base.length).fill(0), frozen = isFrozen(w.player);
+  const owners: number[] = new Array(w.base.length).fill(0), frozen = isFrozen(w.player), body = playerRect(w.player);
   for (const rt of w.pieces) for (const c of rt.def.colliders(rt)) {
-    // what is frozen hurts nobody. One can still stand on the rest
-    if (frozen && c.kind === 'hazard') continue;
-    colliders.push(frozen ? { ...c, vx: 0, vy: 0, belt: 0 } : c);
+    // what is frozen hurts nobody, and one can stand on all of it
+    const now = frozen ? standStill(c, body) : c;
+    if (!now) continue;
+    colliders.push(now);
     owners.push(rt.piece.id);
   }
   return { colliders, owners };
@@ -95,7 +97,7 @@ export function stepWorld(w: World, input: InputFrame): SimEvent[] {
   if (p.y > HEIGHT + 24) {
     p.dead = true;
     events.push({ type: 'die', cause: 'void', ...at });
-  } else if (!w.god && colliders.some(c => c.kind === 'hazard' && touches(box, c))) {
+  } else if (!w.god && colliders.some((c, i) => c.kind === 'hazard' && !(owners[i] && isFrozen(p)) && touches(box, c))) { // it may have been picked up just now
     const isVoid = colliders.some((c, i) => c.kind === 'hazard' && !owners[i] && touches(box, c));
     if (isVoid || !takeHit(p, events)) {
       p.dead = true;
