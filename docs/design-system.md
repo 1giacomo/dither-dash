@@ -52,11 +52,13 @@ Pixel text (`drawText`) in the level. HTML panels use `src/design/ui.css`: monos
 
 ## The menu (`src/game/menu.ts`)
 
-One board in front of a real world: who, where, what. Whoever is chosen stands below it, big, on the ground of the chosen world, next to spikes and the flag.
+A pause menu: the game stands still behind it, in the same pixels, under a veil of night that is dithered and never see-through. Esc or Start goes on at the very same spot. Three rows, one below the other, and everything else small at the top.
 
-- **Characters** are drawn bigger than their frames, so ears and tails stick out. All of them stand in one row, however many there are. A long row slides and keeps the chosen one in its middle. Whoever has not been met yet is a dark shape at the end.
-- **Maps** are pictures without words. The name of the one being looked at stands above them.
-- Gold means chosen, or the one thing to press next. Everything else stays quiet.
+- **Characters** are a ring. The chosen one is by far the biggest and stands in the middle, the others are smaller to both sides. Whoever has not been met yet is a dark shape. They grow in whole pixels.
+- **Worlds** are a ring too: one huge picture, and the ones before and after only peek in. It begins at "Surprise me". A new world counts from the next level on, "Play here" goes there at once.
+- **Ways to play**: "Keep playing" is the one golden button and has the focus.
+- Up and down goes from row to row, left and right moves the row. Names stand on a small plate of night, so they can be read in front of anything.
+- `src/game/menu-fit.ts` says how big everything gets. The pictures are painted in a worker (`src/maps/picture-worker.ts`), only when they are needed, so the game never stutters.
 
 ## Keys and buttons (`src/design/caps.ts`)
 

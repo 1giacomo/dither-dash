@@ -4,7 +4,6 @@ import type { StorySaved } from './story/progress';
 const KEY = 'dither-dash';
 export interface Saved {
   character?: string;
-  map?: string | null;
   /** The mode that was played last. */
   mode?: string;
   /** Characters that have joined, by id. See roster.ts. */

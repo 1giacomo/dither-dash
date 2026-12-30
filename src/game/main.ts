@@ -4,7 +4,6 @@ import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
-import { mapById, MAPS } from '../maps';
 import { lessonOf } from '../maps/lessons';
 import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
@@ -54,8 +53,7 @@ const gamepads = new Gamepads({
 const chosen = roster.mine().find(c => c.id === saved.character) ?? null;
 const game = new Game(canvas, chosen ?? roster.mine()[0]!, attentive(together(keyboard, gamepads)), readyLevels()[0]);
 const flow = new Flow(game, text => { $('#announce').textContent = text; }, infinite => save({ infinite, mode: 'infinite' }));
-flow.mapId = MAPS.some(m => m.id === saved.map) ? saved.map! : null;
-const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time) });
+const title = new Title(game, { onDemo: () => flow.effects.wipe(game.time), covered: () => menu.open });
 const start = new Start({
   game, flow, title, saved: saved.infinite, first: isFirstVisit(saved), cast: () => roster.mine(), chosen,
   onCharacter: c => save({ character: c.id }),
@@ -113,25 +111,22 @@ const begin = async () => {
   while (mode.pending) await mode.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = mode.still ?? false;
 };
+/** The world in the middle of the menu is not the one of this level. */
+const elsewhere = () => flow.mapId !== null && flow.mapId !== game.level.mapId;
 const menu = new Menu($('#menu'), {
+  game: canvas,
   people: () => ({ mine: roster.mine(), all: roster.all.length }),
   character: () => game.character,
   characters: (root, onPick) => mountCharacterSelect(root, {
     all: roster.all, mine: () => roster.mine(), current: game.character.id,
     onPick: c => { playAs(c); onPick(c); },
   }),
-  maps: (root, onPick, onLook) => mountMapSelect(root, {
-    current: flow.mapId, onLook,
-    onPick: id => {
-      mapChanged = id !== null && (!!flow.pending || id !== game.level.mapId);
-      flow.mapId = id;
-      save({ map: id });
-      onPick(mapById(id ?? game.level.mapId));
-    },
-  }),
-  map: () => mapById(flow.mapId ?? game.level.mapId),
-  current: () => (title.on ? null : { id: modeId(), stays: mode !== start || !mapChanged }),
-  onMode: id => { game.mode = 'play'; playMode(id); },
+  maps: (root, on) => mountMapSelect(root, { current: flow.mapId, onPick: id => { flow.mapId = id; on.pick(); }, onGo: on.go }),
+  elsewhere,
+  onGo: () => { mapChanged = true; game.mode = 'play'; playMode('infinite'); },
+  current: () => (title.on ? null : modeId()),
+  // whoever goes on stays right there, and finds the chosen world in the next level
+  onMode: id => { mapChanged = title.on && elsewhere(); game.mode = 'play'; playMode(id); },
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
