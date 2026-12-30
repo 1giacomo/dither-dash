@@ -44,10 +44,10 @@ export function cloneWorld(w: World): World {
 /** Every collider right now, and which piece each one belongs to (0 = the base, so its hazards are the void). */
 export function worldColliders(w: World): { colliders: Collider[]; owners: number[] } {
   const colliders: Collider[] = [...w.base];
-  const owners: number[] = new Array(w.base.length).fill(0), frozen = isFrozen(w.player), body = playerRect(w.player);
+  const owners: number[] = new Array(w.base.length).fill(0), frozen = isFrozen(w.player);
   for (const rt of w.pieces) for (const c of rt.def.colliders(rt)) {
     // what is frozen hurts nobody, and one can stand on all of it
-    const now = frozen ? standStill(c, body) : c;
+    const now = frozen ? standStill(c, rt.piece.id, w.player) : c;
     if (!now) continue;
     colliders.push(now);
     owners.push(rt.piece.id);
