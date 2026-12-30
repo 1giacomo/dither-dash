@@ -42,8 +42,10 @@ export const sync: Creature = {
     // the ball is still where it was, or already where it will be
     const ahead = pose.clock ? wave(pose, 0.31) * pose.glitch * 3 : 0, spin = Math.floor(pose.clock * 5 + pose.distance / 6) % 4;
     const bounce = pose.clock ? Math.round(Math.abs(wave(pose, 0.9)) * (move === 'idle' ? 2 : 1)) : 0;
-    const bx = hx + 6 + ahead - Math.max(0, pose.speed) * pose.glitch * 9 + slip(pose, 430, 5), by = Math.max(-13, hy - 5 - bounce) + pose.rise * pose.glitch * -5 + (pose.thud > 0 ? -pose.thud * 4 : 0);
+    const by = Math.max(-13, hy - 5 - bounce) + pose.rise * pose.glitch * -5 + (pose.thud > 0 ? -pose.thud * 4 : 0);
     const ball = new Frame(), cy = Math.max(-13, by);
+    // never so early that its front gets cut off: beside the box there is less room than above it
+    const bx = Math.min(cy < -4.3 ? 11 : 8, hx + 6 + ahead - Math.max(0, pose.speed) * pose.glitch * 9 + slip(pose, 430, 5));
     ball.disc(bx, cy, 3.2, 'w');
     ball.stamp(spin === 0 ? ['ee.', 'ee.', '...'] : spin === 1 ? ['.ee', '.ee', '...'] : spin === 2 ? ['...', '.ee', '.ee'] : ['...', 'ee.', 'ee.'], Math.round(bx) - 1, Math.round(cy) - 1);
     ball.outline(99);
