@@ -22,7 +22,7 @@ export function winning(level: Level): InputFrame[] | null {
   } catch { return null; } // a map or a piece that is gone
 }
 
-/** The five lessons, in their order. */
+/** The lessons, in their order. */
 export const lessonLevels = (): Level[] => LESSONS.map((lesson, i) => ({ ...lessonLevel(lesson), proof: READY.lessons[i] ?? [] }));
 
 /**

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Level, MapDef } from '../core/types';
+import type { InputFrame, Level, MapDef } from '../core/types';
 import { generate, pack, replay, solve } from '../generator';
 import { interest } from '../generator/generate';
 import { faults } from '../generator/testing';
 import { MAPS } from '../maps';
 import { lessonLevel, LESSONS } from '../maps/lessons';
+import { createWorld, stepWorld } from '../sim/world';
 import { lessonLevels, READY, readyLevels, winning } from './ready';
 
 /**
@@ -32,9 +33,19 @@ function pick(map: MapDef): Level[] {
   }
   return best ? [best.level] : [];
 }
+/** The keys that show a lesson. The solver likes to hop, but where running is enough, nobody should see a jump. */
+function shows(level: Level): InputFrame[] {
+  const keys = Array.from({ length: LONG * 60 }, () => ({ left: false, right: true, up: false, down: false, jump: false, run: true }));
+  return replay(level, keys) ? keys.slice(0, finish(level, keys)) : solve(level).inputs;
+}
+/** Ticks until the flag. */
+function finish(level: Level, keys: readonly InputFrame[]): number {
+  const world = createWorld(level);
+  return keys.findIndex(k => stepWorld(world, k).some(e => e.type === 'finish')) + 1;
+}
 function build(): typeof READY {
   return {
-    lessons: LESSONS.map(l => pack(solve(lessonLevel(l)).inputs)),
+    lessons: LESSONS.map(l => pack(shows(lessonLevel(l)))),
     levels: MAPS.flatMap(map => {
       const old = MODE === 'new-levels' ? undefined : READY.levels.find(l => l.mapId === map.id);
       return old && works(old) ? [old] : pick(map);
@@ -61,6 +72,11 @@ describe('levels that are ready', () => {
     const levels = lessonLevels();
     expect(levels).toHaveLength(LESSONS.length);
     for (const level of levels) expect(winning(level), `${level.mapId}: ${AGAIN}`).not.toBeNull();
+  });
+  it('show running in the first lesson, without a single jump', () => {
+    const keys = winning(lessonLevels()[0]!)!;
+    expect(keys.some(k => k.jump), AGAIN).toBe(false);
+    expect(keys.filter(k => k.run && k.right).length, AGAIN).toBeGreaterThan(keys.length * 0.9);
   });
   it('come in a new order, the wanted map first', () => {
     const wanted = READY.levels.at(-1)!.mapId;

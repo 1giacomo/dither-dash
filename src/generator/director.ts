@@ -11,8 +11,14 @@ export interface Advice {
 
 /** The first of these many deaths change nothing. After that help comes, and keeps coming. */
 const PATIENCE = 4, MORE_HELP = 3;
-/** Wins on one scenario before it is time for another. */
-const ROUNDS = 5;
+/** Nobody sees the same scenario more often than this. */
+const MOST = 10;
+/**
+ * Seconds before it is time for another one, falls included: in all rounds of
+ * this scenario together, and in the last one alone. Quick levels stay for 6 to
+ * 10 rounds, long ones for a few, and one that was a fight is over once it is won.
+ */
+const TOGETHER = 150, ALONE = 75;
 /** No single win or death moves the difficulty further than this. */
 const LEAP = 0.12;
 
@@ -26,12 +32,14 @@ export class Director {
   private lost = 0;
   private helped = 0;
   private rounds = 0;
+  /** Seconds spent on this scenario. */
+  private spent = 0;
   /** Clean wins in a row. */
   private streak = 0;
 
   constructor(public difficulty = 0.2) {}
 
-  /** `par`: seconds a good run takes, if known (`solve(level).inputs.length / 60`). */
+  /** `seconds`: since this version of the level came, with every fall. `par`: seconds a good run takes, if known (`solve(level).inputs.length / 60`). */
   won(seconds: number, par = 0): Advice {
     const lost = this.lost, slow = par > 0 && seconds > par * 4;
     this.streak = lost === 0 && !slow ? this.streak + 1 : 0;
@@ -39,9 +47,10 @@ export class Director {
     let change = lost === 0 ? 0.07 + 0.02 * Math.min(2, this.streak - 1) : lost <= 5 ? 0.06 - 0.01 * lost : 0;
     if (slow) change = Math.min(change, 0.02);
     this.rounds++;
-    const fresh = this.rounds >= ROUNDS || (lost > 10 && this.rounds > 1);
+    this.spent += seconds;
+    const fresh = this.rounds >= MOST || this.spent >= TOGETHER || seconds >= ALONE || lost > 10;
     this.forget();
-    if (fresh) this.rounds = 0;
+    if (fresh) this.rounds = this.spent = 0;
     return this.advise(change, 'harder', fresh);
   }
 
@@ -58,7 +67,7 @@ export class Director {
   }
 
   /** A new scenario began for another reason, such as the player asking for one. */
-  restart(): void { this.rounds = 0; this.forget(); }
+  restart(): void { this.rounds = this.spent = 0; this.forget(); }
 
   /** Call after the level changed: old deaths say nothing about the new one. */
   changed(): void { this.deaths = []; }

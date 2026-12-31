@@ -45,9 +45,32 @@ describe('director', () => {
     d.won(3);
     expect(d.deaths).toEqual([]);
   });
-  it('asks for a fresh scenario after a while', () => {
+  /** Rounds until it asks for another scenario, when each takes this long. */
+  const stays = (d: Director, seconds: number, falls = 0): number => {
+    for (let round = 1; ; round++) {
+      for (let i = 0; i < falls; i++) d.died();
+      if (d.won(seconds).fresh) return round;
+    }
+  };
+  it('stays with a quick level for 6 to 10 rounds, and leaves a long one sooner', () => {
     const d = new Director();
-    expect(Array.from({ length: 10 }, () => d.won(5).fresh)).toEqual([false, false, false, false, true, false, false, false, false, true]);
+    expect([5, 12, 15].map(s => stays(d, s))).toEqual([10, 10, 10]);
+    expect([20, 25].map(s => stays(d, s))).toEqual([8, 6]);
+    expect([40, 60].map(s => stays(d, s))).toEqual([4, 3]);
+  });
+  it('goes on after a single round that was a fight', () => {
+    expect(stays(new Director(), 80)).toBe(1);
+    expect(stays(new Director(), 50, 11)).toBe(1);
+    const d = new Director();
+    for (let i = 0; i < 4; i++) expect(d.won(8).fresh).toBe(false);
+    expect(d.won(90).fresh).toBe(true);
+    expect(stays(d, 8), 'and the next one starts from nothing').toBe(10);
+  });
+  it('counts from zero when the player asked for another one', () => {
+    const d = new Director();
+    for (let i = 0; i < 5; i++) d.won(20);
+    d.restart();
+    expect(stays(d, 20)).toBe(8);
   });
   it('never leaps, and stays between 0 and 1', () => {
     for (const skill of [-1, 0.5, 3]) {
