@@ -227,3 +227,34 @@ describe('keyboard and gamepad together', () => {
     b = frame('left'); seen(); a = frame(); seen(); a = frame('right'); expect(seen()).toBe('right');
   });
 });
+
+describe('building with a gamepad', () => {
+  const next = () => { now += 1000 / 60; return pads.building(); };
+  it('says where each button is, and what it means on this gamepad', () => {
+    hold(A); expect(next().pressed).toEqual(['bottom', 'ok']);
+    hold(A); expect(next().pressed).toEqual([]);
+    hold(B); expect(next().pressed).toEqual(['right', 'back']);
+    hold(X, 5); expect([...next().pressed].sort()).toEqual(['left', 'r1']);
+    there = [pad = new Fake(1, 'Nintendo Switch Pro Controller (Vendor: 057e)')];
+    hold(A); expect(next().pressed).toEqual(['bottom', 'back']);
+  });
+  it('the left stick and the cross choose, again and again while they are held', () => {
+    const times = (n: number) => Array.from({ length: n }, () => next().ways).flat();
+    pad.stick(1); expect(times(10)).toEqual(['right']);
+    expect(times(40).length).toBeGreaterThan(1);
+    pad.stick(0); next();
+    hold(LEFT); expect(times(10)).toEqual(['left']);
+  });
+  it('the right stick says how far, and rests in the middle', () => {
+    pad.right(0.1, -0.1); expect(next().right).toEqual({ x: 0, y: 0 });
+    pad.right(0, -1); expect(next().right.y).toBeCloseTo(-1);
+    pad.right(0.5, 0);
+    const { x } = next().right;
+    expect(x).toBeGreaterThan(0.05);
+    expect(x).toBeLessThan(0.3);
+  });
+  it('what was pressed before building does not count', () => {
+    hold(A); now += 16; pads.read(); pads.release();
+    expect(next().pressed).toEqual([]);
+  });
+});

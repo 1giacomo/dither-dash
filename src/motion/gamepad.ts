@@ -28,6 +28,18 @@ export type PadPlay = 'dance' | 'gesture' | 'again' | 'flag' | 'yes' | 'no' | 'o
 /** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody, it answers. */
 const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'flag', west: 'yes', east: 'no', down: 'other' };
 
+/** What the edit mode asks for: buttons by where they are, and both sticks. */
+export interface BuildPad {
+  /** Went down since the last time. ok and back are where this kind of gamepad has them. */
+  pressed: readonly (Button | 'ok' | 'back')[];
+  /** The left stick or the cross, again and again while it is held. */
+  ways: readonly Direction[];
+  /** The right stick, −1 … 1: slow and exact near the middle, fast at the edge. */
+  right: { x: number; y: number };
+}
+/** The part of the right stick's way that does nothing, and how much slower it is near the middle. */
+const DEAD = 0.2, FINE = 1.8;
+
 /**
  * How far the stick has to go to count, and how far back until it no longer
  * does. In between nothing changes, so a trembling thumb does not flicker, and
@@ -61,6 +73,8 @@ class Pad {
   aim: Direction | null = null;
   /** The right stick was near the middle since the last time it counted. */
   private ready = false;
+  /** Where the right stick is. */
+  right = { x: 0, y: 0 };
 
   constructor(state: PadState) {
     // Unknown devices may have buttons that are always on. On real gamepads the very first press should count.
@@ -93,6 +107,8 @@ class Pad {
   flick(state: PadState): PadPlay | null {
     if (state.mapping !== 'standard') return null;
     const [x, y] = [state.axes[2] ?? 0, state.axes[3] ?? 0], far = Math.hypot(x, y);
+    const push = far < DEAD ? 0 : ((Math.min(1, far) - DEAD) / (1 - DEAD)) ** FINE / far;
+    this.right = { x: x * push, y: y * push };
     if (far < FLICK_OFF) this.ready = true;
     if (!this.ready || far < FLICK_ON) return null;
     this.ready = false;
@@ -105,6 +121,7 @@ class Pad {
     this.held.clear();
     this.stick = 0; this.low = false; this.aim = null;
     this.ready = false;
+    this.right = { x: 0, y: 0 };
   }
 
   has(any: readonly Button[]): boolean { return any.some(b => this.held.has(b)); }
@@ -139,6 +156,8 @@ export class Gamepads {
   private pads = new Map<number, Pad>();
   private active: Pad | null = null;
   private presses: (PadPress | PadPlay)[] = [];
+  /** The same presses by where the buttons are. */
+  private parts: (Button | 'ok' | 'back')[] = [];
   private jumped = false;
   /** When jump was pressed, until a read has seen it. */
   private tap = -Infinity;
@@ -168,7 +187,7 @@ export class Gamepads {
   pressed(): (PadPress | PadPlay)[] {
     this.look();
     const now = performance.now(), way = this.active?.aim ?? null, out = this.presses;
-    this.presses = [];
+    this.presses = []; this.parts = [];
     if (way !== this.aim.way) {
       this.aim = { way, next: now + FIRST_REPEAT };
       if (way) out.push(way);
@@ -179,6 +198,13 @@ export class Gamepads {
     return out;
   }
 
+  /** Instead of `pressed`, while somebody builds. */
+  building(): BuildPad {
+    this.look();
+    const pressed = this.parts, ways = this.pressed().filter(p => p === 'left' || p === 'right' || p === 'up' || p === 'down');
+    return { pressed, ways, right: this.active?.right ?? { x: 0, y: 0 } };
+  }
+
   /**
    * A menu opens or closes. The press that did it is no jump, and the way the
    * player was running does not move anything in the menu. Walking and running
@@ -187,7 +213,7 @@ export class Gamepads {
   release(): void {
     this.look();
     for (const pad of this.pads.values()) for (const b of JUMP) if (pad.held.delete(b)) pad.stale.add(b);
-    this.presses = [];
+    this.presses = []; this.parts = [];
     this.jumped = this.again = false;
     this.tap = -Infinity;
     this.aim = { way: this.active?.aim ?? null, next: Infinity };
@@ -197,7 +223,7 @@ export class Gamepads {
     const states = (this.options.source ?? fromBrowser)(), there = new Set<number>();
     if (!states) {
       for (const pad of this.pads.values()) pad.rest();
-      this.presses = [];
+      this.presses = []; this.parts = [];
       return;
     }
     for (const state of states) {
@@ -215,6 +241,7 @@ export class Gamepads {
       if (!pressed.length) continue;
       const { ok, back } = labels(state.id);
       for (const b of pressed) {
+        this.parts.push(b, ...(b === ok ? ['ok'] as const : b === back ? ['back'] as const : []));
         const play = PLAY[b];
         if (play) this.presses.push(play);
         if (b === ok) this.presses.push('ok');

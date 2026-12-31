@@ -1,0 +1,265 @@
+import { PLAYER_H } from '../core/constants';
+import type { InputFrame, Level, Piece, Vec, View } from '../core/types';
+import { drawGrid } from '../editor/overlay';
+import { COLOR } from '../design/palette';
+import { capsFor, inHand } from '../game/controls';
+import { changes } from '../game/rounds';
+import type { BuildPad } from '../motion/gamepad';
+import { drawHand, drawIdea, drawIdeas, drawShelf, HIGH, sign, spotAt, type Look, type Spot } from './draw';
+import { Hand } from './hand';
+import { Ideas, words, type Kind } from './ideas';
+import { inTheWay, type Site } from './level';
+
+/** The game, as far as building needs it. */
+export interface BuildGame extends Site {
+  paused: boolean;
+  readonly bottom: number;
+  /** Whatever was held before does not count any more: the next press does. */
+  freshKeys(): void;
+}
+
+export interface BuildOptions {
+  /** The types one may place, in their order. */
+  shelf(): readonly string[];
+  /** Work out one idea. null = there is none. */
+  idea(level: Level, kind: Kind, falls: readonly Vec[]): Promise<Level | null>;
+  /** Where the player fell on this level. */
+  falls(): readonly Vec[];
+  /** Is this a good moment? Gets the game ready for it, for example after a fall. */
+  ready(): boolean;
+  /** An idea of the engine was taken. */
+  onTaken(added: Piece[]): void;
+  /** Building is over. `changed`: the level is another one now. */
+  onDone(changed: boolean): void;
+  /** For screen readers. */
+  announce(text: string): void;
+}
+
+/** ideas: the engine shows what it would do. hand: the player builds. */
+type Stage = 'ideas' | 'hand';
+
+/** px/s of the hand with the stick all the way out, and how fast the panel comes up. */
+const FAST = 420, UP = 7;
+/** Pixels of a mouse wheel for one piece. */
+const NOTCH = 40;
+/** A mouse that has moved this far with the button down has dragged something. */
+const DRAG = 10;
+
+const STEPS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+};
+
+/**
+ * Changing the level in the middle of a run. Everything stands still, a panel
+ * comes up from below, first with what the engine would do and then, if one
+ * likes, with one's own pieces. Afterwards the run goes on at the same spot,
+ * with the first key that moves the player.
+ */
+export class Build {
+  readonly hand: Hand;
+  readonly ideas: Ideas;
+  private stage: Stage | null = null;
+  /** The one that is still sinking away. */
+  private last: Stage = 'ideas';
+  private up = 0;
+  private before: Level | null = null;
+  /** Built, and the world waits for the player. */
+  private waiting = false;
+  /** All keys were let go since then. */
+  private letGo = false;
+  private shake = 0;
+  private spots: Spot[] = [];
+  private mouse: Vec | null = null;
+  private drag: Vec | null = null;
+  private wheeled = 0;
+  private drawn = 0;
+
+  constructor(private readonly game: BuildGame, private readonly o: BuildOptions) {
+    this.hand = new Hand(game, () => o.shelf());
+    this.ideas = new Ideas(async (level, kind, falls) => {
+      const after = await o.idea(level, kind, falls);
+      // the run goes on right here, so nothing may appear inside the player
+      return after && !changes(level, after).added.some(p => inTheWay(game.world, p)) ? after : null;
+    });
+  }
+
+  get open(): boolean { return this.stage !== null; }
+  /** Nothing moves until the player does. */
+  get resting(): boolean { return this.waiting; }
+
+  // ── Begin and end ───────────────────────────────────────────────────────
+  toggle(): void { if (this.open) this.close(); else this.show(); }
+  show(): void {
+    if (this.open || !this.o.ready()) return;
+    const { x, y } = this.game.world.player, falls = this.o.falls();
+    this.waiting = false;
+    this.game.paused = true;
+    this.before = this.game.level;
+    this.enter('ideas');
+    this.o.announce('Building. The engine shows its ideas');
+    void this.ideas.ask(this.game.level, falls.length ? falls : [{ x, y }]);
+  }
+  private enter(stage: Stage): void {
+    this.stage = this.last = stage;
+    this.drag = null;
+    if (stage !== 'hand') return;
+    this.ideas.forget();
+    this.hand.begin(inHand.pad === null && this.mouse ? this.mouse : undefined);
+    this.o.announce('Your own pieces');
+  }
+  /** Go on. `rest`: with the first key that moves the player, and not right away. */
+  close(rest = true): void {
+    if (!this.open) return;
+    if (this.stage === 'hand') this.hand.end();
+    this.ideas.forget();
+    this.stage = null;
+    const changed = this.before !== this.game.level;
+    this.before = null;
+    this.waiting = rest;
+    this.letGo = false;
+    if (!rest) this.game.paused = false;
+    this.o.onDone(changed);
+  }
+  /** Something else has the game now: another level, the menu. */
+  stop(): void { if (this.open) this.close(false); this.waiting = false; }
+  /** While the world waits: does the player want to go on? Once per picture. */
+  wake(input: InputFrame): void {
+    if (!this.waiting) return;
+    const any = input.left || input.right || input.up || input.down || input.jump;
+    if (!any) { this.letGo = true; return; }
+    if (!this.letGo) return;
+    this.waiting = false;
+    this.game.freshKeys();
+    this.game.paused = false;
+  }
+
+  // ── What one can do ─────────────────────────────────────────────────────
+  private take(): void {
+    const { idea } = this.ideas;
+    if (!idea) { this.enter('hand'); return; }
+    this.game.swap(idea.level);
+    this.o.onTaken(idea.added);
+    this.o.announce(words(idea).join(' '));
+    this.close();
+  }
+  private done(what: unknown): void { this.shake = what ? 0 : 1; }
+  private act(): void { this.done(this.hand.act()); }
+  private away(): void { this.done(this.hand.away()); }
+
+  // ── Keyboard ────────────────────────────────────────────────────────────
+  /** True: the key was for building. */
+  key(code: string, repeat = false): boolean {
+    if (!this.open) return false;
+    if (code === 'Tab' || code === 'Escape') { if (!repeat) this.close(); return true; }
+    const step = STEPS[code], enter = code === 'Space' || code === 'Enter';
+    if (this.stage === 'ideas') {
+      if (step?.[0]) this.ideas.pick(step[0]);
+      else if (enter && !repeat) this.take();
+      return true;
+    }
+    const { hand } = this;
+    if (step) hand.step(...step);
+    else if (code === 'KeyQ') hand.pick(-1);
+    else if (code === 'KeyE') hand.pick(1);
+    else if (code === 'KeyR') hand.turn();
+    else if (code === 'KeyZ') hand.undo();
+    else if (repeat) return true;
+    else if (enter) this.act();
+    else if (code === 'KeyX' || code === 'Backspace' || code === 'Delete') this.away();
+    return true;
+  }
+
+  // ── Gamepad ─────────────────────────────────────────────────────────────
+  /** The right stick says where, the left one or the cross says which piece. */
+  pad({ pressed, ways, right }: BuildPad, dt: number): void {
+    if (!this.open) return;
+    if (pressed.includes('up') || pressed.includes('back') || pressed.includes('start')) { this.close(); return; }
+    const side = ways.filter(w => w === 'right').length - ways.filter(w => w === 'left').length;
+    if (this.stage === 'ideas') {
+      if (side) this.ideas.pick(side);
+      if (pressed.includes('ok')) this.take();
+      // whoever begins to move a piece wants to build
+      else if (right.x || right.y) this.enter('hand');
+      return;
+    }
+    const { hand } = this;
+    if (side) hand.pick(side);
+    if (right.x || right.y) hand.point({ x: hand.at.x + right.x * FAST * dt, y: hand.at.y + right.y * FAST * dt });
+    if (pressed.includes('r1')) hand.turn(1);
+    if (pressed.includes('l1')) hand.turn(-1);
+    if (pressed.includes('top')) hand.undo();
+    // the triggers do the same, so that the thumb can stay on the stick
+    if (pressed.includes('ok') || pressed.includes('r2')) this.act();
+    else if (pressed.includes('left') || pressed.includes('l2')) this.away();
+  }
+
+  // ── Mouse ───────────────────────────────────────────────────────────────
+  private get top(): number { return Math.round(this.game.bottom - HIGH[this.stage ?? this.last] * this.up); }
+  move(at: Vec | null): void {
+    this.mouse = at;
+    if (!at || !this.open) return;
+    if (this.stage === 'hand') { this.hand.point(at); return; }
+    const spot = at.y >= this.top ? spotAt(this.spots, at.x) : null;
+    if (spot) this.ideas.choose(spot.index);
+  }
+  down(at: Vec, right = false): void {
+    if (this.waiting && !right) { this.waiting = false; this.game.freshKeys(); this.game.paused = false; return; }
+    if (!this.open) return;
+    this.move(at);
+    const low = at.y >= this.top, spot = low ? spotAt(this.spots, at.x) : null;
+    if (this.stage === 'ideas') {
+      if (spot) this.take(); else if (!low) this.enter('hand');
+      return;
+    }
+    const { hand } = this;
+    if (low) {
+      if (hand.carries) this.away();
+      else if (spot && !right) { hand.choose(spot.index); this.drag = at; }
+      return;
+    }
+    if (right) { this.away(); return; }
+    const did = hand.act();
+    this.done(did);
+    if (did === 'took') this.drag = at;
+  }
+  /** Dragging works as well as one click after the other. */
+  let(at: Vec): void {
+    const { drag, hand } = this;
+    this.drag = null;
+    if (!drag || this.stage !== 'hand' || Math.hypot(at.x - drag.x, at.y - drag.y) < DRAG) return;
+    this.move(at);
+    if (at.y >= this.top) { if (hand.carries) this.away(); return; }
+    if (hand.carries || !hand.under) this.act();
+  }
+  wheel(by: number): void {
+    if (this.stage !== 'hand') return;
+    this.wheeled += by;
+    if (Math.abs(this.wheeled) < NOTCH) return;
+    this.hand.pick(Math.sign(this.wheeled));
+    this.wheeled = 0;
+  }
+
+  // ── The picture ─────────────────────────────────────────────────────────
+  draw(g: CanvasRenderingContext2D, view: View): void {
+    const now = performance.now() / 1000, dt = Math.min(0.05, now - this.drawn), { game, hand, stage } = this, pad = inHand.pad;
+    this.drawn = now;
+    // the panel gets out of the way when the hand goes down there. A mouse has to be able to reach it
+    const under = stage === 'hand' && pad !== null && hand.at.y > game.bottom - HIGH.hand - 8;
+    this.up = Math.max(0, Math.min(1, view.calm ? +(this.open && !under) : this.up + (this.open && !under ? dt : -dt) * UP));
+    this.shake = Math.max(0, this.shake - dt * 4);
+    if (this.waiting) this.drawGoOn(g);
+    if (!this.open && !this.up) return;
+    // the game stands still, but pieces that are not there yet move
+    const look: Look = { view: { ...view, time: now }, dt, level: game.level, top: this.top, bottom: game.bottom, pad, shake: view.calm ? 0 : this.shake };
+    if (stage === 'hand') {
+      drawGrid(g);
+      if (pad !== null || hand.at.y < this.top || hand.carries) drawHand(g, hand, look);
+    }
+    if (stage === 'ideas') drawIdea(g, this.ideas, look);
+    this.spots = (stage ?? this.last) === 'ideas' ? drawIdeas(g, this.ideas, look) : drawShelf(g, hand, this.o.shelf(), look);
+  }
+  private drawGoOn(g: CanvasRenderingContext2D): void {
+    const { x, y } = this.game.world.player, over = y - 34;
+    sign(g, `[${capsFor('move')[0]}] go on`, x + 5, over < 4 ? y + PLAYER_H + 8 : over, COLOR.ink);
+  }
+}
