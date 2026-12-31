@@ -10,6 +10,8 @@ import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
 import { CloseCalls } from './close';
+import { Collection } from './collection';
+import { knownOf } from './collection/groups';
 import { Commands } from './commands';
 import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
@@ -131,17 +133,28 @@ const begin = async () => {
   while (start.pending) await start.pending; // the picture stands still until the newest level is ready
   if (!menu.open) game.paused = false;
 };
+/** The menu shows dark shapes only for whoever is missing in a collection one knows about. */
+const known = () => { const ids = knownOf('people', roster.mine().map(c => c.id)); return roster.all.filter(c => ids.includes(c.id)); };
 const menu = new Menu($('#menu'), {
   dim: amount => { game.dim = amount; },
-  people: () => ({ mine: roster.mine(), all: roster.all.length }),
+  people: () => ({ mine: roster.mine(), all: known().length }),
   character: () => game.character,
   characters: (root, onPick) => mountCharacterSelect(root, {
-    all: roster.all, mine: () => roster.mine(), current: game.character.id,
+    all: known(), mine: () => roster.mine(), current: game.character.id,
     onPick: c => { playAs(c); onPick(c); },
   }),
   playing: () => !title.on,
   onPlay: () => void begin(),
+  onCollection: () => collection.show(),
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
+  onClose: () => closeMenu(),
+});
+const collection = new Collection($('#collection'), {
+  mine: part => (part === 'people' ? roster.mine().map(c => c.id) : stock.mine()),
+  playing: () => game.character.id,
+  onPlay: id => playAs(roster.mine().find(c => c.id === id)!),
+  calm: () => game.calm,
+  onBack: () => menu.covered(false),
   onClose: () => closeMenu(),
 });
 const openMenu = () => { letGo(); build.stop(); game.paused = true; gamepads.release(); menu.show(); };
@@ -161,7 +174,7 @@ roster.onChange(() => menu.update());
 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (menu.open) { if (e.code === 'Escape') menu.back(); return; }
+  if (menu.open) { if (e.code === 'Escape') (collection.open ? collection : menu).back(); return; }
   if (title.on) {
     if (e.code === 'Escape') { openMenu(); return; }
     if (!isAnyKey(e)) return;
@@ -244,7 +257,7 @@ const askGamepads = (now = 0) => {
   for (const what of presses) {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
     if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle' || what === 'flag') { if (!menu.open) play(what); continue; }
-    if (menu.open) { menu.press(what); continue; }
+    if (menu.open) { (collection.open ? collection : menu).press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
   }
   for (const h of holds) h.look();

@@ -55,7 +55,7 @@ export class Effects {
     }
   }
 
-  /** Something golden breaks. */
+  /** What followed the player breaks. */
   shatter(at: Vec, now: number): void {
     this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
   }

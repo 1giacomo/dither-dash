@@ -6,8 +6,8 @@ import { makePiece } from '../pieces';
 import { Flow } from './flow';
 import { Game } from './game';
 import { Practice } from './practice';
-import { forgetPrizes, prizeCount } from './prizes';
 import { nextRun } from './run';
+import { stock } from './stock';
 
 vi.mock('./screen', () => ({ Screen: class {} }));
 
@@ -72,22 +72,22 @@ describe('practicing in a real game', () => {
     expect(game).toMatchObject({ status: 'playing', practising: true });
     expect(game.world.player.x).toBe(x);
   });
-  it('from the flag there is no lesson done, no record, no golden pixel and none of its levels', async () => {
+  it('from the flag there is no lesson done, no record, no piece and none of its rounds', async () => {
     const { game, flow, flag, play, win } = start(), won = vi.spyOn(flow.rounds, 'won'), learned = vi.spyOn(flow.rounds, 'learned');
-    forgetPrizes();
+    stock.nothing();
     game.setLevel({ ...level(), mapId: 'lesson-jump' });
-    flow.begin({ ...nextRun(1), golden: 4, lessons: ['wall'] });
+    flow.begin({ ...nextRun(1), piece: { type: 'gadget.fan', won: 3 }, lessons: ['wall'] });
     play(12, { right: true });
     flag.press();
     flow.restart();
-    expect(flow.golden.kept).toBeNull(); // no way out of a fall
-    flow.golden.state = 'offered';
-    const taken = vi.spyOn(flow.golden, 'won');
+    expect(flow.loot.kept).toBeNull(); // no way out of a fall
+    flow.loot.state = 'offered';
+    const taken = vi.spyOn(flow.loot, 'won');
     win();
     await vi.advanceTimersByTimeAsync(1200);
     expect([won, learned, taken].map(f => f.mock.calls.length)).toEqual([0, 0, 0]);
     expect(flow.rounds.standing).toMatchObject({ round: 1, best: 1, record: false });
-    expect([flow.run.lessons, game.level.mapId, prizeCount('golden')]).toEqual([['wall'], 'lesson-jump', 0]);
+    expect([flow.run.lessons, game.level.mapId, stock.has('gadget.fan')]).toEqual([['wall'], 'lesson-jump', false]);
   });
   it('a run that began at the start counts, also with a flag on the way', () => {
     const { game, flow, flag, play, win } = start(), won = vi.spyOn(flow.rounds, 'won');

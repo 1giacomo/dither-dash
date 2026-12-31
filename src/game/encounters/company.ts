@@ -6,7 +6,7 @@ import { Card } from './card';
 import { Encounters, type Host, type Plan } from '.';
 
 /**
- * Puts it all together for the page: strangers turn up while one plays, whoever
+ * Puts it all together for the page: somebody sleeps in a level now and then, whoever
  * joins goes into the roster, and the card offers to play as them.
  */
 export function mountCompany(game: GameApi & Host & { readonly paused: boolean }, root: HTMLElement, play: (character: CharacterDef) => void): { encounters: Encounters; card: Card } {
@@ -23,7 +23,7 @@ export function mountCompany(game: GameApi & Host & { readonly paused: boolean }
     keep: plan => save({ meeting: plan }),
   });
   roster.onChange(() => card.hide());
-  // For trying it out in the browser console: meet('package'), meet('carry', 'bug')
+  // For trying it out in the browser console: meet(), meet('bug')
   Object.assign(window, { meet: encounters.meet.bind(encounters) });
   return { encounters, card };
 }

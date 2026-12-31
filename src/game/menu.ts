@@ -19,6 +19,8 @@ export interface MenuOptions {
   playing(): boolean;
   /** On with it, right where it was left. Or begin. */
   onPlay(): void;
+  /** Everything that was collected, in place of the menu. `covered(false)` brings the menu back. */
+  onCollection(): void;
   onDebug(): void;
   /** Back to where the menu was opened. */
   onClose(): void;
@@ -47,6 +49,7 @@ export class Menu {
       <div class="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden>
         <header>
           <h1 data-words="title"></h1>
+          <button class="button" data-do="collection">Collection</button>
           <button class="button" data-do="controls" aria-expanded="false">Controls</button>
           <button class="button" data-do="debug">Debug mode</button>
         </header>
@@ -71,6 +74,7 @@ export class Menu {
         </section>
       </div>`;
     this.box = root.querySelector('.menu')!;
+    this.button('collection').onclick = () => { this.covered(true); options.onCollection(); };
     this.button('controls').onclick = () => this.page(this.button('controls').ariaExpanded !== 'true');
     this.button('debug').onclick = () => { this.hide(); options.onDebug(); };
     this.button('play').onclick = () => { this.hide(); options.onPlay(); };
@@ -147,7 +151,7 @@ export class Menu {
     if (what === 'back') { this.back(); return; }
     const now = document.activeElement as HTMLElement | null, inside = !!now && this.box.contains(now), { choosing } = this;
     if (what === 'ok') { if (inside) now.click(); else this.focus(this.home); return; }
-    if (what === 'up') this.focus(this.button('controls'));
+    if (what === 'up') this.focus(this.button('collection'));
     if (what === 'down' && choosing) this.focus(this.main);
     if (what !== 'left' && what !== 'right') return;
     const by = what === 'left' ? -1 : 1, top = [...this.part('header').querySelectorAll('button')], at = top.indexOf(now as HTMLButtonElement);
@@ -186,6 +190,14 @@ export class Menu {
     this.who = null;
     // otherwise Space would press the button that had the focus instead of jumping
     (document.activeElement as HTMLElement | null)?.blur();
+  }
+  /** The collection is in front of it, or gone again. */
+  covered(on: boolean): void {
+    this.box.hidden = on;
+    if (on) return;
+    this.update();
+    this.fit();
+    this.focus(this.button('collection'));
   }
   /** Somebody new can be chosen, or somebody was chosen elsewhere. */
   update(): void {
