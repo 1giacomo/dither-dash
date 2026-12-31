@@ -2,6 +2,7 @@ import { PLAYER_H, PLAYER_W, TILE } from '../core/constants';
 import { overlaps } from '../core/geometry';
 import type { Collider, Piece, Rect, World } from '../core/types';
 import { pieceDef } from '../pieces';
+import { inTheCold } from '../pieces/powers/ice';
 import { createPlayer, stepPieces } from '../sim/world';
 
 /** A place to stand: every x the left edge of the player's box can have there. */
@@ -15,6 +16,9 @@ export interface Span {
   held: readonly Collider[];
 }
 
+/** What a piece is while everything is frozen at one moment: all of it, and what usually kills. All of it holds the player up. */
+export interface Moment { all: readonly Collider[]; ice: readonly Collider[] }
+
 /** What a piece does, found out by trying it instead of knowing it. */
 export interface Profile {
   /** Where one can stand on it, at several moments when it moves. */
@@ -24,6 +28,8 @@ export interface Profile {
   bounce: number;
   /** Everything deadly about it, at all moments. */
   hazards: Rect[];
+  /** The moments at which freezing it makes something solid that was deadly. */
+  cold: readonly Moment[];
   /** Its colliders at the very start. */
   rest: readonly Collider[];
 }
@@ -53,6 +59,7 @@ class Moved implements Profile {
   private move = <R extends { x: number; y: number }>(r: R): R => ({ ...r, x: r.x + this.dx, y: r.y + this.dy });
   get rest(): readonly Collider[] { return this.of.rest.map(this.move); }
   get hazards(): Rect[] { return this.of.hazards.map(this.move); }
+  get cold(): Moment[] { return this.of.cold.map(({ all, ice }) => ({ all: all.map(this.move), ice: ice.map(this.move) })); }
   get spans(): Span[] {
     const { dx, dy, move } = this;
     return this.of.spans.map(s => ({ x0: s.x0 + dx, x1: s.x1 + dx, y: s.y + dy, bounce: s.bounce, get held() { return s.held.map(move); } }));
@@ -68,8 +75,9 @@ function watch(piece: Piece): Profile {
     time: 0, tick: 0, player, pieces: [rt], base: [], god: false,
   };
   const rest = def.colliders(rt).map(c => ({ ...c }));
-  const out: Profile = { spans: [], inert: !def.step && !def.onContact && !def.force, bounce: 0, hazards: [], rest };
-  const known = new Set<string>();
+  const out: Profile = { spans: [], inert: !def.step && !def.onContact && !def.force, bounce: 0, hazards: [], cold: [], rest };
+  const known = new Set<string>(), cold: Moment[] = [];
+  out.cold = cold;
   for (let t = 0; t <= (def.step ? WATCH : 0); t += EVERY) {
     if (t) for (let i = 0; i < EVERY; i++) stepPieces(world);
     const now = def.colliders(rt).map(c => ({ ...c, vx: 0, vy: 0 }));
@@ -78,6 +86,8 @@ function watch(piece: Piece): Profile {
     known.add(look);
     out.spans.push(...spansOf(now).map(s => ({ ...s, held: now })));
     out.hazards.push(...now.filter(c => c.kind === 'hazard'));
+    const ice = inTheCold(now.filter(c => c.kind === 'hazard'));
+    if (ice.length) cold.push({ all: inTheCold(now), ice });
   }
   out.bounce = Math.max(0, ...out.spans.map(s => s.bounce));
   return out;

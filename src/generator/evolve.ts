@@ -5,12 +5,13 @@ import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/type
 import { pieceDef } from '../pieces';
 import { isOpen, plug, type Way } from './block';
 import { Board, sizeRange, variant } from './board';
-import { beatable, care, check, DETOUR_STATES, dropDoors, plugsFor, safety, STATES, stillNeeded, winningRuns, type Run } from './generate';
+import { beatable, care, check, DETOUR_STATES, dropDoors, iceShortcut, plugsFor, safety, STATES, stillNeeded, winningRuns, type Run } from './generate';
+import { stepsOfIce } from './ice';
 import { canUseIt, isPower, offerPower, usingIt } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { closeSky, openSky } from './sky';
-import { replay, solve, track } from './solve';
+import { FREEZES, replay, solve, track } from './solve';
 import { pack, unpack } from './tape';
 import { isPlain, isSky, leads, LOOSE, pickTheme, type Theme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
@@ -85,6 +86,8 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   if (placed && !runs.every(r => replay(next, r)) && !solve(next).solved) return structuredClone(level);
   // stuck: now and then there is something to pick up as well
   if (direction === 'easier' && !all.length && rng.chance(GIFTS)) give(board, rng, runs, walls, options.deaths ?? []);
+  // Harder, and nothing to pick up: with all that has come by now there may be a place for a shortcut of ice. Not while a way is being closed
+  if (direction === 'harder' && !all.length && !options.close && board.pieces.length < CROWDED - 1) iceShortcut(next, new Rng(seed ^ 0x1ce), runs[0]!, walls);
   return next;
 }
 
@@ -212,8 +215,9 @@ function harder(board: Board, run: Run, rng: Rng, went: Way | undefined, lure: L
     else if (using) lure = { power: there!.power, inputs: using, path: replay(whole!, using)! };
     return after;
   };
+  const meaner = nastier(lure?.power.type === FREEZES ? stepsOfIce(withThem(board.level, [lure.power]), lure.inputs) : new Set());
   const changes: Change[] = [
-    add(hazards, true), add(hazards, true), nastier, rng.chance(0.5) || board.level.teams ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), nastier, withdrawHelp,
+    add(hazards, true), add(hazards, true), meaner, rng.chance(0.5) || board.level.teams ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), meaner, withdrawHelp,
   ];
   let wanted = rng.chance(0.3 + 0.5 * difficulty) ? 2 : 1;
   for (const change of changes) {
@@ -310,10 +314,10 @@ function without(board: Board, piece: Piece, run: Run): Run | null {
   return after;
 }
 
-/** Swaps something safe for a nastier thing of the same role, in the same place. */
-const nastier: Change = (board, run, rng) => {
+/** Swaps something safe for a nastier thing of the same role, in the same place. Not what is a step for whoever freezes it: `steps`. */
+const nastier = (steps: ReadonlySet<number>): Change => (board, run, rng) => {
   const { difficulty } = board.level, old = rng.pick(board.pieces.length ? board.pieces : [null]);
-  if (!old || old.origin === 'edited' || board.level.teams?.some(t => t.includes(old.id))) return null;
+  if (!old || old.origin === 'edited' || steps.has(old.id) || board.level.teams?.some(t => t.includes(old.id))) return null;
   const was = pieceDef(old.type);
   if (was.home || was.sky) return null;
   const defs = LOOSE.filter(d => {

@@ -108,7 +108,7 @@ interface Node {
   ticks: number;
 }
 
-const FREEZES = `power.${powerKind(FREEZE)!.key}`;
+export const FREEZES = `power.${powerKind(FREEZE)!.key}`;
 const isPower = (type: string): boolean => !!pieceDef(type).pickUp;
 /** The same level without anything to pick up. */
 export const withoutPowers = (level: Level): Level =>

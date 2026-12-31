@@ -5,10 +5,11 @@ import type { GenerateOptions, InputFrame, Level, MapDef, Piece, PieceDef, Tile,
 import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { isBarrier, plug } from './block';
+import { offerIce } from './ice';
 import { addPowers } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
-import { replay, solve } from './solve';
+import { replay, solve, withoutPowers } from './solve';
 import { pack } from './tape';
 import { kind, leads, LOOSE, pickTheme, type Theme } from './theme';
 import { calmStart, placeTrouble } from './trouble';
@@ -83,9 +84,27 @@ export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Le
 
 /** The very last step: something to pick up, now and then. Nothing may change afterwards, because it is proven against the finished level. */
 function withBonus(level: Level, rng: Rng): Level {
-  const { difficulty } = level, runs = winningRuns(level);
-  if (runs) addPowers(new Board(level), rng, runs, safety(difficulty), climbs(difficulty));
+  const { difficulty } = level, runs = winningRuns(level), margin = safety(difficulty), walls = climbs(difficulty);
+  if (!runs) return level;
+  // Few levels have a place for a shortcut of ice, so it is always worth a look. It has dice of its own: all other levels stay what they are
+  if (!iceShortcut(level, new Rng(mix(level.seed, `${level.mapId} ice`)), runs[0]!)) addPowers(new Board(level), rng, runs, margin, walls);
   return level;
+}
+
+/** Adds a shortcut of ice to a finished level, and keeps its proof up to date. False when there is no place for one. */
+export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls = climbs(level.difficulty)): boolean {
+  const { difficulty, teams } = level, board = new Board(level), margin = [safety(difficulty), 1].find(m => replay(withoutPowers(level), inputs, m)) ?? 0;
+  const found = offerIce(board, rng, inputs, {
+    margin, walls,
+    around: (run, added) => check(board, run, margin, added),
+    fine: run => {
+      // without a head start, as in the last check of any level
+      const bare = { ...withoutPowers(level), proof: undefined }, runs = winningRuns(bare, walls);
+      return runs && (!teams || stillNeeded(bare, teams, run.inputs).length === teams.length) ? runs : null;
+    },
+  });
+  if (found && found.run.inputs !== inputs) level.proof = pack(found.run.inputs);
+  return !!found;
 }
 
 /** The same seed must not mean the same pieces on every map. */

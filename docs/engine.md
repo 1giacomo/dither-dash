@@ -46,6 +46,19 @@ Whoever gets one keeps it for at least five rounds (`STAYS` in `evolve.ts`), so 
 - A way is closed so that it stays closed with the power-up there. When that does not work out, it moves by up to five tiles, and only when that does not help either does it go.
 - When the engine's own run would pick it up and lose, the proof becomes a run that goes around it.
 
+## Shortcuts of ice
+
+While everything is frozen, what kills is solid (`power-ups.md`). The engine knows that and makes use of it (`ice.ts`):
+
+1. It looks for two places on the way that are close, but where the way between them takes long.
+2. Something deadly goes between them, or is there already, so that one could stand on it when it is frozen. For wide gaps that is a laser to run along.
+3. A freeze goes shortly before it, where it does not spoil the usual way.
+4. The solver has the last word: it must win over the ice, at least half a second sooner than without. The level must be beatable without the freeze, from nothing, and past it. And without the frozen step the freeze must not be worth as much.
+
+Few levels have a place for one: about 3 of 100 new ones. A level that gets harder is asked again each round as long as it has no power-up, so in the end about one in ten has one. New trouble never takes the step away. A player who finds it may use it once. The second time it is a habit, and gets an answer.
+
+The solver counts frozen hazards as ground and walls wherever there is a freeze. What moves is where it was at that very moment, so it also works out when to pick it up: a laser is only a bridge while it is on (`chance` in `solve.ts`).
+
 ## What a level carries
 
 | Field | Meaning |

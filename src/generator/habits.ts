@@ -1,5 +1,6 @@
 import type { Level } from '../core/types';
 import type { Way } from './block';
+import { stepsOfIce } from './ice';
 import { isOver, over } from './over';
 import { track } from './solve';
 import { unpack } from './tape';
@@ -34,7 +35,8 @@ export class Habits {
     this.taken = [...this.taken, way].slice(-6);
     if (due) return 'over';
     if (again) return 'again';
-    if (!level.proof) return null;
+    // a way over frozen hazards is meant to be found: it gets an answer the second time
+    if (!level.proof || (way.keys && stepsOfIce(level, unpack(way.keys)).size)) return null;
     const plan = track(level, unpack(level.proof));
     return !sameWay(plan, way.path) && lengthOf(way.path) < SHORTER * lengthOf(plan) ? 'shortcut' : null;
   }

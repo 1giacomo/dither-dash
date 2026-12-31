@@ -11,6 +11,7 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 - **You see it on the character.** A pack, wings, a bubble or a trail, worked out from the character's own drawing, so it fits all of them.
 - **What is left is above the head:** a small bar, or a dot for each use. It blinks orange when it is about to end.
 - **In generated levels they are always a bonus, never needed.** Before one is placed, the generator proves that the level can be beaten without it, that the same runs still win with it lying there, and that somebody can pick it up and still win.
+- **Some levels have a shortcut of ice.** Freeze a saw, a spiked ball or a laser at the right moment, and it is the step that was missing. See `engine.md`.
 - **They stay.** A power-up is there for five rounds or more, in the same place or close by, and the level grows around it. It goes earlier only when a way could not be closed otherwise. See `engine.md`.
 - **In debug mode you may build levels that need one.** The solver finds such a way too, and says that it needs a power-up. It never counts on a shield. Harder and Easier leave such a level as it is, and never take away a power-up that you placed.
 
@@ -25,12 +26,17 @@ Things that lie in a level. Touch one to pick it up, and it changes what you can
 | Blink | Twice 4 tiles ahead at once, through walls and hazards. Shows where you will end up, and never puts you into something solid or deadly. | Teleporter in Spelunky, Meat Ninja in Super Meat Boy |
 | Invincible | 1 second in which hazards do nothing. | Super Star in Super Mario |
 | Shield | Takes one hit, then gives you 0.9 s to get away. | Common in the genre |
-| Freeze | Everything but you stands still for 3 s, and nothing hurts: you walk right through saws, spikes and lasers. What you can stand on, you still can. Then 0.9 s to get away. | Slow time in Ultimate Chicken Horse, taken further |
+| Freeze | Everything but you stands still for 3 s, and what kills turns into a block of ice: stand on a saw, run along a laser, jump off the side of a spiked ball. A laser that is off stays off. Then 0.9 s to get away. | Slow time in Ultimate Chicken Horse, taken further |
 | Slow motion | Everything runs at half speed for 4 s, you too. More time to think. | The Slowatch in Ultimate Chicken Horse |
 
 The void still kills you, whatever you have.
 
-What is harmless while everything is frozen lies under thick ice in the color of power-ups. The ice flickers and gets thin for the last 0.75 s, so nobody is inside a saw by surprise when it thaws.
+## Ice
+
+- **It is as big as it looks.** The hit-box of what kills is a little smaller than the picture, to be fair. The block of ice is 2 px bigger on each side, so your feet are where you see the edge. A piece may say something else with `ice` in its collider: `src/pieces/powers/ice.ts`.
+- **It makes room.** Whoever is inside a block when everything freezes is not pushed, squashed or moved: the ice is cut off right beside them, on the side that takes least, and grows back when they leave.
+- **You see it.** What is frozen shows in the block, in the colors of ice, with the same bright edge on top as everything one can stand on. For the last 0.75 s the ice flickers, gets thin, and red shines through.
+- **When it thaws, you have 0.9 s**, also when you are still standing on it: then you fall through. The same when another power-up replaces the freeze.
 
 ## What makes them fun
 

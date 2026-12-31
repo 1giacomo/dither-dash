@@ -82,8 +82,8 @@ describe('the solver and power-ups', () => {
     expect(frozenSteps(l, r.inputs)).toContain(2);
   });
   it('knows that a frozen hazard is in the way as well: nobody walks through', () => {
-    // a wall of saws on a floor that leads all the way, too high to jump over
-    const floor = at('platform.plain', 7, 12, { cols: 18 }), saws = [0, 4, 8].map(row => at('hazard.saw', 14, row, { cols: 4, rows: 4 }));
+    // a block of saws on a floor that leads all the way: too high to jump over, and too thick to run through right after it thaws
+    const floor = at('platform.plain', 7, 12, { cols: 18 }), saws = [0, 4, 8].flatMap(row => [9, 13, 17].map(col => at('hazard.saw', col, row, { cols: 4, rows: 4 })));
     const l = level(at('power.freeze', 25, 11), floor, ...saws), star = level(at('power.star', 25, 11, { params: { amount: 4 } }), floor, ...saws);
     expect(solve(star)).toMatchObject({ solved: true, needsPower: true });
     const r = solve(l, { maxStates: 4000 });
