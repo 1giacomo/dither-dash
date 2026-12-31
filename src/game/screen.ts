@@ -17,6 +17,8 @@ export class Screen {
   private pen: CanvasRenderingContext2D;
   private enlarged = picture();
   private fit: Fit = fitLevel(WIDTH, 0);
+  /** Screen pixels per CSS pixel when it was fitted. Another monitor may have others, and moving there is no `resize`. */
+  private dpr = 1;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.pen = canvas.getContext('2d')!;
@@ -29,7 +31,7 @@ export class Screen {
 
   /** The canvas fills its parent, one of its pixels for each pixel of the screen. */
   private resize(): void {
-    const { canvas } = this, room = canvas.parentElement!, dpr = devicePixelRatio;
+    const { canvas } = this, room = canvas.parentElement!, dpr = this.dpr = devicePixelRatio;
     const w = Math.max(1, Math.round(room.clientWidth * dpr)), h = Math.max(1, Math.round(room.clientHeight * dpr));
     resize(this.pen, w, h);
     canvas.style.width = `${w / dpr}px`;
@@ -44,6 +46,7 @@ export class Screen {
    * and dithering stays even.
    */
   show(): void {
+    if (this.dpr !== devicePixelRatio) this.resize();
     const { pen, g, enlarged, fit: { scale, bottom, x, y } } = this, { width, height } = pen.canvas, whole = Math.ceil(scale - 1e-3);
     resize(enlarged, WIDTH * whole, bottom * whole);
     enlarged.imageSmoothingEnabled = false;
@@ -57,7 +60,7 @@ export class Screen {
 
   /** Position on the page → px of the level. */
   toLevel(clientX: number, clientY: number): { x: number; y: number } {
-    const { left, top } = this.canvas.getBoundingClientRect(), { scale, x, y } = this.fit, dpr = devicePixelRatio;
+    const { left, top } = this.canvas.getBoundingClientRect(), { dpr, fit: { scale, x, y } } = this;
     return { x: ((clientX - left) * dpr - x) / scale, y: ((clientY - top) * dpr - y) / scale };
   }
 }

@@ -161,10 +161,11 @@ function finish({ level, board, theme, run: found, teams }: Draft, rng: Rng): Le
     if (!whole) { board.reset(bare); last = found; }
     // other ways are welcome, but not one that does without the trick
     const before = [...level.pieces], { steps: ways, rest } = fill(board, theme, rng, last, { difficulty, margin, most: enoughOf(difficulty), maxStates: STATES });
-    const needed = () => teams.every(team => stillNeeded(level, [team.map(p => p.id)], last.inputs).length);
-    if (ways.length + rest.length && !needed()) {
+    // with steps gone the run may go another way, so it has to win once more
+    const holds = () => !!replay(level, last.inputs, margin) && teams.every(team => stillNeeded(level, [team.map(p => p.id)], last.inputs).length);
+    if (ways.length + rest.length && !holds()) {
       board.reset([...before, ...rest.filter(p => pieceDef(p.type).role === 'hazard')]);
-      if (board.loose() || level.pieces.length > before.length && !needed()) board.reset(before);
+      if (board.loose() || level.pieces.length > before.length && !holds()) board.reset(before);
     }
     level.proof = pack(last.inputs);
   } else {

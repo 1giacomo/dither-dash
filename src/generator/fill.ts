@@ -68,6 +68,8 @@ export function fill(board: Board, theme: Theme, rng: Rng, run: { inputs: InputF
     if (!placed) break;
   }
   for (const p of tooShort(board, run, steps, o)) { board.remove(p); steps.splice(steps.indexOf(p), 1); }
+  // without them the run may go another way than it was tried with
+  if (!fine()) for (const p of steps.splice(0)) board.remove(p);
 
   // and something in the way there
   const loose = theme.hazards.filter(d => d.danger <= 0.25 + 0.75 * o.difficulty), extra = [...loose, ...(theme.gadgets.length ? [rng.pick(theme.gadgets)] : [])];
