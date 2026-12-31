@@ -182,14 +182,30 @@ describe('jetpack', () => {
     play(w, 20, JUMP);
     expect(w.player.vy).toBeLessThan(0);
   });
-  it('a jump that is under way when it is picked up stays the jump it was', () => {
+  it('picked up in the middle of a jump, it goes on from that jump without another press', () => {
     const w = world(at('power.jetpack', 1, 10)), plain = world();
     play(w, 3); play(plain, 3);
-    for (let t = 0; t < 60; t++) {
-      stepWorld(w, JUMP); stepWorld(plain, JUMP);
-      expect(w.player.y).toBe(plain.player.y);
+    let lit = 0;
+    for (let t = 1; t <= 60 && !lit; t++) {
+      const events = stepWorld(w, JUMP);
+      stepWorld(plain, JUMP);
+      if (powerEvents(events, 'use').length) lit = t; else expect(w.player.y, 'until then it is the same jump').toBe(plain.player.y);
     }
-    expect(w.player).toMatchObject({ power: JETPACK, powerLeft: FUEL });
+    expect(lit).toBeGreaterThan(0);
+    play(w, 30, JUMP); play(plain, 30, JUMP);
+    expect(w.player.y).toBeLessThan(plain.player.y - 20);
+    expect(w.player.powerLeft).toBeLessThan(FUEL);
+  });
+  it('picked up in a fall with jump held, it catches the fall at once', () => {
+    const fall = (input: InputFrame) => {
+      const w = world(at('power.jetpack', 1, 10));
+      Object.assign(w.player, { y: 60, vy: 100, grounded: false, jumpHeld: true });
+      until(w, () => w.player.power === JETPACK, input);
+      play(w, 20, input);
+      return w.player;
+    };
+    expect(fall(JUMP).vy).toBeLessThan(0);
+    expect(fall(keys({})), 'nobody holds jump: nothing starts').toMatchObject({ powerLeft: FUEL, powerOn: false });
   });
   it('goes on from a jump off a wall as well', () => {
     const w = having(JETPACK, at('block.wall', 3, 3, { rows: 10 }));
@@ -242,12 +258,13 @@ describe('jetpack', () => {
     play(w, 30, JUMP);
     expect(w.player.powerLeft, 'still held on the other side: now it climbs').toBeLessThan(FUEL);
   });
-  it('never carries anyone out of the picture', () => {
+  it('goes over the top of the picture like a jump, and comes down again', () => {
     const w = having(JETPACK);
     play(w, 25, JUMP);
-    w.player.y = 40; w.player.powerLeft = 5;
-    expect(highest(w, 120, JUMP)).toBeGreaterThan(-8);
-    expect(w.player.y).toBeLessThan(16);
+    w.player.y = 40;
+    expect(highest(w, 120, JUMP)).toBeLessThan(-60);
+    until(w, () => w.player.grounded, JUMP);
+    expect(w.player).toMatchObject({ dead: false, grounded: true });
   });
 });
 
