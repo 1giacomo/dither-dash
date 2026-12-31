@@ -156,7 +156,7 @@ export class Flow {
           this.roundStarted = this.game.time;
           if (next.level === 'same') return null;
           if (lesson) return Promise.resolve(this.nextLesson());
-          return next.level === 'new' ? this.fresh(next.difficulty) : this.change('harder', next.difficulty, next);
+          return next.level === 'new' ? this.fresh(next.difficulty) : this.harder(next);
         }, 'harder', next.why);
       }
     }
@@ -242,6 +242,17 @@ export class Flow {
 
   private change(direction: 'harder' | 'easier', difficulty: number, { close, went, sky }: Partial<Next> = {}): Promise<Level> {
     return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(went ? { went } : {}), ...(close ? { close, sky: !!sky } : {}) });
+  }
+  /** One step further. When the engine finds nothing more to do here, not even at a second try, this level is used up. */
+  private async harder(next: Next): Promise<Level> {
+    const before = this.game.level;
+    const other = (l: Level) => { const { added, removed } = changes(before, l); return l.seed !== before.seed || added.length + removed.length > 0; };
+    for (let i = 0; i < 2; i++) {
+      const level = await this.change('harder', next.difficulty, next);
+      if (other(level) || this.game.level !== before) return level;
+    }
+    this.rounds.skipped();
+    return this.fresh(next.difficulty);
   }
   private fresh(difficulty: number): Promise<Level> {
     const { ahead } = this;

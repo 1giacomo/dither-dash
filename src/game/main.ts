@@ -20,10 +20,11 @@ import { drawOffscreen } from './offscreen';
 import { Practice } from './practice';
 import { readyLevels } from './ready';
 import { roster } from './roster';
-import { drawSign } from './signs';
+import { drawSigns } from './signs';
 import { isFirstVisit, Start } from './start';
 import { load, save } from './storage';
 import { StoryMode } from './story';
+import { Stuck } from './stuck';
 import { iconPainter, Tab } from './tab';
 import { Title, type Choice } from './title';
 
@@ -70,7 +71,15 @@ mountEditor(game, $('#editor'));
 
 const tab = new Tab(document, iconPainter(document), () => game.calm);
 game.overlay(() => tab.show(game.character));
-game.underlay((g, view) => drawSign(g, game.level, view));
+const stuck = new Stuck(game, saved.restarted === true, {
+  learned: () => save({ restarted: true }),
+  counts: () => !title.on && !menu.open && game.mode === 'play' && !game.practising,
+  announce: text => { $('#announce').textContent = text; },
+});
+game.underlay((g, view) => drawSigns(g, game.level, view, stuck.trapped));
+game.overlay(g => stuck.draw(g));
+/** Somebody wants to begin this level again. */
+const again = () => { stuck.used(); mode.restart(); };
 
 const practice = new Practice(game, () => mode.restart(), text => { $('#announce').textContent = text; });
 // only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
@@ -162,7 +171,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
-  if (e.code === 'KeyR') mode.restart();
+  if (e.code === 'KeyR') again();
   if (e.code === 'KeyN') mode.skip?.();
   if (e.code === 'KeyH') flow.choose();
   if (e.code === 'KeyC') practice.press();
@@ -185,7 +194,7 @@ $('#stage').addEventListener('pointerdown', e => {
 const answer = (what: 'flag' | 'again' | 'yes' | 'no' | 'other') => {
   if (game.mode !== 'play' || (game.paused && mode.pending)) return;
   if (what === 'flag') practice.press();
-  else if (what === 'again') mode.restart();
+  else if (what === 'again') again();
   // the newcomer first, then the help, and only then another level
   else if ((what === 'yes' && company.card.accept()) || (what === 'no' && company.card.decline()) || flow.answer(what)) return;
   else if (what === 'other') void mode.skip?.();

@@ -24,6 +24,10 @@ A portal is never decoration. One that is not the way on is left out (`dropDoors
 - When that does not work out, the level just gets harder, and the next win is another chance.
 - Most of the new trouble stands where the player went last time (`went`), not where the engine would go.
 
+## How long a level stays
+
+`director.ts` counts the seconds of all rounds on one level, falls included. Another level comes after 150 seconds, after a single round of 75 or with more than ten falls, and after ten rounds at the latest. So quick levels stay for 6 to 10 rounds and long ones for a few. When a win changes nothing any more, not even at a second try, the level is used up and another one comes at once (`harder` in `src/game/flow.ts`).
+
 ## Over the top
 
 Nothing stops a player above the screen, and nothing can be built there. So who flies over everything needs an answer of their own:

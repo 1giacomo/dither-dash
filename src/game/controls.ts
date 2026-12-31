@@ -13,7 +13,7 @@ export interface Control {
 export const CONTROLS = {
   move: { does: 'Move', keys: ['WASD', 'Arrows'], pad: ['stick'] },
   jump: { does: 'Jump, hold for higher', keys: ['Space'], pad: ['bottom'] },
-  run: { does: 'Rush', keys: ['Shift'], pad: ['left', 'r2'] },
+  run: { does: 'Rush', keys: ['Shift'], pad: ['r2', 'left'] },
   drop: { does: 'Drop through thin platforms', keys: ['S', '↓'], pad: ['stick down'] },
   restart: { does: 'Start again', keys: ['R'], pad: ['top'] },
   next: { does: 'Another level', keys: ['N'], pad: ['down'] },

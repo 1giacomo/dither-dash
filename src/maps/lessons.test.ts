@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLS, HEIGHT, PLAYER_H, ROWS, STEP } from '../core/constants';
+import { COLS, HEIGHT, PLAYER_H, ROWS, STEP, TILE } from '../core/constants';
 import type { InputFrame, PlayerState } from '../core/types';
 import { replay, solve } from '../generator';
 import { createWorld, stepWorld } from '../sim/world';
@@ -8,10 +8,10 @@ import { lessonLevel, LESSONS, type Move } from './lessons';
 
 /** What a player does who knows only some of the moves. `keep`: how long the jump key is held, in ticks. */
 interface Player { run: boolean; keep: number; down: boolean; jump: boolean }
-const KNOWS: Record<Move, Player> = {
-  jump: { run: false, keep: 0, down: false, jump: false },
+const KNOWS: Record<Exclude<Move, 'restart'>, Player> = {
+  run: { run: false, keep: 0, down: false, jump: false },
+  jump: { run: true, keep: 0, down: false, jump: false },
   high: { run: true, keep: 4, down: true, jump: true },
-  run: { run: false, keep: 60, down: true, jump: true },
   drop: { run: true, keep: 60, down: false, jump: true },
   wall: { run: true, keep: 60, down: true, jump: true },
 };
@@ -52,7 +52,7 @@ function gets(lesson: (typeof LESSONS)[number], who: Player): boolean {
   return false;
 }
 
-describe('the five lessons', () => {
+describe('the lessons', () => {
   it('are found by their id, like any other map', () => {
     for (const { map } of LESSONS) expect(mapById(map.id)).toBe(map);
   });
@@ -66,7 +66,7 @@ describe('the five lessons', () => {
         expect(baseAt(map, t.col, t.row)).toBe('.');
         expect('#=').toContain(baseAt(map, t.col, t.row + 1));
       }
-      expect(baseAt(map, lesson.sign.col, lesson.sign.row)).toBe('.');
+      for (const sign of lesson.signs) expect(baseAt(map, sign.col, sign.row)).toBe('.');
     });
     it(`${move}: can be beaten with it, in a few seconds`, () => {
       const run = solve(lessonLevel(lesson));
@@ -75,11 +75,34 @@ describe('the five lessons', () => {
       expect(replay(lessonLevel(lesson), run.inputs)).not.toBeNull();
       if (move !== 'wall') expect(solve(lessonLevel(lesson), { walls: false }).solved, 'needs no wall jump yet').toBe(true);
     });
-    it(`${move}: cannot be beaten without it`, () => {
+    if (move !== 'restart') it(`${move}: cannot be beaten without it`, () => {
       expect(gets(lesson, KNOWS[move])).toBe(false);
       // the same player gets there who knows them all, or this would prove nothing
       if (move !== 'wall') expect(gets(lesson, { run: true, keep: 60, down: true, jump: true })).toBe(true);
       else expect(solve(lessonLevel(lesson), { walls: false }).solved).toBe(false);
     });
   }
+  it('begin with walking and running, and nobody has to jump there', () => {
+    expect(LESSONS[0]!.move).toBe('run');
+    expect(gets(LESSONS[0]!, { run: true, keep: 0, down: false, jump: false })).toBe(true);
+  });
+});
+
+describe('the trap', () => {
+  const lesson = LESSONS.find(l => l.trap)!, level = lessonLevel(lesson), trap = lesson.trap!;
+  const from = (col: number) => solve({ ...level, start: { col, row: GROUND - 1 } }, { maxStates: 200000 });
+  const GROUND = Math.round((trap.y + trap.h) / TILE);
+
+  it('lets nobody out, not even over its walls', () => {
+    for (let col = Math.ceil(trap.x / TILE); col < (trap.x + trap.w) / TILE; col += 3) expect(from(col).solved, `from column ${col}`).toBe(false);
+  });
+  it('is where one falls who runs or walks towards the flag, and hurts nobody', () => {
+    for (const run of [false, true]) {
+      const world = createWorld(level);
+      for (let i = 0; i < 4 / STEP; i++) stepWorld(world, { left: false, right: true, up: false, down: false, jump: false, run });
+      const { x, y, dead, grounded } = world.player;
+      expect({ dead, grounded }).toEqual({ dead: false, grounded: true });
+      expect(x > trap.x && x < trap.x + trap.w && y > trap.y && y < trap.y + trap.h).toBe(true);
+    }
+  });
 });

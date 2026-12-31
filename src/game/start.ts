@@ -1,4 +1,5 @@
 import type { CharacterDef, Level } from '../core/types';
+import { lessonOf } from '../maps/lessons';
 import type { Flow } from './flow';
 import type { Game } from './game';
 import type { Mode } from './modes';
@@ -22,6 +23,9 @@ export interface StartOptions {
 /** Has nobody played here yet? Looking at the page alone is no visit, although it leaves something behind: when the next stranger comes. */
 export const isFirstVisit = (saved: Saved): boolean => !saved.infinite && !saved.mode && !saved.character;
 
+/** The title gives away nothing about the trap. */
+const shownLessons = (): Level[] => lessonLevels().filter(l => !lessonOf(l.mapId)?.trap);
+
 /** The mode Infinite: from opening the page to the first round, back to round 1, and away to another mode and back. */
 export class Start implements Mode {
   /** The run to go on with. */
@@ -41,17 +45,21 @@ export class Start implements Mode {
     if (run) {
       title.open({ kind: 'back', round: run.round, level: run.level ?? this.level() });
       flow.dress(run.twist);
-    } else title.open({ kind: 'demo', levels: this.first ? lessonLevels() : readyLevels(flow.mapId), cast: chosen ? [chosen] : cast() });
+    } else title.open({ kind: 'demo', levels: this.first ? shownLessons() : readyLevels(flow.mapId), cast: chosen ? [chosen] : cast() });
   }
   private level(): Level { return readyLevels(this.o.flow.mapId)[0]!; }
 
-  /** The first key. The title is gone, and it is your turn right there. */
+  /** The first key. The title is gone, and it is your turn right there. Only lessons begin with the first one, whichever is on. */
   play(): void {
     const { title, flow, game, onCharacter } = this.o, demo = title.kind === 'demo';
     if (!title.on) return;
     title.take();
+    if (this.first && demo && title.index > 0) {
+      game.setLevel(lessonLevels()[0]!);
+      game.freshKeys();
+    }
     if (demo) onCharacter(game.character);
-    flow.begin(this.run ?? (this.first ? firstRun(title.index) : nextRun(flow.rounds.best)));
+    flow.begin(this.run ?? (this.first ? firstRun() : nextRun(flow.rounds.best)));
     this.run = null;
     this.first = false;
   }
@@ -69,7 +77,7 @@ export class Start implements Mode {
   enter(): void {
     const { title, flow, game } = this.o;
     if (flow.active || title.on) return;
-    const run = this.run ?? (this.first ? firstRun(0) : nextRun(flow.rounds.best));
+    const run = this.run ?? (this.first ? firstRun() : nextRun(flow.rounds.best));
     game.setLevel(run.level ?? (this.first ? lessonLevels()[0]! : this.level()));
     flow.begin(run);
     this.run = null;

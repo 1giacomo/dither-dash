@@ -39,20 +39,21 @@ const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: R
 describe('opening the page', () => {
   beforeEach(() => { vi.useFakeTimers(); });
 
-  it('for the first time: lessons, and the other four come after the one that was on', async () => {
+  it('for the first time: lessons, always from the first one on, and the title gives nothing away about the trap', async () => {
     const { flow, title, start, game, kept, picked } = page(undefined, { first: true });
-    expect(title.opened.levels.map((l: Level) => l.mapId)).toEqual(LESSONS.map(l => l.map.id));
+    expect(title.opened.levels.map((l: Level) => l.mapId)).toEqual(LESSONS.filter(l => !l.trap).map(l => l.map.id));
     title.index = 1;
     game.setLevel(lessonLevels()[1]!);
     expect(kept).toEqual([]); // only watching
     start.play();
-    expect([flow.active, flow.rounds.round, picked]).toEqual([true, 1, ['a']]);
+    expect([flow.active, flow.rounds.round, picked, game.level.mapId]).toEqual([true, 1, ['a'], LESSONS[0]!.map.id]);
     const seen: string[] = [];
-    for (let i = 0; i < 5; i++) { game.win(); await vi.advanceTimersByTimeAsync(1200); game.status = 'playing'; seen.push(game.level.mapId); }
-    expect(seen.slice(0, 4)).toEqual(['lesson-jump', 'lesson-run', 'lesson-drop', 'lesson-wall']);
-    expect(lessonOf(seen[4]!)).toBeUndefined();
-    expect([flow.rounds.round, flow.rounds.difficulty]).toEqual([6, 0.2]);
-    expect(kept.at(-1)).toMatchObject({ round: 6, best: 6, lessons: [], level: { mapId: seen[4] } });
+    for (let i = 0; i < LESSONS.length; i++) { game.win(); await vi.advanceTimersByTimeAsync(1200); game.status = 'playing'; seen.push(game.level.mapId); }
+    expect(seen.slice(0, -1)).toEqual(LESSONS.slice(1).map(l => l.map.id));
+    expect(lessonOf(seen.at(-1)!)).toBeUndefined();
+    const round = LESSONS.length + 1;
+    expect([flow.rounds.round, flow.rounds.difficulty]).toEqual([round, 0.2]);
+    expect(kept.at(-1)).toMatchObject({ round, best: round, lessons: [], level: { mapId: seen.at(-1) } });
   });
 
   it('is a first visit until somebody has played, also for whoever only looked at the page before', () => {
@@ -127,7 +128,7 @@ describe('as one of the modes', () => {
     const { flow, start, game } = page(undefined, { first: true });
     start.leave();
     start.enter();
-    expect([game.level.mapId, flow.rounds.round, flow.run.lessons.length]).toEqual([LESSONS[0]!.map.id, 1, 4]);
+    expect([game.level.mapId, flow.rounds.round, flow.run.lessons.length]).toEqual([LESSONS[0]!.map.id, 1, LESSONS.length - 1]);
   });
 });
 

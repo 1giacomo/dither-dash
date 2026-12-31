@@ -70,6 +70,22 @@ describe('the next level', () => {
     expect(game.level.seed).toBe(3);
   });
 
+  it('a level that cannot get any harder is tried once more, and then another one comes', async () => {
+    const { game } = start(), evolved = () => asked.map((a, i) => a.what === 'evolve' ? i : -1).filter(i => i >= 0);
+    game.win(null as unknown as Way);
+    await vi.advanceTimersByTimeAsync(10);
+    ready[evolved()[0]!]!(level(1));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(evolved()).toHaveLength(2);
+    ready[evolved()[1]!]!(level(1));
+    await vi.advanceTimersByTimeAsync(10);
+    const i = asked.findIndex(a => a.what !== 'evolve');
+    expect(i).toBeGreaterThanOrEqual(0);
+    ready[i]!(level(8));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(game.level.seed).toBe(8);
+  });
+
   it('only the newest of two levels arrives, and pending waits for it', async () => {
     const { game, flow } = start();
     void flow.skip();
@@ -88,7 +104,7 @@ describe('the next level', () => {
     const { game } = start(), way: Way = { path: Array.from({ length: 90 }, (_, i) => ({ x: 20 + i * 4, y: 100 })) };
     game.win(way);
     expect(asked[0]!.args[3].close).toBeUndefined();
-    ready[0]!({ ...level(1), difficulty: 0.3 });
+    ready[0]!({ ...level(1), difficulty: 0.3, pieces: [makePiece('hazard.spikes', 9, 5, 5)] });
     await vi.advanceTimersByTimeAsync(1200);
     game.win(way);
     expect(asked[1]!.what).toBe('evolve');
@@ -151,7 +167,7 @@ describe('the next level', () => {
     await vi.advanceTimersByTimeAsync(700);
     expect([game.look, flow.run.twist?.kind, prizeCount('broken')]).toEqual(['pyramids', 'broken', 0]);
     game.win({ path: [] });
-    ready.at(-1)!(level(1));
+    ready.at(-1)!({ ...level(1), pieces: [makePiece('hazard.spikes', 9, 5, 5)] });
     await vi.advanceTimersByTimeAsync(1200);
     expect([game.look, flow.run.twist, prizeCount('broken')]).toEqual([null, null, 1]);
   });

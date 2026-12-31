@@ -13,6 +13,8 @@ export interface Saved {
   // every mode keeps what it needs in one field of its own
   /** The run of Infinite, to go on with. See run.ts. */
   infinite?: unknown;
+  /** Has the key for starting again ever been used? See stuck.ts. */
+  restarted?: boolean;
   /** What has been won, and how often. See prizes.ts. */
   prizes?: Partial<Record<string, number>>;
   story?: StorySaved;
