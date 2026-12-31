@@ -8,7 +8,7 @@ export type PieceRarity = 'common' | 'odd' | 'rare';
 export const FIRST_PIECES: readonly string[] = ['gadget.trampoline', 'block.single'];
 
 /**
- * Everything else has to be won first: see golden.ts. No hazards, none of the
+ * Everything else has to be won first: see loot.ts. No hazards, none of the
  * maps' own machines, and nothing that closes the sky.
  */
 export const PIECES_TO_WIN: Readonly<Record<PieceRarity, readonly string[]>> = {

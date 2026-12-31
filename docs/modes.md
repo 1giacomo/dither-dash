@@ -16,7 +16,7 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 - Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. A mode asks `isPractice(game, event)` from `practice.ts` before it counts a win or a fall, and then only starts again. `game.practising` says whether the run that is going on began at the flag.
 - It can take keys and buttons before `main.ts` does (`key`, `press`), for example to walk on a board. While it says `still`, the level behind stands still.
 - What it wants to remember is one field of `Saved` in `storage.ts`, named after the mode.
-- Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins.
+- Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins. Pieces one may place come from `stock.ts`, which works the same way.
 
 ## Infinite
 
@@ -30,14 +30,14 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 
 | What | When | File |
 |---|---|---|
-| Golden pixel: brought through five levels without falling, it is yours. R, N and a practice flag lose it too | from round 4, one arriving level in nine that has room above the start | `golden.ts` |
+| A piece to win: see below | on every map that stays for four rounds or more, in the last four | `loot.ts` |
 | Broken level: the colours of another world, until it is beaten | from round 4, one level in thirty | `twist.ts` |
 | Lights out: only the player, what hurts, power-ups and the flag give light | from round 8, one in ten of the levels that come back harder. Help turns the light on again | `twist.ts`, `dark.ts` |
 | A choice of help: H goes from the help that came to the other kind, to none, and around again. After a no, no more help comes by itself | whenever help has come, not in lessons | `help.ts` |
 
 All of this is only drawn, or picks between levels the engine has proven. The simulation knows nothing about it.
 
-**What can be won** is counted in `prizes.ts`: `golden`, `broken`, and `stubborn` for a win after saying no to help. `onPrize` tells whoever wants to hand something out for it.
+**Marks** are counted in `prizes.ts`: `broken`, and `stubborn` for a win after saying no to help. `onPrize` tells whoever wants to hand something out for it.
 
 ## Keys
 
@@ -59,19 +59,43 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 
 The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody. It answers: up practice flag, left yes, right no, down something else.
 
-## Meeting somebody new
+## Collecting
 
-Everybody starts with six characters. The other 63 join one by one, about every 6 to 8 rounds. `src/characters/index.ts` sorts them from common to rare.
+Two things are collected in Infinite, and both are remembered for good: characters and pieces.
 
-| Way | What happens | Over when |
+| | Characters | Pieces |
 |---|---|---|
-| `package` | A parachute brings a box to a place one can reach. Catch it and get to the flag | one falls, or wins without it |
-| `stranger` | Somebody small and far away runs through the scenery. Win before they are gone | they leave the picture, or one falls |
-| `carry` | Somebody sleeps in the level. Touch them, and they ride on your back to the flag | the level is won without them. A fall only puts them back |
+| At the start | six | the trampoline and the single block |
+| To get | 63, one by one | 32, one by one |
+| How | somebody sleeps in a level: carry them to the flag | win the last four rounds on a map without falling |
+| Who has what | `roster.ts` | `stock.ts` |
+| How rare | `STRANGERS` in `src/characters/index.ts` | `PIECES_TO_WIN` in `stock.ts` |
+| What belongs together | `COLLECTIONS` in `src/characters/collections.ts`: 17 groups | `PIECE_SETS` in `stock.ts`: 7 groups |
 
-- **How often** is all in `OFTEN` in `src/game/encounters/often.ts`: how early the first one comes, how many rounds lie between them, how rare each character is, and a weight for each way. 0 switches a way off.
-- Only one of them at a time. All are a bonus: nobody is ever needed to win. Whoever was missed often comes again, and sooner.
-- They live **outside the simulation**: they watch the `tick`, `status` and `level` events of the game and only draw. A level plays out the same way with and without them. Being carried weighs nothing.
-- Places for the box and the sleeper are proven (`findPlace` in `src/generator/places.ts`): the solver gets there without a power-up, and from there to the flag. Where there is no such place, somebody comes another way.
+A new character has to go into one collection, a new piece into `PIECES_TO_WIN` and one set. The tests say so when one is missing. Collections have 3 to 6 members: an animal together with its odd versions, or whatever belongs in the same place.
+
+### Meeting somebody new
+
+Now and then somebody sleeps in the level. Touch them, and they ride on your back to the flag, where they wake up and stay. A fall only puts them back. Whoever wins the level without them has missed them.
+
+- **How often** is all in `OFTEN` in `src/game/encounters/often.ts`: how early the first one comes, how many rounds lie between them (about 8), how rare each character is.
+- **When on a map**: rather late, when the level has become interesting. `chances` says how likely whoever is due really comes in the first round of a map, in the second and so on. The rounds they waited are taken off the next wait, so they are as many as before, only later.
+- Only one of them at a time, and nobody is ever needed to win. Whoever was missed often comes again, and sooner.
+- They live **outside the simulation**: `Encounters` watches the `tick`, `status` and `level` events of the game and only draws. A level plays out the same way with and without them. Being carried weighs nothing.
+- Places for the sleeper are proven (`findPlace` in `src/generator/places.ts`): the solver gets there without a power-up, and from there to the flag. Where there is no such place, the next round gets a chance.
 - `Encounters` knows nothing about modes. `visitors` in `main.ts` switches it on (`encounters.on`) while a run of Infinite goes on: not behind the title, and not in a lesson. Another mode only has to be added there.
-- In the browser console: `meet('package')`, `meet('carry', 'bug')`, `everybody()`, `nobody()`.
+
+### Winning a piece
+
+When four rounds are left on a map, a piece floats above the start, in a golden frame. Jump into it and it follows you. Win these four rounds without falling, and you may place it from then on. The fourth is the last round on that map: when a map stays for seven rounds, the piece appears in the fourth.
+
+- A fall loses it, and so do R, N, debug mode and a fall that leads back to the practice flag. It does not come again on that map, but often on one of the next.
+- Whoever leaves it above the start and wins has left it behind. As long as nobody has taken it, a fall does nothing to it.
+- How many rounds a map stays is planned by the director when it comes, and corrected with every round (`left` in `src/generator/director.ts`). As soon as the piece is there, that is a promise (`hold`): four rounds more, however quick or slow they are, also when the engine finds nothing more to change. After a loss it is decided as always again.
+- A map that stays for less than four rounds brings none. Nor does a lesson, or a start without room above it.
+- The run remembers it (`piece` in `run.ts`), so it is still there after a break.
+- It is only drawn. The simulation, the solver and the levels never hear of it.
+
+`stock.ts` is for whoever lets the player place pieces: `stock.mine()` are the types one may place, `stock.has(type)`, `stock.unlock(type)`, and `stock.onChange(listener)`.
+
+**To try things** in the browser console: `meet()`, `meet('bug')`, `everybody()`, `nobody()`, `flow.tryPiece('gadget.fan')`, `stock.unlock('gadget.fan')`, `stock.everything()`, `stock.nothing()`.

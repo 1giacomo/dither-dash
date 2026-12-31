@@ -23,6 +23,7 @@ import { readyLevels } from './ready';
 import { roster } from './roster';
 import { drawSigns } from './signs';
 import { isFirstVisit, Start } from './start';
+import { stock } from './stock';
 import { load, save } from './storage';
 import { StoryMode } from './story';
 import { Stuck } from './stuck';
@@ -226,5 +227,5 @@ askGamepads();
 // For trying things in the browser console, and for tests
 Object.assign(window, {
   game, flow, title, story, playMode, encounters: company.encounters,
-  everybody: () => roster.everybody(), nobody: () => roster.nobody(),
+  everybody: () => roster.everybody(), nobody: () => roster.nobody(), stock,
 });
