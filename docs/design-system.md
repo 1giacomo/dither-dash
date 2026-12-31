@@ -76,7 +76,7 @@ Gamepad buttons are made the same way, only their shape is the real one: round f
 |---|---|
 | In the level | `drawCap(g, 'Space', x, y, pressed)`, in level pixels |
 | In a line of pixel text | `drawCapText(g, 'Hold [Space] in the air', …)` |
-| A key that is held | `drawHold(g, 'another map', far, player, view)` in `src/game/hold.ts`: the key, what is coming, and blocks of gold that fill up |
+| A key that is held | `drawHold(g, cap, 'another map', far, player, view)` in `src/game/hold.ts`: the key, what is coming, and blocks of gold that fill up |
 | On the page | `capElement('Space')`, `capSentence('[F] makes them dance')`. `--cap` is the scale, 2 by default |
 
 - **Which cap to show:** ask `capsFor('jump')` in `src/game/controls.ts`. It knows what every key and button does, and whether a keyboard, an Xbox, PlayStation or Nintendo gamepad is in hand. A new control goes into its list `CONTROLS`, and the menu shows it by itself.

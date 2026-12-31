@@ -26,7 +26,7 @@ back later and your character sleeps where you left it.
 | ← → or Q E | In the menu: the character before, the next one |
 | R | Start again |
 | N | Shuffle: the same map with new pieces. Hold it for another map. Neither counts as a round. On the title: a new run |
-| H | Take the help that is offered after some falls. Again: more help |
+| H | Take the help that is offered after some falls. Again: more help. Hold it for no |
 | C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
 | F, G | Dance, and small gestures. Any movement ends them |
 | Tab | Debug mode |
@@ -41,8 +41,7 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Left or right button (X or B), any shoulder button | Run |
 | Top button (Y) | Start again |
 | Right on the D-pad | Shuffle, or hold it for another map. On the title: a new run |
-| Left on the D-pad | Take the help that is offered. Or play as whoever has just joined |
-| Up on the D-pad | Practice flag |
+| Left on the D-pad | Yes: take the help that is offered, or play as whoever has just joined. Hold it for no |
 | Right stick up, or any other way | Dance, small gestures |
 | LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |
