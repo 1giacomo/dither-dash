@@ -74,14 +74,15 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |
 | C | | practice flag: put it down, move it, or take it away when standing at it |
-| Enter | D-pad left. Held: no | play as whoever has just joined, while the card is there. It goes by itself |
+| Enter, when somebody or something was won | A | play as whoever has just joined, or go on with a new piece |
+| Esc, when somebody or something was won | B or Start | go on |
 | M | | sound off (kept free for the sounds) |
 | Q E or ← →, in the menu | LT RT, or left and right | character before, character after |
 | arrows, in the collection | stick or d-pad | choose |
 | Enter, in the collection | A | play as the chosen character |
 | Q E, in the collection | LT RT | characters, pieces |
 
-The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down does nothing.
+The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes to help, or no when it is held. Down does nothing.
 
 ## Collecting
 
@@ -101,6 +102,16 @@ A new character has to go into one collection, a new piece into `PIECES_TO_WIN` 
 ### Looking at them
 
 "Collection" in the menu shows both, as `docs/design-system.md` describes. Only collections one has somebody of are there. It opens at whatever came since the last time, or else where one left it: at the pieces, or at whoever one plays as. Pieces are only to look at. Esc or B leads back to the menu, Start straight on with the game.
+
+### The moment somebody or something is won
+
+The level enjoys the win for 0.9 seconds: whoever joins dances next to the flag, and a piece bursts into gold. Then the game stands still, and they are there as big as the window allows, with their collection below. `src/game/collection/moment.ts` has all of it, and `AT` in there says what comes when.
+
+- Two buttons for a character: play as them, or go on. One for a piece: go on. They come after 1.4 seconds, and no press counts before that, because whoever has just won may still be jumping. After 9 seconds the run goes on by itself.
+- The next level is built and arrives behind it meanwhile. The clock of the round stands still.
+- A character and a piece in the same round come one after the other.
+- When something else has begun before the 0.9 seconds are over, it comes at once, and never in the middle of a run.
+- Flow tells about a piece (`onPiece`), the encounters about a character (`onJoin`). `main.ts` passes both on.
 
 ### Meeting somebody new
 

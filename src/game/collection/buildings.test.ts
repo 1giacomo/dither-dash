@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CREATURES, STARTERS } from '../../characters';
 import { FIRST_PIECES, Stock } from '../stock';
 import { groupsOf, type Part } from './groups';
-import { unitFor } from '.';
+import { unitFor } from './sheet';
 import { house } from './house';
 import type { Look } from './look';
 import { Camera } from './plan';

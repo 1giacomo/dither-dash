@@ -160,7 +160,7 @@ export class Title {
       if (calm || time * 1.1 % 1 < 0.75) rimmed(g, `press any ${any}`, WIDTH / 2, y, COLOR.gold, 2);
       y += 18;
     }
-    const more: [Choice, string][] = asking && back ? [['new', `${inHand.pad === null ? again : `[${capsFor('answer')[0]}]`} yes`], ['play', `any other ${any}: on with round ${back.round}`]]
+    const more: [Choice, string][] = asking && back ? [['new', `${inHand.pad === null ? again : `[${capsFor('help')[0]}]`} yes`], ['play', `any other ${any}: on with round ${back.round}`]]
       : [...(back ? [['new', `${again} new run`] as [Choice, string]] : []), ['menu', `${menu} menu`]];
     const sizes = more.map(([, text]) => capTextSize(text)), high = Math.max(...sizes.map(s => s.h));
     const gap = 20, wide = sizes.reduce((sum, s) => sum + s.w, gap * (more.length - 1));

@@ -189,6 +189,18 @@ describe('the next level', () => {
       expect([stock.has(FAN), flow.loot.kept, kept.at(-1)]).toEqual([true, null, null]);
       expect([count('evolve'), count('generate')]).toEqual([0, 1]);
     });
+    it('says so once, for the big picture, and bursts where it was', () => {
+      const { game, flow } = withIt(3), won: string[] = [], bursts: unknown[] = [];
+      flow.onPiece = type => won.push(type);
+      vi.spyOn(flow.effects, 'gain').mockImplementation(at => { bursts.push(at); });
+      Object.assign(flow.loot, { at: { x: 77, y: 42 } });
+      game.win({ path: [] });
+      expect([won, bursts]).toEqual([[FAN], [{ x: 77, y: 42 }]]);
+      const again = withIt(2); // it is theirs already, so there is nothing with them
+      again.flow.onPiece = type => won.push(type);
+      again.game.win({ path: [] });
+      expect(won).toEqual([FAN]);
+    });
     it('comes along until then, on the same map, however long that takes', async () => {
       const { game, flow, kept } = withIt(1);
       for (const won of [2, 3]) {

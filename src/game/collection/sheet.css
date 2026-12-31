@@ -1,0 +1,7 @@
+/* A picture over the paused game and its veil. The canvas draws all of it, the buttons on top are only there to be pressed: sheet.ts puts them in their places. */
+.sheet { position: fixed; inset: 0; overflow: hidden; }
+.sheet:focus { outline: none; }
+.sheet canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+.sheet button { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+/* in the collection the pixels show who is chosen */
+.collection button:not([data-id="@back"]):focus-visible { outline: none; }

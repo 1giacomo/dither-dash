@@ -76,8 +76,17 @@ Everything one has collected, in place of the menu and over the same veil. Chara
 - **The building site** (`site.ts`, `works.ts`): the scaffold has a bay for every set, in the colors of the factory. What one has stands in front of a finished wall of bricks. What is missing is a plan on blue paper, over the slanted stripes that mean "still to come". A crane holds the chosen piece.
 - **Light:** only the room of the chosen one is lit, the others are dimmed with dithered night. A full collection has its name in gold, and a full bay has lamps.
 - **Everything is the real thing:** characters dance their own dance, pieces run in a small world of their own (`things.ts`). What is too big is drawn with every second or third pixel, never blended.
-- **Nothing reads pixels back.** Dithered rows in a canvas with `willReadFrequently` take a hundred times longer.
-- Real buttons lie over the picture for the mouse and for screen readers. A new character or piece needs its sentence in `about.ts`. The tests say so when one is missing.
+- **Nothing reads pixels back**, and nothing is drawn with an empty dither pattern (`ditherPattern` with an amount of 0; `ditherRect` takes care of that). After either of them the browser draws that canvas without the graphics card, and dithered rows take a hundred times longer.
+- Real buttons lie over the picture for the mouse and for screen readers (`sheet.ts`). A new character or piece needs its sentence in `about.ts`. The tests say so when one is missing.
+
+### When something is won (`moment.ts`)
+
+The biggest moment of the game, so it gets the whole window: a darker veil than the menu (0.94 instead of 0.78, small words lie right on it), and one character or piece on a strip of golden ground. It fills its dark shape pixel by pixel, sparks fly in its own color, and then it dances.
+
+- Below it, one after the other: its name in gold, its collection with everybody who is still missing as dark shapes, and the buttons. The new one blinks into its place, between four golden corners.
+- "New collection" and "Collection complete" are in `ink`, any other name of a collection in `dim`. A complete one gets golden sparks as well.
+- `placesOf` finds the sizes. Everything stays in whole pixels, from a phone to the widest screen.
+- With reduced motion it is there at once: nothing fills up, flies or blinks.
 
 ## Keys and buttons (`src/design/caps.ts`)
 

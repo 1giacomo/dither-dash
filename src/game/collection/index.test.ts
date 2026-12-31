@@ -1,51 +1,26 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STARTERS } from '../../characters';
 import type { PadPress } from '../../motion/gamepad';
 import { FIRST_PIECES } from '../stock';
-import { Collection, unitFor } from '.';
+import { Collection } from '.';
 import type { Part } from './groups';
+import { unitFor } from './sheet';
+import { fakePage } from './testing';
 
 /** Words in caps need a real canvas. Here nobody reads them. */
 vi.mock('../../design/caps', () => ({ capTextSize: () => ({ w: 20, h: 14 }), drawCapText: () => {} }));
 
-/** Just enough page: a canvas that takes every drawing, and buttons that can have the focus. */
-let focused: any = null;
-function element(kind: string): any {
-  const heard = new Map<string, ((e: any) => void)[]>(), children: any[] = [];
-  const el: any = {
-    kind, children, dataset: {}, style: {}, hidden: true, clientWidth: 1280, clientHeight: 760, width: 1, height: 1, parent: null,
-    append(child: any) { children.push(child); child.parent = el; }, remove() { el.parent.children.splice(el.parent.children.indexOf(el), 1); },
-    addEventListener(type: string, f: (e: any) => void) { heard.set(type, [...(heard.get(type) ?? []), f]); },
-    /** Like in a browser, whatever is around it hears it as well. */
-    say(type: string, e: any = {}) { e = { target: el, preventDefault() { e.prevented = true; }, ...e }; for (let at = el; at; at = at.parent) for (const f of at.heard(type)) f(e); return e; },
-    heard: (type: string) => heard.get(type) ?? [], click() { el.say('click'); }, focus() { focused = el; el.say('focusin'); },
-    getContext: () => (pen ??= new Proxy({ canvas: el, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), createPattern: () => ({}) } as any, { get: (all, name) => all[name] ?? (() => {}), set: () => true })),
-  };
-  let pen: any = null;
-  return el;
-}
-beforeEach(() => {
-  focused = null;
-  vi.stubGlobal('document', { createElement: element, get activeElement() { return focused; } });
-  vi.stubGlobal('devicePixelRatio', 1);
-  vi.stubGlobal('addEventListener', () => {});
-  vi.stubGlobal('requestAnimationFrame', () => 1);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-});
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function setup() {
-  const mine: Record<Part, string[]> = { people: STARTERS.map(c => c.id), pieces: [...FIRST_PIECES] }, box = element('div'), canvas = element('canvas'), log: string[] = [], state = { me: 'fib' };
-  const root = { innerHTML: '', querySelector: (s: string) => (s === 'canvas' ? canvas : box) };
-  const collection = new Collection(root as never, {
+  const { root, box, at, button, key } = fakePage(), mine: Record<Part, string[]> = { people: STARTERS.map(c => c.id), pieces: [...FIRST_PIECES] }, log: string[] = [], state = { me: 'fib' };
+  const collection = new Collection(root, {
     mine: part => mine[part], playing: () => state.me, onPlay: id => { state.me = id; log.push(`play ${id}`); }, calm: () => true, onBack: () => log.push('back'), onClose: () => log.push('close'),
   });
   mine.people.push('bug'); // joined while playing
   collection.show();
   const press = (...all: PadPress[]) => all.forEach(what => collection.press(what));
-  const key = (code: string, more = {}) => focused.say('keydown', { code, key: code, ...more });
-  const button = (id: string) => box.children.find((b: any) => b.dataset.id === id);
-  return { collection, box, log, state, mine, press, key, button, at: () => focused.dataset.id as string };
+  return { collection, box, log, state, mine, press, key, button, at };
 }
 
 describe('the collection on the screen', () => {

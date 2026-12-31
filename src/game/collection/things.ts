@@ -116,6 +116,17 @@ export function thingOf(part: Part, id: string): Thing {
 
 // ── Pictures of them ──────────────────────────────────────────────────────
 
+const pens = new Map<string, G>();
+/** What it looks like right now. Only good until the next one of the same size is painted. */
+export function paintedOf(t: Thing, view: View, how: How): G {
+  const size = `${t.w} ${t.h}`;
+  let pen = pens.get(size);
+  if (!pen) pens.set(size, pen = canvasOf(t.w, t.h));
+  pen.clearRect(0, 0, t.w, t.h);
+  t.draw(pen, view, how);
+  return pen;
+}
+
 const shapes = new Map<string, HTMLCanvasElement>();
 /** Only the shape, in one color. Painted once: it stands still. */
 export function shapeOf(t: Thing, color: string): HTMLCanvasElement {
@@ -138,11 +149,11 @@ const pictures = new Map<string, { g: G; at: number }>();
 let left = 0;
 /** A new picture of the screen begins. */
 export const newFrame = (): void => { left = AT_ONCE; };
-/** What it looks like while it just stands there. */
+/** What it looks like while it just stands there. Not everybody who shows it has the same clock. */
 export function pictureOf(t: Thing, view: View): HTMLCanvasElement {
   let p = pictures.get(t.id);
   if (!p) pictures.set(t.id, p = { g: canvasOf(t.w, t.h), at: -1 });
-  if (p.at < 0 || (view.time - p.at > AGAIN && !view.calm && left > 0)) {
+  if (p.at < 0 || (Math.abs(view.time - p.at) > AGAIN && !view.calm && left > 0)) {
     left--;
     p.at = view.time;
     p.g.clearRect(0, 0, t.w, t.h);

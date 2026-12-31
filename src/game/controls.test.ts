@@ -27,7 +27,7 @@ describe('the controls that are shown', () => {
   });
   it('has the d-pad up for building, left for yes and no, right for shuffling, and down for nothing', () => {
     const pad = (name: ControlName) => CONTROLS[name].pad.join();
-    expect([pad('build'), pad('help'), pad('answer'), pad('shuffle')]).toEqual(['up', 'west', 'west', 'east']);
+    expect([pad('build'), pad('help'), pad('shuffle')]).toEqual(['up', 'west', 'east']);
     for (const { pad } of Object.values(CONTROLS)) expect(pad).not.toContain('down');
   });
   it('puts the jump key into the hints of the power-ups', () => {

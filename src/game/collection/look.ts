@@ -1,12 +1,15 @@
 import type { View } from '../../core/types';
+import { capTextSize, drawCapText } from '../../design/caps';
 import { ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { drawText, textWidth } from '../../design/text';
+import { labels } from '../../motion/gamepad';
+import { inHand, padCap } from '../controls';
 import { MISSING } from './about';
 import type { Group, Part } from './groups';
 import type { Camera, Spot } from './plan';
-import { canvasOf, pictureOf, reachOf, shapeOf, type G, type How, type Thing } from './things';
+import { paintedOf, pictureOf, reachOf, shapeOf, type G, type How, type Thing } from './things';
 
 /** Everything a building has to know to be drawn. All in pixels of the picture. */
 export interface Scene {
@@ -68,11 +71,35 @@ export function drawWords(g: G, { chosen: t, has, part, w }: Scene, y: number): 
   lines.forEach((line, i) => drawText(g, line, x, y + 5 * size + 5 + i * LINE, COLOR.dim, 1, 'center'));
 }
 
+/** What to press, as it is called on what is in hand. */
+export function cap(what: 'ok' | 'back' | Part): string {
+  const { pad } = inHand;
+  if (pad === null) return `[${{ ok: 'Enter', back: 'Esc', people: 'Q', pieces: 'E' }[what]}]`;
+  return `[${padCap(what === 'people' ? 'l2' : what === 'pieces' ? 'r2' : what === 'ok' ? (labels(pad).ok === 'right' ? 'right' : 'bottom') : labels(pad).back === 'bottom' ? 'bottom' : 'right', pad)}]`;
+}
+/** Words and caps, with the middle at x. */
+export const drawHint = (g: G, text: string, x: number, y: number): void => drawCapText(g, text, Math.round(x), y, (t, tx, ty) => drawText(g, t, tx, ty, COLOR.dim), 'center');
+
+/** Rows for the line below, between two of its parts, and how high a cap is. */
+export const HINTS = 22;
+const APART = 14, CAP = 13;
+/** What the buttons do, on a plate of night in the middle. What has no id is only said. */
+export function drawHints(g: G, w: number, y: number, hints: readonly { id?: string; text: string }[]): Spot[] {
+  const sizes = hints.map(({ text }) => capTextSize(text)), all = sizes.reduce((sum, s) => sum + s.w, APART * (hints.length - 1));
+  let x = Math.round((w - all) / 2);
+  px(g, COLOR.night, x - 6, y + 2, all + 12, 17);
+  return hints.flatMap(({ id, text }, i): Spot[] => {
+    const { w: wide, h } = sizes[i]!, at = x;
+    drawHint(g, text, at + wide / 2, y + 4 + Math.max(0, (CAP - h) >> 1));
+    x += wide + APART;
+    return id ? [{ id, x: at - 4, y, w: wide + 8, h: HINTS }] : [];
+  });
+}
+
 // ── Things ────────────────────────────────────────────────────────────────
 
-const pens = new Map<string, G>();
 /** One of them with its feet at (x, y). Whoever is missing is a shape in the color `dark`. */
-export function drawThing(g: G, t: Thing, x: number, y: number, { view, chosen, has, how }: Scene, dark: string): void {
+export function drawThing(g: G, t: Thing, x: number, y: number, { view, chosen, has, how }: Pick<Scene, 'view' | 'chosen' | 'has' | 'how'>, dark: string): void {
   const left = Math.round(x - t.w / 2), top = Math.round(y - t.feet + reachOf(t).gap), main = t === chosen;
   if (!has(t.id)) {
     const shape = shapeOf(t, dark);
@@ -87,12 +114,7 @@ export function drawThing(g: G, t: Thing, x: number, y: number, { view, chosen, 
   }
   const doing = how(t.id);
   if (doing === 'idle' && !main) { g.drawImage(pictureOf(t, view), left, top); return; }
-  const size = `${t.w} ${t.h}`;
-  let pen = pens.get(size);
-  if (!pen) pens.set(size, pen = canvasOf(t.w, t.h));
-  pen.clearRect(0, 0, t.w, t.h);
-  t.draw(pen, view, doing === 'idle' ? 'dance' : doing);
-  g.drawImage(pen.canvas, left, top);
+  g.drawImage(paintedOf(t, view, doing === 'idle' ? 'dance' : doing).canvas, left, top);
 }
 
 /** Where nobody looks, the light is low. */

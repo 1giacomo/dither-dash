@@ -18,7 +18,6 @@ export const CONTROLS = {
   restart: { does: 'Start again', keys: ['R'], pad: ['top'] },
   shuffle: { does: 'Shuffle the pieces, hold for another map', keys: ['N'], pad: ['east'] },
   help: { does: 'Take the help that is offered, hold for no', keys: ['H'], pad: ['west'] },
-  answer: { does: 'Play as somebody who has just joined', keys: ['Enter'], pad: ['west'] },
   practice: { does: 'Practice flag, on and off', keys: ['C'], pad: [] },
   dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
   gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },
