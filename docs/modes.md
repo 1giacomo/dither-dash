@@ -80,6 +80,7 @@ Now and then somebody sleeps in the level. Touch them, and they ride on your bac
 
 - **How often** is all in `OFTEN` in `src/game/encounters/often.ts`: how early the first one comes, how many rounds lie between them (about 8), how rare each character is.
 - **When on a map**: rather late, when the level has become interesting. `chances` says how likely whoever is due really comes in the first round of a map, in the second and so on. The rounds they waited are taken off the next wait, so they are as many as before, only later.
+- **When the level changes** in the middle of a run, because of some help or because somebody builds, they stay, and so does the piece to win. Nobody has to tell them: they look at `game.level` themselves. When something stands in their place now, they move to another proven one, or sleep on right on top of it.
 - Only one of them at a time, and nobody is ever needed to win. Whoever was missed often comes again, and sooner.
 - They live **outside the simulation**: `Encounters` watches the `tick`, `status` and `level` events of the game and only draws. A level plays out the same way with and without them. Being carried weighs nothing.
 - Places for the sleeper are proven (`findPlace` in `src/generator/places.ts`): the solver gets there without a power-up, and from there to the flag. Where there is no such place, the next round gets a chance.
@@ -90,6 +91,7 @@ Now and then somebody sleeps in the level. Touch them, and they ride on your bac
 When four rounds are left on a map, a piece floats above the start, in a golden frame. Jump into it and it follows you. Win these four rounds without falling, and you may place it from then on. The fourth is the last round on that map: when a map stays for seven rounds, the piece appears in the fourth.
 
 - A fall loses it, and so do R, N, debug mode and a fall that leads back to the practice flag. It does not come again on that map, but often on one of the next.
+- When somebody builds in its place, it moves up or down a little, or stays on top. Rounds on such a level count like any others.
 - Whoever leaves it above the start and wins has left it behind. As long as nobody has taken it, a fall does nothing to it.
 - How many rounds a map stays is planned by the director when it comes, and corrected with every round (`left` in `src/generator/director.ts`). As soon as the piece is there, that is a promise (`hold`): four rounds more, however quick or slow they are, also when the engine finds nothing more to change. After a loss it is decided as always again.
 - A map that stays for less than four rounds brings none. Nor does a lesson, or a start without room above it.

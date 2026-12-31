@@ -81,12 +81,32 @@ describe('a piece to win', () => {
     const waiting = offered();
     expect([waiting.lose(), waiting.state]).toEqual([false, 'offered']);
   });
-  it('makes room when some help comes, and goes when there is none left', () => {
-    const l = offered();
-    l.changed({ ...free, pieces: [] });
+  it('moves over when somebody builds in its place, and stays right on top when there is no other one', () => {
+    const l = offered(), { col, row } = free.start, at = { ...l.spot }, feet = (row + 1) * 16;
+    // a block somewhere else is none of its business
+    l.look({ ...free, pieces: [...free.pieces, makePiece('block.single', 999, 30, 1)] });
+    expect(l.spot).toEqual(at);
+    // one right there, high enough to jump below it
+    const over = { ...free, pieces: [...free.pieces, makePiece('block.single', 999, col, row - 3)] };
+    l.look(over);
     expect(l.state).toBe('offered');
-    l.changed(shut(free));
-    expect(l.here).toBe(false);
+    expect(l.spot.y).toBeGreaterThan(at.y);
+    expect(feet - l.spot.y).toBeGreaterThan(20);
+    const low = { ...l.spot };
+    l.look(shut(free));
+    expect([l.state, l.spot]).toEqual(['offered', low]);
+    // and back again
+    l.look(free);
+    expect([l.state, place(free, l.spot)]).toEqual(['offered', { ...l.spot }]);
+  });
+  it('comes along although the level is another one in the middle of a try', () => {
+    const { l, w } = taken(), built = createWorld(shut(free));
+    l.won();
+    Object.assign(built.player, w.player, { x: w.player.x + 30 });
+    l.look(built.level);
+    for (let i = 0; i < 40; i++) l.follow(built);
+    expect(l.kept).toEqual({ type: FAN, won: 1 });
+    expect(Math.abs(l.spot.x - built.player.x)).toBeLessThan(35);
   });
   it('is one of those still to be won, rather a common one, and often the one that got away', () => {
     let i = 0;

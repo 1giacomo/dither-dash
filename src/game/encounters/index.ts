@@ -50,7 +50,10 @@ export class Encounters {
   private ready: Carry | null = null;
   private joined: { who: Creature; at: Vec; facing: 1 | -1; since: number } | null = null;
   private place: { at: Vec; level: Level } | null = null;
+  /** The level as it was looked at last, and the try with its time. */
+  private level: Level | null = null;
   private world: World | null = null;
+  private time = 0;
   /** The map with its seed, the rounds there have been on it, and whether this one is won. */
   private map = '';
   private round = 0;
@@ -58,12 +61,15 @@ export class Encounters {
   /** Somebody should come in this round. */
   private comes = false;
   private turn = 0;
+  /** The turn in which a place is being looked for right now. */
+  private looking = 0;
   private _on = true;
 
   constructor(private readonly game: Host, private readonly options: Options) {
     this.schedule = new Schedule(options.plan ?? {}, options.keep, options.random);
     game.overlay((g, view) => {
       if (game.mode !== 'play') return;
+      this.look(); // while somebody builds, nothing ticks
       if (this.joined) this.drawJoined(g, view); else if (!game.practising) this.current?.draw(g, view);
     });
     game.on('tick', world => this.tick(world));
@@ -77,6 +83,7 @@ export class Encounters {
     if (on === this._on) return;
     this._on = on;
     this.clear();
+    this.map = ''; // whatever is there now is the first round
     if (on && this.guest) void this.prepare();
   }
 
@@ -103,11 +110,26 @@ export class Encounters {
 
   /** Another level, or a changed one. */
   private arrived(): void {
+    this.level = this.game.level;
     this.clear();
     this.count();
     if (!this.on) return;
     this.arrange();
     if (this.guest) void this.prepare();
+  }
+
+  /**
+   * The level can change in the middle of a try without a word, when somebody
+   * builds. Whoever is there stays, and moves over if something stands in their
+   * place. If there is no other one, they sleep on right on top of it.
+   */
+  private look(): void {
+    const { level } = this.game, before = this.level;
+    if (level === before) return;
+    if (level.mapId !== before?.mapId || level.seed !== before.seed) { this.arrived(); return; }
+    this.level = level;
+    // whoever is looking for a place already looks again afterwards
+    if (this.on && this.guest && this.looking !== this.turn) void this.prepare();
   }
 
   /** Has another round begun, and is it one in which somebody comes? A fall, or some help, is still the same round. */
@@ -122,8 +144,12 @@ export class Encounters {
 
   private tick(world: World): void {
     if (this.game.mode !== 'play' || !this.on) return;
-    if (world !== this.world) {
-      this.world = world;
+    this.look();
+    // a world that goes on where the last one was is still the same try, only with other pieces in it
+    const again = world !== this.world && (!this.world || world.tick <= this.time);
+    this.world = world;
+    this.time = world.tick;
+    if (again) {
       this.joined = null;
       this.current?.restart();
       this.count();
@@ -176,19 +202,27 @@ export class Encounters {
     return !!this.guest;
   }
 
-  /** Finds a place in this level. Where there is none, the next round gets a chance. */
+  /** Finds a place in this level, the old one if it is still good. Where there is none, the next round gets a chance. */
   private async prepare(): Promise<void> {
-    const { guest, game: { level } } = this, turn = ++this.turn;
+    const { guest } = this, turn = ++this.turn;
     if (!guest) return;
-    const same = this.place && this.place.level.mapId === level.mapId && this.place.level.seed === level.seed ? this.place.at : undefined;
-    const place = await (this.options.find ?? placeAsync)(level, { seed: randomSeed(), after: LATE, ...(same ? { keep: same } : {}) }).catch(() => null);
-    if (turn !== this.turn) return; // the level has changed meanwhile
+    let level: Level, place: Vec | null;
+    this.looking = turn;
+    do {
+      level = this.level = this.game.level;
+      const same = this.place && this.place.level.mapId === level.mapId && this.place.level.seed === level.seed ? this.place.at : undefined;
+      place = await (this.options.find ?? placeAsync)(level, { seed: randomSeed(), after: LATE, ...(same ? { keep: same } : {}) }).catch(() => null);
+      if (turn !== this.turn) return; // another level has come, or another round
+    } while (level !== this.game.level); // somebody has gone on building meanwhile
+    this.looking = 0;
     if (!place) {
-      this.guest = null;
+      if (this.current) return;
+      this.ready = this.guest = null;
       this.comes = false;
       return;
     }
     this.place = { at: place, level };
+    if (this.current) { this.current.move(place); return; }
     this.ready = new Carry({ who: guest, level, place, explain: this.schedule.explains(EXPLAIN) });
   }
 

@@ -63,6 +63,7 @@ export class Flow {
       const playing = this.active && game.mode === 'play';
       if (playing) {
         if (this.twist?.kind === 'dark') drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
+        this.loot.look(game.level);
         if (!game.paused && !game.practising && this.loot.follow(game.world)) {
           this.say(`${WINS} rounds without falling`);
           this.remember();
@@ -98,7 +99,7 @@ export class Flow {
     this.lessons = [...run.lessons];
     this.loot.resume(run.piece ?? null);
     if (this.loot.kept) this.rounds.hold(WINS - this.loot.kept.won);
-    else this.bring(this.game.level, 'new');
+    else this.bring(this.game.level, true);
     this.dress(run.twist);
     this.roundStarted = this.game.time;
     this.remember();
@@ -168,12 +169,11 @@ export class Flow {
   }
 
   /** A round begins. There may be a piece to win, and then the level stays for exactly as long as that takes. */
-  private bring(level: Level, how: 'new' | 'harder' | 'easier'): void {
+  private bring(level: Level, fresh: boolean): void {
     const { loot, rounds } = this;
     rounds.expects(level);
     if (lessonOf(level.mapId)) loot.resume(null);
-    else if (how === 'easier') loot.changed(level);
-    else if (loot.arrive(level, how === 'new', rounds.left)) rounds.hold(WINS);
+    else if (loot.arrive(level, fresh, rounds.left)) rounds.hold(WINS);
     if (!loot.here) rounds.release();
   }
   /** It breaks, where it is. */
@@ -256,7 +256,6 @@ export class Flow {
     game.setLevel(way.level);
     this.own = false;
     this.rounds.chose(way.difficulty);
-    this.bring(way.level, 'easier');
     this.dress(way.twist);
     this.effects.arrive(changes(without, way.level).added, game.time);
     this.say(way.kind === 'none' ? 'Without help' : describeChange(without, way.level, 'easier'));
@@ -312,7 +311,7 @@ export class Flow {
     const lesson = !!lessonOf(level.mapId);
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
-    this.bring(level, same ? direction : 'new');
+    if (direction === 'harder') this.bring(level, !same);
     if (direction === 'harder') this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
     else if (this.twist?.kind === 'dark') this.dress(null); // help: the light is back on
     const now = this.game.time;

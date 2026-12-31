@@ -45,6 +45,8 @@ export class Loot {
   private wins = 0;
   private missed: string | null = null;
   private at: Vec = { x: 0, y: 0 };
+  /** The level it waits in. */
+  private level: Level | null = null;
   private picture: { type: string; canvas: HTMLCanvasElement; paint(view: View): void } | null = null;
 
   constructor(private readonly from: { missing(): readonly string[] } = stock, private readonly random: () => number = Math.random) {}
@@ -81,10 +83,19 @@ export class Loot {
     this.type = type;
     this.wins = 0;
     this.at = at;
+    this.level = level;
     return true;
   }
-  /** The same round, but the level looks different now: there was some help. */
-  changed(level: Level): void { if (this.state === 'offered' && !this.offer(level)) this.gone(); }
+  /**
+   * Once for each picture, also while everything stands still. The level may
+   * look different now: there was some help, or somebody builds. When something
+   * stands in its place it moves over, or stays right on top of that.
+   */
+  look(level: Level): void {
+    if (this.state !== 'offered' || level === this.level) return;
+    this.level = level;
+    this.at = place(level, this.at) ?? this.at;
+  }
 
   /** A round is won. Returns the piece that is yours now. Whoever left it behind won't see it again on this map. */
   won(): string | null {
@@ -165,11 +176,11 @@ function picture(type: string): { canvas: HTMLCanvasElement; paint(view: View): 
   return { canvas, paint(view) { draw(view, last === null || view.calm ? 0 : ticksIn(Math.max(0, view.time - last))); last = view.time; } };
 }
 
-/** Above the start, where nothing is in the way and one jump is enough. Null: there is no such place. */
-export function place(level: Level): Vec | null {
+/** Above the start, where nothing is in the way and one jump is enough. Null: there is no such place. `keep`: rather where it is. */
+export function place(level: Level, keep?: Vec): Vec | null {
   const { x, y } = standIn(level.start), feet = y + PLAYER_H, cx = x + PLAYER_W / 2;
   const solid: Rect[] = [...mapColliders(mapById(level.mapId)), ...level.pieces.flatMap(occupied)];
-  for (const up of HEIGHTS) {
+  for (const up of keep ? [feet - keep.y, ...HEIGHTS] : HEIGHTS) {
     // the whole way up has to be free, not only the place itself
     const way = { x: x - 2, y: feet - up - TILE / 2, w: PLAYER_W + 4, h: up + TILE / 2 - 1 };
     if (way.y > 4 && !solid.some(s => overlaps(s, way))) return { x: cx, y: feet - up };

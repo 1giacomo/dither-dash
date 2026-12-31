@@ -33,24 +33,27 @@ export class Carry {
   private tick = 0;
   private since = 0;
   private player: Readonly<PlayerState> | null = null;
+  private place: Vec;
 
-  constructor(private readonly setting: Setting) { this.who = setting.who; }
+  constructor(private readonly setting: Setting) { this.who = setting.who; this.place = setting.place; }
 
   /** A try begins. */
   restart(): void { this.near = false; this.tick = 0; this.player = null; }
+  /** Something stands where they slept. On the player's back they stay: this is where a fall puts them. */
+  move(place: Vec): void { this.place = place; }
 
   /** Once per tick, after the simulation. `tick` counts from the start of the try. */
   step(player: Readonly<PlayerState>, tick: number): void {
     this.tick = tick;
     this.player = player;
-    const { x, y } = this.setting.place;
+    const { x, y } = this.place;
     if (this.near || player.dead || !overlaps(playerRect(player), { x, y, w: PLAYER_W, h: PLAYER_H })) return;
     this.near = true;
     this.since = tick;
   }
 
   draw(g: CanvasRenderingContext2D, view: View): void {
-    const { who, near, player, setting: { place, level, explain } } = this;
+    const { who, near, player, place, setting: { level, explain } } = this;
     if (!near || !player || player.dead) {
       drawAsleep(g, who, place, level.start.col * TILE < place.x ? -1 : 1);
       drawSnores(g, place.x + PLAYER_W + 1, place.y - 5, view);

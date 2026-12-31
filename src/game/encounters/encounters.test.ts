@@ -24,6 +24,11 @@ class Host {
   tell(type: keyof GameEvents, v: unknown) { this.heard.get(type)?.forEach(f => f(v)); }
   restart() { this.world = createWorld(this.level); this.say('playing'); }
   say(status: Status) { if (status === this.status) return; this.status = status; this.tell('status', status); }
+  /** Somebody builds: another version of the level, and nobody is told. `anew`: in another world, which goes on where this one is. */
+  swap(level: Level, anew = false) {
+    this.level = level;
+    if (anew) { const { tick, time, player } = this.world; this.world = Object.assign(createWorld(level), { tick, time, player }); }
+  }
   load(level: Level) { this.level = level; this.restart(); this.tell('level', level); }
   /** One tick, with the player held at a place. */
   tick(n = 1, at?: Vec) {
@@ -100,6 +105,62 @@ describe('carrying somebody home', () => {
     await settle(); host.tick(1, AWAY);
     expect(met.now?.here).toBe(true);
     expect(seen).toEqual([undefined, SPOT, undefined]);
+  });
+});
+
+describe('building in the middle of a run', () => {
+  const OTHER = { x: 320, y: 90 }, built = (n: number): Level => ({ ...LEVEL, pieces: [makePiece('block.single', n, 12, 9 - n)] });
+  it('they move over when their place is taken, without a word from the game', async () => {
+    let at: Vec = SPOT;
+    const { host, met, joined } = await meeting({ find: async () => at });
+    at = OTHER;
+    host.swap(built(1));
+    host.draw(); // nothing ticks while somebody builds, it is only drawn
+    await settle();
+    expect(met.now).toEqual({ who: 'bug', here: true });
+    host.tick(1, SPOT); host.tick(1, AWAY); host.end(true);
+    expect(joined, 'nobody is there any more').toEqual([]);
+    const second = await meeting({ find: async () => at });
+    at = SPOT;
+    second.host.swap(built(1), true);
+    second.host.tick(1, AWAY); await settle(); second.host.tick(1, SPOT); second.host.end(true);
+    expect(second.joined).toEqual(['bug']);
+  });
+  it('they stay where they are when there is no other place', async () => {
+    let at: Vec | null = SPOT;
+    const { host, met, joined } = await meeting({ find: async () => at });
+    at = null;
+    host.swap(built(1)); host.tick(1, AWAY); await settle();
+    expect(met.now?.here).toBe(true);
+    expect(host.draw()).toBeGreaterThan(20);
+    host.tick(1, SPOT); host.end(true);
+    expect(joined).toEqual(['bug']);
+  });
+  it('whoever is on the back stays there, also in another world that goes on, and a fall puts them to the new place', async () => {
+    for (const anew of [false, true]) {
+      let at: Vec = SPOT;
+      const { host, joined, plan } = await meeting({ find: async () => at });
+      host.tick(20, AWAY); host.tick(1, SPOT); host.tick(5, AWAY);
+      at = OTHER;
+      host.swap(built(1), anew); host.tick(5, AWAY); await settle();
+      host.end(false); host.restart(); host.tick(1, SPOT); host.tick(1, OTHER); host.tick(5, AWAY);
+      host.swap(built(2), anew); host.tick(5, AWAY);
+      host.end(true);
+      expect([joined, plan().missed]).toEqual([['bug'], undefined]);
+    }
+  });
+  it('is still one round, counts like any other, and looks for one place at a time', async () => {
+    const asked: Level[] = [], found: ((at: Vec) => void)[] = [];
+    const { host, met, joined } = setup({ plan: { wait: 0 }, random: () => 0, find: level => { asked.push(level); return new Promise(done => found.push(done)); } });
+    host.load(LEVEL); host.tick(1, AWAY);
+    for (const n of [1, 2, 3]) { host.swap(built(n)); host.draw(); host.tick(1, AWAY); }
+    expect(asked).toEqual([LEVEL]);
+    found[0]!(SPOT); await settle();
+    expect(asked, 'only the newest version is worth another look').toEqual([LEVEL, built(3)]);
+    found[1]!(OTHER); await settle(); host.tick(1, AWAY);
+    expect(met.now).toMatchObject({ here: true });
+    host.tick(1, OTHER); host.end(true);
+    expect(joined).toHaveLength(1);
   });
 });
 

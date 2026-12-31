@@ -158,6 +158,12 @@ describe('the next level', () => {
       game.win({ path: [] });
       expect([stock.has(FAN), asked.at(-1)!.what]).toEqual([true, 'generate']);
     });
+    it('is won on a level that somebody has built in meanwhile, like on any other', () => {
+      const { game, flow } = withIt(3);
+      game.level = spikes(20); // without a word
+      game.win({ path: [] });
+      expect([stock.has(FAN), flow.rounds.round, asked.at(-1)!.what]).toEqual([true, 10, 'generate']);
+    });
     it('keeps the level although nothing in it can be changed any more', async () => {
       const { game, flow } = withIt(1), now = game.level;
       game.win({ path: [] });
