@@ -13,7 +13,6 @@ import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, SHIELD, SLOW } from './
 export const POWER = {
   rise: 125,            // px/s, how fast the jetpack climbs
   thrust: 1500,         // px/s², how quickly it gets there
-  ceiling: 8,           // px, it goes no higher than this
   glide: 50,            // px/s, falling with the glider
   brake: 2600,          // px/s², how quickly it catches the player
   dash: 340,            // px/s
@@ -128,15 +127,14 @@ export function usePower(w: World, input: InputFrame, colliders: readonly Collid
       if (!input.jump || p.grounded) p.powerOn = false;
       if (!p.powerOn) break;
       if (p.power === JETPACK) {
-        const rise = p.y < POWER.ceiling ? 0 : POWER.rise; // hovers at the top, where one can still be seen
         // A jump that is still faster goes first, and so does a leap from wall to wall. Then the one
         // turns into the other without a jolt, and whoever lets go before that has burned nothing
-        if (p.leap || p.vy + T.gravity * STEP < -rise) break;
+        if (p.leap || p.vy + T.gravity * STEP < -POWER.rise) break;
         if (p.jumping) { // it takes over now: from here on letting go cuts nothing short
           p.jumping = false;
           events.push({ type: 'power', what: 'use', power: JETPACK, x: p.x, y: p.y });
         }
-        force.y += towards(p, Math.max(-rise, p.vy - POWER.thrust * STEP), true);
+        force.y += towards(p, Math.max(-POWER.rise, p.vy - POWER.thrust * STEP), true);
       } else {
         if (p.vy <= POWER.glide / 2) break; // nothing to hold up yet
         force.y += towards(p, p.vy > POWER.glide ? Math.max(POWER.glide, p.vy - POWER.brake * STEP) : Math.min(POWER.glide, p.vy + T.gravity * STEP), true);
@@ -197,7 +195,7 @@ export function usePower(w: World, input: InputFrame, colliders: readonly Collid
 
 /**
  * After the player moved. Whoever jumps with a jetpack on their back and keeps holding goes on into
- * climbing. Only a jump that began with it: one that is under way when it is picked up stays the jump it was.
+ * climbing. Whoever gets one in mid-air with jump held doesn't have to press again: see `pickUps`.
  */
 export function ignite(p: PlayerState, events: readonly SimEvent[]): void {
   if (p.power === JETPACK && events.some(e => e.type === 'jump' || e.type === 'walljump')) p.powerOn = true;
@@ -221,6 +219,7 @@ export function pickUps(w: World, events: SimEvent[]): void {
     if (!rt.def.pickUp) continue;
     const r = rt.def.reach(rt.piece);
     if (p.x < r.x + r.w && p.x + PLAYER_W > r.x && p.y < r.y + r.h && p.y + PLAYER_H > r.y && rt.def.pickUp(rt, p)) {
+      if (p.power === JETPACK && p.jumpHeld && !p.grounded) p.powerOn = true;
       events.push({ type: 'power', what: 'get', power: p.power, x: p.x, y: p.y });
     }
   }

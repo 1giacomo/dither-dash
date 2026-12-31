@@ -3,8 +3,10 @@ import { PLAYER_H, PLAYER_W } from '../../core/constants';
 import type { View } from '../../core/types';
 import type { Creature } from '../../characters/creature';
 import { drawDanceOf } from '../../characters/dance';
+import { capElement } from '../../design/caps';
 import { COLOR } from '../../design/palette';
 import { SUNSET, withTheme } from '../../design/theme';
+import { capsFor } from '../controls';
 
 /** Seconds it stays when nobody takes it up. Doesn't count while the game stands still. */
 export const STAYS = 9;
@@ -37,7 +39,7 @@ export class Card {
       <div class="joined" hidden>
         <canvas width="${W}" height="${H}" aria-hidden="true"></canvas>
         <p role="status"></p>
-        <button class="button" type="button" tabindex="-1"><span></span> <kbd></kbd></button>
+        <button class="button" type="button" tabindex="-1"><span></span> <i></i></button>
       </div>`;
     this.box = root.querySelector('.joined')!;
     this.g = root.querySelector('canvas')!.getContext('2d')!;
@@ -53,7 +55,7 @@ export class Card {
   /** Shows the key, or the button of the gamepad with this name. */
   help(pad: string | null): void {
     this.pad = pad;
-    this.box.querySelector('kbd')!.textContent = pad === null ? 'Enter' : 'D-pad left';
+    this.box.querySelector('i')!.replaceChildren(capElement(capsFor('answer', pad)[0]!));
   }
 
   show(who: Creature): void {
