@@ -77,7 +77,7 @@ describe('the title', () => {
   it('lets somebody in mid-air land first, unless they steer', () => {
     for (const steer of [false, true]) {
       const { game, title } = open();
-      while (game.world.player.grounded || game.world.tick < 5 || game.world.player.y > 180) game.tick();
+      while (game.world.player.grounded || game.world.tick < 5 || game.world.player.vy < 0) game.tick();
       title.take();
       if (steer) game.held = { ...NONE, left: true };
       game.tick(1);

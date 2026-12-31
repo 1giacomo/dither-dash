@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { InputFrame, Level, Piece, SimEvent, World } from '../core/types';
+import { mapById } from '../maps';
 import { makePiece } from '../pieces';
 import { cloneWorld, createWorld, stepWorld } from '../sim/world';
 import type { GameEvents } from './api';
 import { isPractice, momentOf, Practice, type Stage } from './practice';
 
 const keys = (over: Partial<InputFrame> = {}): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
-const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row), ...extra });
-/** First light: ground on the left with its top at row 13, up to column 2. */
+/** First light: ground on the left, up to column 2. Rows count from here: its top is at 13. */
+const TOP = mapById('first-light').starts[0]!.row - 12;
+const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row + TOP), ...extra });
 const level = (...pieces: Piece[]): Level => ({
-  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 }, goal: { col: 30, row: 12 }, pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })),
+  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 + TOP }, goal: { col: 30, row: 12 + TOP }, pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })),
 });
 
 /** What the game does with a flag, without a screen. */
@@ -96,7 +98,7 @@ describe('the practice flag', () => {
     jumping.play(8, keys({ jump: true }));
     expect(pressFlag(jumping)).toBe('No safe place');
     const crumbling = game(at('platform.crumble', 1, 10, { cols: 3 }));
-    crumbling.world.player.y = 10 * 16 - 14; crumbling.world.player.vy = 0;
+    crumbling.world.player.y = (10 + TOP) * 16 - 14; crumbling.world.player.vy = 0;
     crumbling.play(3);
     expect(crumbling.world.player.grounded).toBe(true);
     expect(momentOf(crumbling.world)).toBeNull();
@@ -115,7 +117,7 @@ describe('the practice flag', () => {
   });
   it('is fine on a platform that moves', () => {
     const g = game(at('platform.moving', 1, 10, { cols: 3 }));
-    g.world.player.y = 10 * 16 - 14; g.world.player.vy = 0;
+    g.world.player.y = (10 + TOP) * 16 - 14; g.world.player.vy = 0;
     g.play(20);
     const piece = g.world.player.groundPiece;
     expect(piece).toBe(1);

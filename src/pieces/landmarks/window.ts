@@ -41,7 +41,7 @@ export const windows: PieceDef<State> = {
     { key: 'across', label: 'Dragged across', min: -20, max: 20, step: 1, default: 8, unit: 'tiles' },
     { key: 'up', label: 'Dragged up', min: -10, max: 12, step: 1, default: 5, unit: 'tiles' },
     { key: 'speed', label: 'Speed', min: 2, max: 8, step: 0.5, default: 5.5, unit: 'tiles/s' },
-    { key: 'copies', label: 'Copies', min: 1, max: 12, step: 1, default: 8 },
+    { key: 'copies', label: 'Copies', min: 1, max: 14, step: 1, default: 8 },
     { key: 'stay', label: 'A copy stays for', min: 1, max: 6, step: 0.25, default: 3, unit: 's' },
     { key: 'rest', label: 'Waits for', min: 0.5, max: 4, step: 0.25, default: 1.25, unit: 's' },
   ],

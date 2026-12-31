@@ -17,6 +17,22 @@ Later the whole level is searched for ways that do without a tool. They get clos
 
 A portal is never decoration. One that is not the way on is left out (`dropDoors`), and one that is the only tool is rare (`ALONE`).
 
+## Filling a level
+
+One way through takes up a part of a level only. When it stands, `fill.ts` looks at the level in squares of 6 × 6 tiles:
+
+1. An empty square that is not too far out of the way gets something to stand on, one jump away from what is there already. So other ways come up.
+2. Some of them get something to look out for.
+3. The way that was there has to work as before. When a new one is less than 0.8 times as long, its steps go again. A trick that takes several pieces has to stay the only way: where it does not, only the hazards stay.
+
+A new level has 14 to 20 pieces with that (`enoughOf` in `generate.ts`), wherever there is room.
+
+## Maps made of parts
+
+Six maps come in more than one shape (`src/maps/shapes.ts`): Sugar rush with two, three or four fountains and cakes of all heights, Happy trees with other trees, Cloud nine with one balloon or two, and most of them also the other way round. `generate` picks one with the seed of the level. The second other shape of a map is called `sugar-rush/2`, and `mapById` knows it. `worldOf` says which map it belongs to.
+
+A function per map puts its parts together from a number. Not every number makes a good map: the list `good` has those that were looked at and that pass the tests every map has to pass (`shapes-*.test.ts`). To get another one, try numbers, add one to `good`, and run these tests. Put it at the end: levels that are stored know their shape by its place in the list.
+
 ## Playing against the player
 
 - `habits.ts` remembers how the player got through. The same way twice is a habit. A way much shorter than the one the engine had in mind is a shortcut.
@@ -76,4 +92,4 @@ All of this is only a head start. A proof counts when the real physics confirm i
 
 ## Speed
 
-Building takes about a second, at worst about three. `BUDGET` in `generate.ts` limits how many combinations are tried. The next map is built ahead while you play, in a worker of its own (`generateAhead`).
+Building takes one or two seconds, at worst about four. `BUDGET` in `generate.ts` limits how many combinations are tried. The next map is built ahead while you play, in a worker of its own (`generateAhead`).

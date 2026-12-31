@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAPS } from '../maps';
 import { createWorld, stepWorld } from '../sim/world';
 import { evolve, generate, solve } from './index';
+import { HEIGHT, WIDTH } from '../core/constants';
 import type { Level } from '../core/types';
 import { faults } from './testing';
 import { canClimb, climbs } from './walls';
@@ -32,7 +33,7 @@ export function checkLevels(difficulty: number, seeds: number, part = 0, of = 1)
         const level = generate({ map, seed, difficulty });
         expectGood(level);
         if (canClimb && !climbs(difficulty)) expect(solve(level, { walls: false }).solved, `seed ${seed} asks for a wall jump`).toBe(true);
-        const harder = evolve(level, 'harder', seed), easier = evolve(level, 'easier', seed, { deaths: [{ x: 250, y: 290 }] });
+        const harder = evolve(level, 'harder', seed), easier = evolve(level, 'easier', seed, { deaths: [{ x: WIDTH * 0.45, y: HEIGHT - 20 }] });
         expectGood(harder);
         expectGood(easier);
         if (seed > 1) continue;

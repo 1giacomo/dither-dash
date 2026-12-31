@@ -1,7 +1,7 @@
 import { randomSeed } from '../core/rng';
 import type { Level, SimEvent, Vec } from '../core/types';
 import { evolveAhead, evolveAsync, generateAhead, generateAsync } from '../generator';
-import { MAPS, mapById } from '../maps';
+import { MAPS, mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { capsFor, inHand } from './controls';
 import { drawDark } from './dark';
@@ -261,7 +261,7 @@ export class Flow {
     return fits ? ahead.level.catch(() => this.build(difficulty)) : this.build(difficulty);
   }
   private build(difficulty: number, make = generateAsync): Promise<Level> {
-    const others = MAPS.filter(m => m.id !== this.game.level.mapId);
+    const others = MAPS.filter(m => m.id !== worldOf(this.game.level.mapId));
     const map = this.mapId ? mapById(this.mapId) : others[Math.floor(Math.random() * others.length)] ?? MAPS[0]!;
     return make({ map, seed: randomSeed(), difficulty });
   }

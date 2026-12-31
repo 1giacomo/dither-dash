@@ -56,16 +56,16 @@ export function pictureOf({ id, level }: Stage): HTMLCanvasElement {
 const MIX = 40;
 const lands = new Map<string, HTMLCanvasElement>();
 /** The world's own backdrop. It begins a little before its place and lets the one before shine through there. */
-function landOf(map: MapDef, w: number): HTMLCanvasElement {
-  const key = `${map.id}/${w}`;
+function landOf(map: MapDef, w: number, bottom: number): HTMLCanvasElement {
+  const h = Math.ceil(bottom / TILE) * TILE, key = `${map.id}/${w}/${h}`, area = { x: 0, y: 0, w: WIDTH, h };
   let done = lands.get(key);
   if (done) return done;
-  const g = canvas(w + MIX, HEIGHT), whole = canvas(WIDTH, HEIGHT);
-  withTheme(map.theme, () => { map.backdrop(whole); map.scene?.(whole, { time: 2, calm: true }); });
+  const g = canvas(w + MIX, h), whole = canvas(WIDTH, h);
+  withTheme(map.theme, () => { map.backdrop(whole, area); map.scene?.(whole, { time: 2, calm: true }, area); });
   // the middle of the picture, and again from its start when the world is wider than the screen
   const from = Math.max(0, Math.round((WIDTH - w - MIX) / 2));
   for (let x = -from; x < w + MIX; x += WIDTH) g.drawImage(whole.canvas, x, 0);
-  for (let x = 0; x < MIX; x++) for (let y = 0; y < HEIGHT; y++) if (bayer(x & 7, y & 7) > (x + 0.5) / MIX) g.clearRect(x, y, 1, 1);
+  for (let x = 0; x < MIX; x++) for (let y = 0; y < h; y++) if (bayer(x & 7, y & 7) > (x + 0.5) / MIX) g.clearRect(x, y, 1, 1);
   lands.set(key, done = g.canvas);
   return done;
 }
@@ -95,6 +95,9 @@ export const LEAF = { x: WIDTH - 45, y: 8, w: 36, h: 40 };
 const STRIP = { h: 15 }, PANEL = { h: 31 };
 
 /** Gold: nobody is faster than you. */
+/** In a tall window everything moves down a little, so that it stays in the middle. */
+const lowered = (bottom: number): number => Math.round((bottom - HEIGHT) * 0.45);
+
 const isRecord = (run: Run | null, best: Best): boolean => !!run && best.who === 'You';
 
 /** Where the dots of the strip are: one for each level, with a gap between worlds. */
@@ -105,11 +108,13 @@ export function stripOf({ places }: Journey): { x: number; w: number }[] {
 }
 
 export function drawBoard(g: CanvasRenderingContext2D, b: BoardPicture, view: View): void {
-  const { journey, walker, camera, states } = b, left = Math.round(camera);
+  const { journey, walker, camera, states } = b, { bottom = HEIGHT } = view, left = Math.round(camera);
   g.fillStyle = COLOR.night;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
+  g.fillRect(0, 0, WIDTH, bottom);
   const seen = (x: number, w: number) => x + w > left && x < left + WIDTH;
-  journey.lands.forEach((land, i) => { if (seen(land.x - MIX, land.w + MIX)) drawLand(g, land, i, left); });
+  journey.lands.forEach((land, i) => { if (seen(land.x - MIX, land.w + MIX)) drawLand(g, land, i, left, bottom); });
+  g.save();
+  g.translate(0, lowered(bottom));
   // the way first, so that it runs behind the pictures
   journey.places.forEach((p, i) => {
     const next = journey.places[i + 1];
@@ -118,16 +123,17 @@ export function drawBoard(g: CanvasRenderingContext2D, b: BoardPicture, view: Vi
   journey.places.forEach((p, i) => { if (seen(p.box.x - 8, p.box.w + 16)) drawPlace(g, p, states[i]!, left, i === walker.goal && !b.onToday, view); });
   setTheme(mapById(journey.places[walker.at]!.stage.level.mapId).theme);
   drawWalker(g, b, left, view);
+  g.restore();
   drawToday(g, b.today, b.onToday, view);
   drawTitle(g, b);
-  drawInfo(g, b);
-  drawStrip(g, b, view);
+  drawInfo(g, b, bottom);
+  drawStrip(g, b, view, bottom);
 }
 
-function drawLand(g: CanvasRenderingContext2D, land: Land, index: number, left: number): void {
-  const map = mapById(land.world.mapId), picture = landOf(map, land.w);
+function drawLand(g: CanvasRenderingContext2D, land: Land, index: number, left: number, bottom: number): void {
+  const map = mapById(land.world.mapId), picture = landOf(map, land.w, bottom);
   // nothing lies before the first one
-  if (!index) g.drawImage(picture, MIX, 0, land.w, HEIGHT, land.x - left, 0, land.w, HEIGHT);
+  if (!index) g.drawImage(picture, MIX, 0, land.w, picture.height, land.x - left, 0, land.w, picture.height);
   else g.drawImage(picture, land.x - MIX - left, 0);
 }
 
@@ -206,10 +212,10 @@ function drawTitle(g: CanvasRenderingContext2D, { journey, walker, states }: Boa
 }
 
 /** What waits here: the name, your best time, and the best there is. */
-function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture): void {
+function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture, bottom: number): void {
   const i = b.walker.goal, place = b.journey.places[i]!, { today } = b;
   const stage = b.onToday ? today.stage : place.stage, { run, open, best } = b.onToday ? { run: today.run, open: true, best: today.best } : b.states[i]!;
-  const y = HEIGHT - STRIP.h - PANEL.h, name = b.onToday ? 'The level of the day' : place.stage.name;
+  const y = bottom - STRIP.h - PANEL.h, name = b.onToday ? 'The level of the day' : place.stage.name;
   g.fillStyle = COLOR.night; g.fillRect(0, y, WIDTH, PANEL.h);
   g.fillStyle = COLOR.line; g.fillRect(0, y, WIDTH, 1);
   drawText(g, name, 12, y + 7, open ? COLOR.ink : COLOR.dim, 2);
@@ -222,8 +228,8 @@ function drawInfo(g: CanvasRenderingContext2D, b: BoardPicture): void {
 }
 
 /** All levels as a row of dots. It slowly turns gold. */
-function drawStrip(g: CanvasRenderingContext2D, { journey, walker, states }: BoardPicture, view: View): void {
-  const y = HEIGHT - STRIP.h, dots = stripOf(journey);
+function drawStrip(g: CanvasRenderingContext2D, { journey, walker, states }: BoardPicture, view: View, bottom: number): void {
+  const y = bottom - STRIP.h, dots = stripOf(journey);
   g.fillStyle = COLOR.night; g.fillRect(0, y, WIDTH, STRIP.h);
   journey.places.forEach((_, i) => {
     const { run, open } = states[i]!, gold = isRecord(run, states[i]!.best), { x, w } = dots[i]!, here = i === walker.at;
@@ -239,14 +245,14 @@ export const cameraFor = ({ places, w }: Journey, at: number): number => {
   return w <= WIDTH ? Math.round((w - WIDTH) / 2) : Math.max(0, Math.min(w - WIDTH, r.x + r.w / 2 - WIDTH / 2));
 };
 
-/** Which place is at this spot of the screen? −1 = none. */
-export function placeAt({ places }: Journey, camera: number, x: number, y: number): number {
-  const wx = x + Math.round(camera);
-  return places.findIndex(({ box: r }) => wx >= r.x - 4 && wx < r.x + r.w + 4 && y >= r.y - TILE && y < r.y + r.h + 10);
+/** Which place is at this spot of the picture? −1 = none. */
+export function placeAt({ places }: Journey, camera: number, x: number, y: number, bottom = HEIGHT): number {
+  const wx = x + Math.round(camera), wy = y - lowered(bottom);
+  return places.findIndex(({ box: r }) => wx >= r.x - 4 && wx < r.x + r.w + 4 && wy >= r.y - TILE && wy < r.y + r.h + 10);
 }
 /** The same for the strip at the bottom. */
-export function dotAt(journey: Journey, x: number, y: number): number {
-  if (y < HEIGHT - STRIP.h) return -1;
+export function dotAt(journey: Journey, x: number, y: number, bottom = HEIGHT): number {
+  if (y < bottom - STRIP.h) return -1;
   return stripOf(journey).findIndex(d => x >= d.x - 1 && x < d.x + d.w);
 }
 export const onLeaf = (x: number, y: number): boolean => x >= LEAF.x - 4 && x < LEAF.x + LEAF.w + 4 && y >= LEAF.y - 4 && y < LEAF.y + LEAF.h + 4;

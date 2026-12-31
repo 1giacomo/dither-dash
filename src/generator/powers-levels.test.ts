@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Rng } from '../core/rng';
-import { mapById } from '../maps';
+import { mapById, worldOf } from '../maps';
 import { Board } from './board';
 import { winningRuns } from './generate';
 import { evolve, generate, solve } from './index';
@@ -30,7 +30,7 @@ describe('power-ups in generated levels', () => {
     }
   });
   it('the same seed gives the same level', () => {
-    for (const l of withOne.slice(0, 5)) expect(generate({ map: mapById(l.mapId), seed: l.seed, difficulty: l.difficulty })).toEqual(l);
+    for (const l of withOne.slice(0, 5)) expect(generate({ map: mapById(worldOf(l.mapId)), seed: l.seed, difficulty: l.difficulty })).toEqual(l);
   });
   it('making them harder or easier keeps them beatable without', () => {
     for (const l of withOne.slice(0, 6)) for (const way of ['harder', 'easier'] as const) {

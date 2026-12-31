@@ -2,10 +2,12 @@ import { PLAYER_H, PLAYER_W } from '../core/constants';
 import { overlaps } from '../core/geometry';
 import { Rng } from '../core/rng';
 import type { GenerateOptions, InputFrame, Level, MapDef, Piece, PieceDef, Tile, Vec } from '../core/types';
+import { allShapes } from '../maps';
 import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { isBarrier, plug } from './block';
-import { offerIce } from './ice';
+import { fill } from './fill';
+import { offerIce, type Shortcut } from './ice';
 import { addPowers } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
@@ -20,7 +22,7 @@ export const safety = (difficulty: number): number => Math.round(4 - 3 * difficu
 /** What every proof of a level has to respect. */
 export const care = (difficulty: number): { margin: number; walls: boolean } => ({ margin: safety(difficulty), walls: climbs(difficulty) });
 /** The same for the last check. What is solved within this is also solved with the solver's usual, bigger limit. */
-const FINAL_STATES = 5000;
+const FINAL_STATES = 7200;
 
 /**
  * The last word on a level: beaten from nothing, by the solver as debug mode uses it, and gentle ones without wall jumps too.
@@ -37,9 +39,11 @@ export function winningRuns(level: Level, walls = climbs(level.difficulty)): Inp
 }
 export const beatable = (level: Level, walls?: boolean): boolean => !!winningRuns(level, walls);
 /** How much danger a level may hold. */
-const allowance = (difficulty: number): number => 0.25 + 3.4 * difficulty;
+const allowance = (difficulty: number): number => 0.4 + 4.9 * difficulty;
 /** What a finished level should at least have of it. The gentlest may be harmless. */
 const atLeast = (difficulty: number): number => (difficulty < 0.2 ? 0 : 0.35 * allowance(difficulty));
+/** How many pieces a new level has at least, wherever there is room. */
+const enoughOf = (difficulty: number): number => 14 + Math.round(6 * difficulty);
 const DRAFTS = 2;
 /** Ideas for things that take several pieces, for one level. Most come to nothing, and nobody likes to wait. */
 const BUDGET = 60;
@@ -48,9 +52,9 @@ const STUNT_DRAFTS = 12;
 /** A first draft this interesting needs no second one to compare with. */
 const goodEnough = (difficulty: number): number => 8 + 3 * difficulty;
 /** States a check may cost. Enough for anything a person would enjoy. */
-export const STATES = 2500;
+export const STATES = 3600;
 /** The same for finding a way around one new piece, starting from the run before. */
-export const DETOUR_STATES = 400;
+export const DETOUR_STATES = 600;
 
 export interface Run {
   inputs: InputFrame[]; path: Vec[];
@@ -58,15 +62,17 @@ export interface Run {
 interface Draft { level: Level; board: Board; theme: Theme; run: Run; score: number; teams: Piece[][] }
 
 /** Builds a level that is proven to be beatable. The same options always build the same level. */
-export function generate({ map, seed, difficulty: wanted }: GenerateOptions): Level {
-  const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(mix(seed, map.id));
+export function generate({ map: whole, seed, difficulty: wanted }: GenerateOptions): Level {
+  const difficulty = Math.max(0, Math.min(1, wanted)), rng = new Rng(mix(seed, whole.id));
+  // some maps are made of parts, which can be put together in many ways
+  const map = whole.shapes ? rng.pick(allShapes(whole)) : whole;
   // a few ways through, and the most interesting one wins
   const drafts: Draft[] = [], tame: Level[] = [];
   // Most levels are about something that takes several pieces at once. It can take a while to come up with one.
   const budget = { ideas: rng.chance(0.55 + 0.35 * difficulty) ? BUDGET : 0 };
   for (let attempt = 0; attempt < 24; attempt++) {
-    const trick = budget.ideas > 0 && attempt < STUNT_DRAFTS, open = trick ? unsolved(map) : null;
-    const { start, goal, short = false } = open?.length ? rng.pick(open) : ends(map, rng), stunts = trick && open?.length !== 0 ? (difficulty > 0.6 && rng.chance(0.3) ? 2 : 1) : 0;
+    const trick = budget.ideas > 0 && attempt < STUNT_DRAFTS, open = trick ? unsolved(map, rng) : null;
+    const { start, goal, short = false } = open ?? ends(map, rng), stunts = open ? (difficulty > 0.6 && rng.chance(0.3) ? 2 : 1) : 0;
     const draft = compose({ mapId: map.id, seed, difficulty, start, goal, pieces: landmarksOf(map, short) }, new Rng(rng.int(0, 0xffffffff)), attempt, stunts, budget);
     if (draft) drafts.push(draft);
     if (stunts && !draft?.teams.length) continue;
@@ -91,8 +97,8 @@ function withBonus(level: Level, rng: Rng): Level {
   return level;
 }
 
-/** Adds a shortcut of ice to a finished level, and keeps its proof up to date. False when there is no place for one. */
-export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls = climbs(level.difficulty)): boolean {
+/** Adds a shortcut of ice to a finished level, and keeps its proof up to date. Null when there is no place for one. */
+export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls = climbs(level.difficulty)): Shortcut | null {
   const { difficulty, teams } = level, board = new Board(level), margin = [safety(difficulty), 1].find(m => replay(withoutPowers(level), inputs, m)) ?? 0;
   const found = offerIce(board, rng, inputs, {
     margin, walls,
@@ -104,30 +110,34 @@ export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls 
     },
   });
   if (found && found.run.inputs !== inputs) level.proof = pack(found.run.inputs);
-  return !!found;
+  return found;
 }
 
 /** The same seed must not mean the same pieces on every map. */
 const mix = (seed: number, text: string): number => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, seed >>> 0);
 
 interface Ends { start: Tile; goal: Tile; /** The map's machine works a shorter shift. */ short?: boolean }
-const known = new WeakMap<MapDef, Ends[] | null>();
+const known = new WeakMap<MapDef, Map<string, boolean>>();
+/** Is the map's own machine enough to get from here to there? Worked out when it is asked for, because it takes a while. */
+function enough(map: MapDef, { start, goal, short = false }: Ends): boolean {
+  if (!known.has(map)) known.set(map, new Map());
+  const list = known.get(map)!, key = [start.col, start.row, goal.col, goal.row, short].join();
+  let is = list.get(key);
+  if (is === undefined) list.set(key, is = solve({ mapId: map.id, seed: 0, difficulty: 0.5, start, goal, pieces: landmarksOf(map, short) }, { maxStates: AROUND }).solved);
+  return is;
+}
 /**
- * The starts and goals between which a map's own machine is not enough. Only
+ * A start and a goal between which a map's own machine is not enough. Only
  * there can something else be needed, so only there is it worth inventing a
- * trick. When it always is enough, those for its shorter shift. Null when there
- * is no machine: then it is all of them.
+ * trick. When it always is enough, those for its shorter shift. Null when even
+ * that one does it all.
  */
-function unsolved(map: MapDef): Ends[] | null {
-  let list = known.get(map);
-  if (list === undefined) {
-    const left = (short: boolean): Ends[] => map.starts.flatMap(start => map.goals.map(goal => ({ start, goal, short })))
-      .filter(({ start, goal }) => !solve({ mapId: map.id, seed: 0, difficulty: 0.5, start, goal, pieces: landmarksOf(map, short) }, { maxStates: AROUND }).solved);
-    list = !map.landmarks?.length ? null : left(false);
-    if (list?.length === 0 && map.landmarks!.some(l => l.short)) list = left(true);
-    known.set(map, list);
-  }
-  return list;
+function unsolved(map: MapDef, rng: Rng): Ends | null {
+  if (!map.landmarks?.length) return ends(map, rng);
+  const all = rng.shuffle(map.starts.flatMap(start => map.goals.map(goal => ({ start, goal }))));
+  const shifts = map.landmarks.some(l => l.short) ? [false, true] : [false];
+  for (const short of shifts) for (const e of all) if (!enough(map, { ...e, short })) return { ...e, short };
+  return null;
 }
 
 /** Any start and goal, but rather far apart than close together. */
@@ -149,11 +159,20 @@ function finish({ level, board, theme, run: found, teams }: Draft, rng: Rng): Le
     const whole = teams.every(t => t.every(p => level.pieces.includes(p))) && closeShortcuts(board, theme, rng, last, teams.flat());
     // without it all the level was fine, and a trick is trouble enough
     if (!whole) { board.reset(bare); last = found; }
+    // other ways are welcome, but not one that does without the trick
+    const before = [...level.pieces], { steps: ways, rest } = fill(board, theme, rng, last, { difficulty, margin, most: enoughOf(difficulty), maxStates: STATES });
+    // with steps gone the run may go another way, so it has to win once more
+    const holds = () => !!replay(level, last.inputs, margin) && teams.every(team => stillNeeded(level, [team.map(p => p.id)], last.inputs).length);
+    if (ways.length + rest.length && !holds()) {
+      board.reset([...before, ...rest.filter(p => pieceDef(p.type).role === 'hazard')]);
+      if (board.loose() || level.pieces.length > before.length && !holds()) board.reset(before);
+    }
     level.proof = pack(last.inputs);
   } else {
     const doors = level.pieces.slice(0, steps).filter(p => leads(pieceDef(p.type)));
     last = dropDoors(board, last, margin);
     steps -= doors.filter(p => !level.pieces.includes(p)).length;
+    fill(board, theme, rng, last, { difficulty, margin, most: enoughOf(difficulty), maxStates: STATES });
     // So far every proof had a head start. If the solver needs one, the way is too hard to find.
     let restored = false;
     for (let off = 1; !beatable(level); off *= 2) {
@@ -193,8 +212,8 @@ function compose(level: Level, rng: Rng, attempt: number, stunts: number, budget
   const { difficulty } = level, theme = pickTheme(rng, difficulty), board = new Board(level);
   // Something big in the middle first, so that the route has to deal with it.
   if (attempt < 12 && rng.chance(0.15 + 0.6 * difficulty)) centrepiece(board, theme, rng);
-  const detours = rng.chance(0.25) ? 0 : rng.chance(0.7) ? 1 : 2, margin = safety(difficulty);
-  const route = buildRoute(board, theme, rng, { difficulty, detours: stunts ? Math.min(1, detours) : detours, margin, stunts, budget, maxPieces: 9 + Math.round(3 * difficulty) + stunts });
+  const detours = rng.int(1, 3), margin = safety(difficulty);
+  const route = buildRoute(board, theme, rng, { difficulty, detours: stunts ? Math.min(1, detours) : detours, margin, stunts, budget, maxPieces: 11 + Math.round(3.6 * difficulty) + stunts });
   const path = route && replay(level, route.inputs, margin);
   if (!path || !calmStart(level) || (stunts && !route.teams.length)) return null;
   const teams = route.teams.length && closeShortcuts(board, theme, rng, { inputs: route.inputs, path }, route.teams.flat()) ? route.teams : [];
@@ -207,7 +226,7 @@ function compose(level: Level, rng: Rng, attempt: number, stunts: number, budget
 /** What can be put in somebody's way. */
 export const plugsFor = (hazards: readonly PieceDef[]): PieceDef[] => [...hazards, ...LOOSE.filter(isBarrier)];
 /** States for finding a way around a tool, and ways around that get closed before giving up. */
-const AROUND = 4000, CLOSE = 6;
+const AROUND = 5800, CLOSE = 6;
 
 /**
  * Plays against its own level: looks for ways that do without one of these

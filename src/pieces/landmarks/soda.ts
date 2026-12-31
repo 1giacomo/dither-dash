@@ -75,7 +75,7 @@ export const soda: PieceDef<State> = {
     // how far it goes
     const end = Math.round(r.y - tiles(piece, 'high', 6));
     if (r.y - high - end > 6) for (const x of [mid - JET / 2, mid + JET / 2 - 4]) { px(g, T.outline, x, end + 1, 4, 2); px(g, T.line, x, end, 4, 2); }
-    foot(g, r);
+    foot(g, r, view.bottom);
     // it never stops altogether: a small one plays, bubbles up, and then the big one comes
     if (high > PLAY) column(g, jet(piece, high), param(piece, 'throw', 4), time, piece.id);
     else for (let y = 0; y < PLAY; y++) px(g, WATER[(y + Math.floor(time * 30)) % 4 < 2 ? 0 : 2], mid - 2, r.y - y, 4, 1);
@@ -136,9 +136,9 @@ function arcs(g: G, mid: number, base: number, high: number, wide: number, time:
 }
 
 /** Foot and bowl. */
-function foot(g: G, r: Rect): void {
+function foot(g: G, r: Rect, below = HEIGHT): void {
   // whoever stands in the void stands all the way down in it
-  const mid = r.x + r.w / 2, bottom = r.y + r.h >= HEIGHT - TILE ? HEIGHT : r.y + r.h, tall = bottom - r.y - BOWL, x = mid - STEM / 2;
+  const mid = r.x + r.w / 2, bottom = r.y + r.h >= HEIGHT - TILE ? below : r.y + r.h, tall = bottom - r.y - BOWL, x = mid - STEM / 2;
   px(g, T.outline, x - 1, r.y + BOWL, STEM + 2, tall);
   px(g, SUGAR[0], x, r.y + BOWL, STEM, tall);
   ditherRect(g, { x: x + 10, y: r.y + BOWL, w: STEM - 10, h: tall }, SUGAR[1], 0.5);

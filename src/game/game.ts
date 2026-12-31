@@ -1,16 +1,18 @@
-import { HEIGHT, STEP, WIDTH } from '../core/constants';
+import { STEP } from '../core/constants';
 import { randomSeed } from '../core/rng';
 import type { CharacterDef, InputFrame, Level, Vec, View, World } from '../core/types';
+import { ditherRect } from '../design/dither';
 import { glitch } from '../design/glitch';
+import { COLOR } from '../design/palette';
 import { generate, pack, type Way } from '../generator';
 import { asleep } from '../characters';
-import { MAPS, mapById } from '../maps';
+import { MAPS, mapById, worldOf } from '../maps';
 import { timeScale } from '../pieces/powers/act';
 import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
-import { Around } from './around';
 import { drawWorld, type Ended } from './render';
-import { levelScale } from './size';
+import { Scenery } from './scenery';
+import { Screen } from './screen';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
 
@@ -42,7 +44,10 @@ export class Game implements GameApi {
   practising = false;
   private _mode: 'play' | 'edit' = 'play';
   private _god = false;
-  private g: CanvasRenderingContext2D;
+  /** How much of the picture lies in the dark, because something else is in front of it. 0 … 1. */
+  dim = 0;
+  private screen: Screen;
+  private scenery = new Scenery();
   private underlays = new Set<Draw>();
   private overlays = new Set<Draw>();
   private listeners = new Map<keyof GameEvents, Set<(value: any) => void>>();
@@ -61,15 +66,10 @@ export class Game implements GameApi {
   /** How torn the picture is. Jumps up on death, then settles. */
   tear = 0;
   private quiet = matchMedia('(prefers-reduced-motion: reduce)');
-  private around: Around;
 
   constructor(readonly canvas: HTMLCanvasElement, public character: CharacterDef, readonly readInput: () => InputFrame, level?: Level) {
-    canvas.width = WIDTH; canvas.height = HEIGHT;
-    this.g = canvas.getContext('2d')!;
-    this.around = new Around(canvas);
+    this.screen = new Screen(canvas);
     this.setLevel(level ?? generate({ map: MAPS[0]!, seed: randomSeed(), difficulty: 0.2 }));
-    addEventListener('resize', () => this.fit());
-    this.fit();
     requestAnimationFrame(t => { this.last = t; this.frame(t); });
   }
 
@@ -95,7 +95,7 @@ export class Game implements GameApi {
   }
   newLevel(o: { mapId?: string; seed?: number; difficulty?: number } = {}): Level {
     const level = generate({
-      map: mapById(o.mapId ?? this.level.mapId),
+      map: mapById(o.mapId ?? worldOf(this.level.mapId)),
       seed: o.seed ?? randomSeed(),
       difficulty: o.difficulty ?? this.level.difficulty,
     });
@@ -125,10 +125,9 @@ export class Game implements GameApi {
   /** The keys of this run, packed. Unlike `way`, also when a power-up saved it. null = it took too long to remember. */
   get tape(): number[] | null { return this.keys.length < MEMORY ? pack(this.keys) : null; }
 
-  toLevel(clientX: number, clientY: number) {
-    const r = this.canvas.getBoundingClientRect();
-    return { x: ((clientX - r.left) / r.width) * WIDTH, y: ((clientY - r.top) / r.height) * HEIGHT };
-  }
+  /** Where the picture ends, in px of the level. */
+  get bottom(): number { return this.screen.bottom; }
+  toLevel(clientX: number, clientY: number): Vec { return this.screen.toLevel(clientX, clientY); }
   underlay(draw: Draw) {
     this.underlays.add(draw);
     return () => void this.underlays.delete(draw);
@@ -187,18 +186,11 @@ export class Game implements GameApi {
       while (this.owed >= STEP) { this.owed -= STEP; this.tick(); }
     }
     this.tear = Math.max(0, this.tear - passed * 2.2);
-    const view: View = { time: this.time, calm: this.calm };
-    drawWorld(this.g, this.world, this.waiting ? resting(this.character, this.waiting) : this.character, view, this.around, { underlays: this.underlays, ended: this.ended, theme: this.look === null ? null : mapById(this.look).theme });
-    if (!view.calm) glitch(this.g, this.tear, this.time);
-    for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
+    const { g, bottom } = this.screen, view: View = { time: this.time, calm: this.calm, bottom };
+    drawWorld(g, this.world, this.waiting ? resting(this.character, this.waiting) : this.character, view, this.scenery, { underlays: this.underlays, ended: this.ended, theme: this.look === null ? null : mapById(this.look).theme });
+    if (!view.calm) glitch(g, this.tear, this.time);
+    for (const draw of this.overlays) { g.save(); draw(g, view); g.restore(); }
+    if (this.dim) ditherRect(g, { x: 0, y: 0, w: g.canvas.width, h: g.canvas.height }, COLOR.night, this.dim);
+    this.screen.show();
   };
-
-  /** As big as the window allows: see ./size. */
-  private fit(): void {
-    const room = this.canvas.parentElement!, dpr = devicePixelRatio;
-    const scale = levelScale(room.clientWidth, room.clientHeight, dpr);
-    this.canvas.style.width = `${(WIDTH * scale) / dpr}px`;
-    this.canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
-    this.around.fit(scale / dpr);
-  }
 }

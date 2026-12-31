@@ -20,7 +20,7 @@ A map has a theme: sky, ground, material. While drawing, read it from `T`:
 
 | Color | Use |
 |---|---|
-| `T.sky` | The backdrop. May be bright. Keep it calm: the level has to stand out. It goes on around the level, to the edge of the window: see `src/maps/worlds/paint.ts` for painting all the way across. |
+| `T.sky` | The backdrop. May be bright. Keep it calm: the level has to stand out. It goes on below the level when the window is tall: see `src/maps/worlds/paint.ts`. |
 | `T.edge` | 2 px on top of everything you can stand on, and nowhere else. |
 | `T.light`, `T.mid`, `T.dark`, `T.deep` | The body below it, from lit to shadow. |
 | `T.line` | Tracks, chains, wires. |
@@ -36,6 +36,13 @@ Check every new piece in a dark world and in a bright one: `/design.html?theme=c
 
 Never use transparency, blur or smooth gradients. Mix two colors with the pattern:
 `ditherRect` for a flat amount, `ditherRamp` for a gradient, `ditherField` for a whole picture (slow, do it once).
+
+## The picture (`src/game/size.ts`, `src/game/screen.ts`)
+
+- The level is as wide as the window: 768 × 384 px, 48 × 24 tiles. Nothing is painted beside it, no scenery and no frame: the level itself is the picture.
+- A window that is taller than the level shows a deeper bottom: more void, more ground, longer pillars, up to half of the level's height (`DEEPEST`). `view.bottom` says where the picture ends. What stands on the bottom (a mast, a pillar, a shaft) is drawn down to there. It is only to look at: whoever falls below the level is lost, as ever.
+- Only windows wider than 2 : 1 or much taller than that get plain dark bars.
+- The picture is enlarged to the next whole number with hard edges first, and then made smaller to the exact size. So all pixels look the same at any size of the window.
 
 ## Shape and motion
 

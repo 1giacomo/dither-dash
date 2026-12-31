@@ -1,6 +1,6 @@
 import { COLS, HEIGHT, ROWS, TILE, WIDTH } from '../core/constants';
-import type { MapDef, Rect } from '../core/types';
-import { bayer, ditherRect } from '../design/dither';
+import type { MapDef } from '../core/types';
+import { bayer } from '../design/dither';
 import { noise } from '../design/glitch';
 import { COLOR, rgb } from '../design/palette';
 import { T } from '../design/theme';
@@ -11,15 +11,11 @@ import { holds, inPuff, texture, type Shade } from './materials';
 const DREAD = 26;
 /** How far sideways a lower step next door still brings light, and a pillar still counts as round, in tiles. */
 const NEAR = 4;
-/** How much of the picture around the level is dark. */
-const SHADE = 0.25;
-/** Patterns are counted from here outside of the level, where x and y can be negative. All of them fit into it a whole number of times. */
-const FAR = 30240;
 
 /** Where a machine is the ground, it lies in a hollow: so many tiles of real ground go on beside it, and all of it below. */
 const BED = 2;
 
-/** Beyond the edge of the screen everything goes on. */
+/** Beyond the edge of the level everything goes on. */
 function baseAt(map: MapDef, col: number, row: number): string {
   const c = Math.max(0, Math.min(COLS - 1, col)), r = Math.max(0, Math.min(ROWS - 1, row));
   if (map.drawn === undefined || row < map.drawn) return tileAt(map, c, r);
@@ -34,40 +30,20 @@ const isDrawn = (map: MapDef, col: number, row: number): boolean => row >= (map.
  * What it means is the same in every world: the edge color on top = you can
  * stand here, notches on the sides = you can hold on here, a dark rim below =
  * neither, black with torn red sparks = death. ./materials.ts adds the texture.
+ * With a deeper `bottom`, whatever is in the last row goes on below the level.
  */
-export function drawBase(g: CanvasRenderingContext2D, map: MapDef): void {
-  paintBase(g, map, { x: 0, y: 0, w: WIDTH, h: HEIGHT }, () => false);
-}
-
-/**
- * The same for what lies around the level: whatever is at its edge goes on.
- * A little darker, behind a thin line, because nobody can go there. `area` is
- * what the canvas shows, in px of the level. The level itself stays empty.
- */
-export function drawAround(g: CanvasRenderingContext2D, map: MapDef, area: Rect): void {
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
-  paintBase(g, map, area, inside);
-  const { x, y, w, h } = area, right = x + w - WIDTH, below = y + h - HEIGHT;
-  const strips = [{ x: 0, y: 0, w, h: -y }, { x: 0, y: HEIGHT - y, w, h: below }, { x: 0, y: -y, w: -x, h: HEIGHT }, { x: WIDTH - x, y: -y, w: right, h: HEIGHT }];
-  for (const s of strips) if (s.w > 0 && s.h > 0) ditherRect(g, s, T.outline, SHADE);
-  g.fillStyle = T.outline;
-  g.fillRect(-x - 1, -y - 1, WIDTH + 2, 1); g.fillRect(-x - 1, HEIGHT - y, WIDTH + 2, 1);
-  g.fillRect(-x - 1, -y, 1, HEIGHT); g.fillRect(WIDTH - x, -y, 1, HEIGHT);
-}
-
-function paintBase(g: CanvasRenderingContext2D, map: MapDef, { x: left, y: top, w, h }: Rect, skip: (x: number, y: number) => boolean): void {
+export function drawBase(g: CanvasRenderingContext2D, map: MapDef, bottom = HEIGHT): void {
   const layer = document.createElement('canvas');
-  layer.width = w; layer.height = h;
-  const own = layer.getContext('2d')!, image = own.createImageData(w, h);
+  layer.width = WIDTH; layer.height = bottom;
+  const own = layer.getContext('2d')!, image = own.createImageData(WIDTH, bottom);
   const ramp = [T.outline, T.deep, T.dark, T.mid, T.light], known = new Map<string, readonly number[]>();
-  for (let y = top; y < top + h; y++) for (let x = left; x < left + w; x++) {
-    if (skip(x, y)) continue;
+  for (let y = 0; y < bottom; y++) for (let x = 0; x < WIDTH; x++) {
     const shade = pixel(map, x, y);
     if (shade === null) continue;
     const color = typeof shade === 'string' ? shade : ramp[Math.max(0, Math.min(4, Math.floor(shade + bayer(x & 7, y & 7))))]!;
     let c = known.get(color);
     if (!c) known.set(color, c = rgb(color));
-    const i = ((y - top) * w + x - left) * 4;
+    const i = (y * WIDTH + x) * 4;
     image.data[i] = c[0]!; image.data[i + 1] = c[1]!; image.data[i + 2] = c[2]!; image.data[i + 3] = 255;
   }
   own.putImageData(image, 0, 0);
@@ -91,7 +67,6 @@ function depthIn(map: MapDef, col: number, y: number): number {
 }
 
 function ground(map: MapDef, x: number, y: number): Shade | null {
-  const spot = { x: x < 0 ? x + FAR : x, y: y < 0 ? y + FAR : y };
   const col = x >> 4, row = y >> 4, px = x & 15, py = y & 15;
   let depth = depthIn(map, col, y);
   if (depth < 2) return T.edge;
@@ -113,7 +88,7 @@ function ground(map: MapDef, x: number, y: number): Shade | null {
   if (T.material === 'cloud') {
     const inside = Math.min(side > 15 ? 99 : inPuff(y, side), under > 15 ? 99 : inPuff(x, under));
     if (inside <= 0) return inside < 0 ? null : T.line;
-    return texture({ ...spot, depth, side, under, across: null });
+    return texture({ x, y, depth, side, under, across: null });
   }
   const [lit, shadow] = holds(depth);
   if (side === 0) return lit;
@@ -124,7 +99,7 @@ function ground(map: MapDef, x: number, y: number): Shade | null {
     && (dx! < 0 ? px : 15 - px) === 0 && (dy! < 0 ? py : 15 - py) === 0);
   if (under === 0 || corner) return T.dark;
 
-  let shade = texture({ ...spot, depth, side, under, across: far[0]! + far[1]! < 64 ? far[0]! / (far[0]! + far[1]!) : null });
+  let shade = texture({ x, y, depth, side, under, across: far[0]! + far[1]! < 64 ? far[0]! / (far[0]! + far[1]!) : null });
   if (typeof shade === 'string') return shade;
   if (under < 4) shade = Math.min(shade, 1 + under * 0.25);
   if (side < 5) shade -= side < 3 ? 1 : 0.5;

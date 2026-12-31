@@ -15,7 +15,7 @@ import { picture, type G } from './parts';
 type State = { t: number };
 
 const COL = 8;                          // px, one step of the round belly. Half of that where it is steep, so that one can walk up
-const BELLY_COLS = 14;
+const BELLY_COLS = 18;
 const FLANK = 4 * TILE, FLAT = 10;      // px, as high as the chest and the hips beside it, and what is always on top of that
 const SNEEZE = 5;                       // every fifth breath
 const DEEP = 1.15;                      // that one goes deeper
@@ -26,7 +26,7 @@ const HOLD = 0.3, OUT = 0.1;            // parts of a breath: holding it, and le
  * his hips to his toes. He is the ground of his map, which has the same shape
  * (`layouts.ts`). Only the belly between the two is a machine.
  */
-export const LYING = { head: [5, 6, 6, 6, 7, 7, 6, 5, 3, 3, 4, 4], legs: [4, 4, 4, 5, 5, 4, 3, 3, 3, 3, 5, 7, 7, 7] } as const;
+export const LYING = { head: [5, 6, 6, 6, 7, 7, 6, 5, 3, 3, 4, 4, 4, 4], legs: [4, 4, 5, 6, 6, 5, 4, 3, 3, 3, 3, 3, 5, 7, 7, 7] } as const;
 
 const length = (p: Piece) => param(p, 'breath', 2.4);
 interface Breath { air: number; /** 0…1 while it holds its breath, about to sneeze. */ tickle: number; out: boolean; /** Seconds since the last sneeze. */ since: number }
@@ -105,7 +105,7 @@ const CLOTH = ['#b08a58', '#86653f', '#5c4532', '#3a2d29'] as const, BLUSH = '#d
 
 const WIDE = (LYING.head.length + BELLY_COLS + LYING.legs.length) * TILE, TALL = 7 * TILE + 12;
 /** px from the back of his head to his neck, collar, belly, hips, ankle and mouth. */
-const NECK = 126, COLLAR = 154, BELLY = LYING.head.length * TILE, HIPS = BELLY + BELLY_COLS * TILE, ANKLE = HIPS + 9 * TILE - 6, MOUTH = 104;
+const NECK = 126, COLLAR = 154, BELLY = LYING.head.length * TILE, HIPS = BELLY + BELLY_COLS * TILE, ANKLE = HIPS + (LYING.legs.length - 5) * TILE - 6, MOUTH = 104;
 const CORNER = 5;
 
 const heights: readonly number[] = [...LYING.head, ...Array<number>(BELLY_COLS).fill(4), ...LYING.legs];
@@ -159,10 +159,10 @@ const lying = () => picture('giant lying', WIDE, TALL, g => {
   for (let k = 1; k < 4; k++) dots(SHIRT[0], 0.5, COLLAR + 6, 4 * TILE - 6 - k * 17, BELLY - COLLAR - 6, 3);
   for (let k = 0; k < 2; k++) px(g, k ? '#c9a24a' : '#2b2224', HIPS + (k ? 3 : 0), TALL - 4 * TILE + 2 + (k ? 20 : 0), k ? 6 : 11, k ? 12 : 62);
   // a patch on his knee, seams, and the hem of his trousers
-  const knee = HIPS + 3 * TILE + 5;
-  px(g, T.outline, knee - 1, TALL - 5 * TILE + 13, 24, 22);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) px(g, SHIRT[(i + j) % 2 ? 1 : 0], knee + i * 6 - (i ? 1 : 0), TALL - 5 * TILE + 14 + j * 5, 6, 5);
-  for (let i = 0; i < 5; i++) { px(g, TEETH, knee + 1 + i * 5, TALL - 5 * TILE + 11, 1, 3); px(g, TEETH, knee + 1 + i * 5, TALL - 5 * TILE + 33, 1, 3); }
+  const knee = HIPS + 3 * TILE + 5, high = TALL - 6 * TILE;
+  px(g, T.outline, knee - 1, high + 13, 24, 22);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) px(g, SHIRT[(i + j) % 2 ? 1 : 0], knee + i * 6 - (i ? 1 : 0), high + 14 + j * 5, 6, 5);
+  for (let i = 0; i < 5; i++) { px(g, TEETH, knee + 1 + i * 5, high + 11, 1, 3); px(g, TEETH, knee + 1 + i * 5, high + 33, 1, 3); }
   for (let x = HIPS + 14; x < ANKLE - 6; x += 5) px(g, CLOTH[3], x, TALL - 20 - Math.round(Math.sin((x - HIPS) / 30) * 4), 3, 1);
   px(g, CLOTH[0], ANKLE - 10, TALL - 3 * TILE + 2, 7, 46); px(g, T.outline, ANKLE - 3, TALL - 3 * TILE + 2, 1, 46); px(g, CLOTH[2], ANKLE - 10, TALL - 3 * TILE + 2, 1, 46);
   // the sole of his foot, with toes: the big one first
@@ -180,17 +180,17 @@ const lying = () => picture('giant lying', WIDE, TALL, g => {
 });
 
 /** px, his arm: where it starts, how high it reaches, how far down his side it goes. */
-const SHOULDER = COLLAR + 12, ARM = 48, REACH = 236;
+const SHOULDER = BELLY - 26, ARM = 48, REACH = 300, WRIST = REACH - 52;
 /** It lies in front of the belly, which goes up and down behind it. */
 const arm = () => picture('giant arm', REACH, ARM, g => {
-  const middle = (x: number) => 20 + 12 * ease(Math.min(1, x / (REACH - 60))), half = (x: number) => (x < 14 ? 6 + Math.sqrt(14 ** 2 - (14 - x) ** 2) * 0.65 : x < 172 ? 15 - x * 0.02 : x < 184 ? 13 : x < 192 ? 9 : 11);
+  const middle = (x: number) => 20 + 12 * ease(Math.min(1, x / (REACH - 60))), half = (x: number) => (x < 14 ? 6 + Math.sqrt(14 ** 2 - (14 - x) ** 2) * 0.65 : x < WRIST - 12 ? 15 - x * 0.016 : x < WRIST ? 13 : x < WRIST + 8 ? 9 : 11);
   const inside = (x: number, y: number) => x >= 0 && x < REACH - 4 && Math.abs(y - middle(x)) < (x > REACH - 14 ? 7 : half(x));
   for (let x = 0; x < REACH; x++) for (let y = 0; y < ARM; y++) {
-    if (inside(x, y)) shaded(g, x < 184 ? SHIRT : SKIN, x, y, x > 176 && x < 184 ? -0.5 : 0.5 + (y - middle(x)) * 0.075);
+    if (inside(x, y)) shaded(g, x < WRIST ? SHIRT : SKIN, x, y, x > WRIST - 8 && x < WRIST ? -0.5 : 0.5 + (y - middle(x)) * 0.075);
     else if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) px(g, T.outline, x, y, 1, 1);
   }
   for (const [i, long] of [18, 20, 19].entries()) px(g, T.outline, REACH - 6 - long, 26 + i * 5, long, 1); // fingers
-  px(g, SHIRT[2], 176, Math.round(middle(176)) - 12, 1, 24);
+  px(g, SHIRT[2], WRIST - 8, Math.round(middle(WRIST - 8)) - 12, 1, 24);
 });
 
 /** As much of the shirt as one can ever see, from the top of every strip down. Painted once: it only moves. */

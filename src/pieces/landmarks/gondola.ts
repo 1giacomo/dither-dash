@@ -51,9 +51,9 @@ export const gondola: PieceDef<State> = {
   type: 'landmark.gondola', name: 'Gondola lift', role: 'support', danger: 0.05, home: 'first-snow',
   size: { cols: 2, rows: 2 },
   params: [
-    { key: 'across', label: 'To the other wheel, across', min: -24, max: 24, step: 1, default: -8, unit: 'tiles' },
-    { key: 'drop', label: 'To the other wheel, down', min: -10, max: 10, step: 1, default: 3, unit: 'tiles' },
-    { key: 'cabins', label: 'Cabins', min: 1, max: 8, step: 1, default: 4 },
+    { key: 'across', label: 'To the other wheel, across', min: -30, max: 30, step: 1, default: -8, unit: 'tiles' },
+    { key: 'drop', label: 'To the other wheel, down', min: -12, max: 12, step: 1, default: 3, unit: 'tiles' },
+    { key: 'cabins', label: 'Cabins', min: 1, max: 10, step: 1, default: 4 },
     { key: 'speed', label: 'Speed', min: 1, max: 6, step: 0.5, default: 3, unit: 'tiles/s' },
     PHASE,
   ],
@@ -72,9 +72,9 @@ export const gondola: PieceDef<State> = {
     }
     return out;
   },
-  draw: (g, { piece, state: s }) => {
+  draw: (g, { piece, state: s }, { bottom = HEIGHT }) => {
     const l = line(piece), { a, b, up } = l;
-    for (const c of [a, b]) mast(g, c.x, c.y + 6, HEIGHT);
+    for (const c of [a, b]) mast(g, c.x, c.y + 6, bottom);
     for (const side of [1, -1]) {
       const off = { x: up.x * WHEEL * side, y: up.y * WHEEL * side };
       rope(g, { x: a.x + off.x, y: a.y + off.y }, { x: b.x + off.x, y: b.y + off.y });

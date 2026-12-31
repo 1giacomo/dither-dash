@@ -169,7 +169,7 @@ function drawRoute(g: G, ed: Editor, view: View): void {
 export function drawOverlay(g: G, ed: Editor, view: View): void {
   const editing = ed.game.mode === 'edit';
   if (ed.showColliders) {
-    if (editing) ditherRect(g, { x: 0, y: 0, w: WIDTH, h: HEIGHT }, T.outline, 0.75); // so the lines stand out
+    if (editing) ditherRect(g, { x: 0, y: 0, w: WIDTH, h: view.bottom ?? HEIGHT }, T.outline, 0.75); // so the lines stand out
     drawColliders(g, worldColliders(ed.game.world).colliders);
   }
   if (!editing) return;

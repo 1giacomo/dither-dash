@@ -25,7 +25,7 @@ A gamepad follows the same rule. The stick counts from 40 % of the way and until
 ## Celeste in numbers
 
 Its screen is 320 × 180 px. Ours was 512 × 288 when the jumps were tuned, so 1.6 × was the same share of the screen.
-It has grown to 640 × 320 since. The jumps stayed the same: there is more room, not a faster player.
+It has grown to 768 × 384 since. The jumps stayed the same: there is more room, not a faster player.
 
 | | Celeste |
 |---|---|

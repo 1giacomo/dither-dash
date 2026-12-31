@@ -55,9 +55,9 @@ export const scales: PieceDef<State> = {
     if (contact.side !== 'bottom') return;
     if (contact.part) s.right = 0; else s.left = 0;
   },
-  draw: (g, { piece, state: s }) => {
+  draw: (g, { piece, state: s }, { bottom = HEIGHT }) => {
     const c = middle(pieceRect(piece)), ends = [-1, 1].map(side => end(piece, s.tilt, side));
-    obelisk(g, c.x, c.y);
+    obelisk(g, c.x, c.y, bottom);
     // the beam, thicker towards the middle
     const [l, r] = ends as [Vec, Vec];
     for (const [color, grow] of [[T.outline, 1], [COLOR.gold, 0]] as const) for (let x = Math.round(l.x); x <= r.x; x++) {
@@ -106,15 +106,15 @@ const jackal = () => picture('jackal', 24, 24, g => {
 });
 
 /** The stone it stands on, down to the bottom of the picture. No bright edge: it is behind. */
-function obelisk(g: G, x: number, top: number): void {
+function obelisk(g: G, x: number, top: number, bottom: number): void {
   const left = Math.round(x);
-  for (let y = Math.round(top); y < HEIGHT; y++) {
+  for (let y = Math.round(top); y < bottom; y++) {
     const half = 5 + Math.floor((y - top) / 36), joint = (y - Math.round(top)) % 24 === 23;
     px(g, T.outline, left - half - 1, y, half * 2 + 2, 1);
     px(g, joint ? T.deep : T.mid, left - half, y, half, 1);
     px(g, joint ? T.deep : T.dark, left, y, half, 1);
   }
-  for (let y = Math.round(top) + 30; y < HEIGHT - 24; y += 24) {
+  for (let y = Math.round(top) + 30; y < bottom - 24; y += 24) {
     px(g, T.deep, left - 2, y, 4, 1);
     px(g, T.deep, left - 1, y - 3, 1, 8);
     px(g, T.deep, left + 1, y + 3, 2, 1);

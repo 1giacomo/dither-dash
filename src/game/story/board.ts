@@ -13,7 +13,7 @@ export const PLACE = { w: COLS * DOT + 2 * FRAME, h: ROWS * DOT + 2 * FRAME };
 /** px from one place to the next, and at the ends of a world. */
 const STEP = PLACE.w + 18, EDGE = 20;
 /** Up and down like hills. The first of a world is always at the same height. */
-const HILLS = [6, -18, -42, -24, 8, 32, 14, -10];
+const HILLS = [8, -24, -56, -32, 10, 42, 18, -14];
 /** This many open levels may be left behind. One hard level never blocks the way. */
 const SKIP = 2;
 

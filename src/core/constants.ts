@@ -1,7 +1,7 @@
-/** The screen is the whole level: 40 × 20 tiles of 16 px. Everything is in these pixels. */
+/** The whole level is always in view: 48 × 24 tiles of 16 px. Everything is in these pixels. */
 export const TILE = 16;
-export const COLS = 40;
-export const ROWS = 20;
+export const COLS = 48;
+export const ROWS = 24;
 export const WIDTH = COLS * TILE;
 export const HEIGHT = ROWS * TILE;
 

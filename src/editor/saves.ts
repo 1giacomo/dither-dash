@@ -1,7 +1,7 @@
 import { COLS, ROWS } from '../core/constants';
 import { inGrid } from '../core/geometry';
 import type { Level, Piece, Rot, Tile } from '../core/types';
-import { baseAt, MAPS } from '../maps';
+import { allShapes, baseAt, MAPS } from '../maps';
 import { hasPiece, pieceDef } from '../pieces';
 import { isRetired } from '../pieces/retired';
 import { clamp, fitParam, fitSize } from './edit';
@@ -38,10 +38,13 @@ const SIZE = `${COLS}x${ROWS}`;
 export const writeLevel = (level: Level): string => JSON.stringify(sized(level));
 const sized = (level: Level) => ({ size: SIZE, ...level });
 
+/** A map of the game, in any of its shapes. Lessons are none. */
+const mapOf = (id: unknown) => MAPS.flatMap(allShapes).find(m => m.id === id);
+
 /** Older levels don't say their size: the ground below their start or goal has moved away since. */
 function fits(data: Data, start: Tile, goal: Tile): boolean {
   if (data.size !== undefined) return data.size === SIZE;
-  const map = MAPS.find(m => m.id === data.mapId)!;
+  const map = mapOf(data.mapId)!;
   return [start, goal].every(t => '#='.includes(baseAt(map, t.col, t.row + 1)));
 }
 
@@ -97,7 +100,7 @@ export function readLevel(data: unknown): Parsed {
 
   try {
     if (!isData(data)) throw new Bad(`A level is an object with "mapId", "start", "goal" and "pieces". This is ${quote(data)}.`);
-    if (typeof data.mapId !== 'string' || !MAPS.some(m => m.id === data.mapId)) {
+    if (typeof data.mapId !== 'string' || !mapOf(data.mapId)) {
       throw new Bad(`The map ${quote(data.mapId)} does not exist in this version. Maps: ${MAPS.map(m => m.id).join(', ')}.`);
     }
     if (!Array.isArray(data.pieces)) throw new Bad(`"pieces" should be a list, but it is ${quote(data.pieces)}.`);

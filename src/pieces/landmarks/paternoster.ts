@@ -44,7 +44,7 @@ export const paternoster: PieceDef<State> = {
   type: 'landmark.paternoster', name: 'Paternoster', role: 'support', danger: 0.05, home: 'grand-hotel',
   size: { cols: 6, rows: 2 },
   params: [
-    { key: 'high', label: 'Goes up', min: 7, max: 19, step: 1, default: 12, unit: 'tiles' },
+    { key: 'high', label: 'Goes up', min: 7, max: 23, step: 1, default: 12, unit: 'tiles' },
     { key: 'speed', label: 'Speed', min: 1.5, max: 6, step: 0.5, default: 3, unit: 'tiles/s' },
     TURN, PHASE,
   ],
@@ -56,8 +56,9 @@ export const paternoster: PieceDef<State> = {
     const l = loop(piece);
     return Array.from({ length: count(l) }, (_, i): Collider => ride(cabin(piece, l, s.t, i), cabin(piece, l, s.t - STEP, i), i));
   },
-  draw: (g, { piece, state: s }) => {
-    const l = loop(piece), r = shaft(piece), turn = (tiles(piece, 'speed', 3) * s.t) / TURNING * turnOf(piece);
+  draw: (g, { piece, state: s }, view) => {
+    // the shaft goes on down to where the picture ends, and up to its top edge when it nearly gets there
+    const l = loop(piece), own = shaft(piece), y = own.y <= TILE ? 0 : own.y, r = { ...own, y, h: Math.max(own.y + own.h, view.bottom ?? 0) - y }, turn = (tiles(piece, 'speed', 3) * s.t) / TURNING * turnOf(piece);
     // the dark shaft, its rails, and the wheels
     px(g, T.outline, r.x, r.y, r.w, r.h);
     ditherRect(g, r, T.deep, 0.35);

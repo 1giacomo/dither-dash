@@ -1,7 +1,7 @@
 import { STEP, TILE } from '../core/constants';
 import type { PieceRole, View } from '../core/types';
 import { T, type Theme } from '../design/theme';
-import { MAPS } from '../maps';
+import { mapById, MAPS, worldOf } from '../maps';
 import { PIECES, hasPiece, pieceDef } from '../pieces';
 import { concerns, reachesOut, sentence } from './check';
 import { limits, pieceById, withParam, withSize } from './edit';
@@ -133,7 +133,7 @@ function levelPage(ed: Editor): Part {
       h('div', { class: 'row' }, button('Easier', () => ed.evolve('easier')), button('Harder', () => ed.evolve('harder'))),
       clear),
     sync() {
-      map.value = ed.level.mapId;
+      map.value = worldOf(ed.level.mapId);
       difficulty.sync();
       if (document.activeElement !== seed || !ed.message.bad) seed.value = String(ed.level.seed);
       clear.disabled = !ed.level.pieces.length;
@@ -338,7 +338,7 @@ function savesPage(ed: Editor): Part {
     const { slots, unreadable } = readSlots(store());
     list.replaceChildren(
       ...slots.map(slot => h('div', { class: 'slot' },
-        h('p', {}, slot.name), h('p', { class: 'hint' }, `${MAPS.find(m => m.id === slot.level.mapId)!.name}, ${slot.level.pieces.length} pieces`),
+        h('p', {}, slot.name), h('p', { class: 'hint' }, `${mapById(slot.level.mapId).name}, ${slot.level.pieces.length} pieces`),
         h('div', { class: 'row' },
           button('Load', () => { if (ed.edit(slot.level)) { ed.select(null); ed.say(`Loaded "${slot.name}". Undo brings back the level before.`); } }, { 'aria-label': `Load ${slot.name}` }),
           button(sure.name === slot.name ? 'Yes, delete' : 'Delete', () => {

@@ -7,7 +7,7 @@ const ACROSS = 0.84;
 /** Its share of the height that is there for it and the characters together. */
 const SHARE = 0.62;
 /** CSS pixels for a pixel of the chosen character: not more, not less, and what the others get of it. */
-const MOST = 9, LEAST = 3, OTHERS = 0.45;
+const MOST = 9, LEAST = 2, OTHERS = 0.45;
 
 /** CSS pixels for one pixel of a map's picture, of the chosen character, and of its neighbours. */
 export interface MenuSizes { map: number; big: number; small: number }

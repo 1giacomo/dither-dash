@@ -1,19 +1,17 @@
 import { capElement } from '../design/caps';
-import { ditherPattern } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
 import type { CharacterDef } from '../core/types';
 import type { CharacterSelect } from '../characters/select';
 import type { MapSelect } from '../maps/select';
-import { WIDTH } from '../core/constants';
 import type { PadPress } from '../motion/gamepad';
 import { capsFor, CONTROLS, padCap, type ControlName } from './controls';
 import { menuSizes } from './menu-fit';
 import { MODES, type ModeId } from './modes';
 
 export interface MenuOptions {
-  /** The game's picture. It stays in view behind the menu. */
-  game: HTMLCanvasElement;
+  /** The game stays in view behind the menu, but this much of it lies in the dark. */
+  dim(amount: number): void;
   /** Everybody who can be chosen, and how many there are in all. */
   people(): { mine: readonly CharacterDef[]; all: number };
   character(): CharacterDef;
@@ -183,6 +181,7 @@ export class Menu {
   show(): void {
     if (this.open) return;
     this.open = true;
+    this.options.dim(VEIL);
     this.box.hidden = false;
     const { options } = this, now = options.current();
     words(this.part('[data-words=title]'), [[now ? 'Paused' : 'Menu', COLOR.dim]]);
@@ -212,6 +211,7 @@ export class Menu {
   hide(): void {
     if (!this.open) return;
     this.open = false;
+    this.options.dim(0);
     this.box.hidden = true;
     this.who?.destroy(); this.where?.destroy();
     this.who = this.where = null;
@@ -233,7 +233,6 @@ export class Menu {
   }
   private fit(): void {
     if (!this.open) return;
-    this.veil();
     if (!this.who || !this.where || this.part('[data-page=choose]').hidden) return;
     const { box } = this, slots = ['characters', 'maps'].map(name => this.part(`[data-slot=${name}]`));
     // everything else is as high as it is, and what is left belongs to these two
@@ -246,17 +245,6 @@ export class Menu {
     // both rows end where the pictures end, so more of the game can be seen beside them
     slots[0]!.style.width = `${slots[1]!.firstElementChild!.clientWidth}px`;
     this.who.fit(big, small);
-  }
-  /** Darkness in the pixels of the game: most of them night, the rest untouched. */
-  private veil(): void {
-    const { left, top, width } = this.options.game.getBoundingClientRect(), tile = document.createElement('canvas'), g = tile.getContext('2d')!;
-    tile.width = tile.height = 8;
-    g.fillStyle = ditherPattern(g, COLOR.night, VEIL);
-    g.fillRect(0, 0, 8, 8);
-    const { style } = this.box;
-    style.backgroundImage = `url(${tile.toDataURL()})`;
-    style.backgroundSize = `${(8 * width) / WIDTH}px`;
-    style.backgroundPosition = `${left}px ${top}px`;
   }
 }
 

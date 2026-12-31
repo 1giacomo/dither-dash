@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { HEIGHT } from '../core/constants';
 import type { Level, Piece } from '../core/types';
 import { mapById } from '../maps';
 import { makePiece, pieceDef } from '../pieces';
@@ -46,7 +47,7 @@ describe('evolve', () => {
     expect(evolve(crossing(), 'easier', 1, { deaths: [atFirst, atFirst] }).pieces.map(p => p.id)).toEqual([1, 2, 4]);
   });
   it('easier: puts a helper where the player keeps falling', () => {
-    const next = evolve(crossing(), 'easier', 1, { deaths: [{ x: 130, y: 300 }, { x: 122, y: 300 }, { x: 140, y: 300 }] });
+    const next = evolve(crossing(), 'easier', 1, { deaths: [130, 122, 140].map(x => ({ x, y: HEIGHT - 20 })) });
     const helper = next.pieces.find(p => p.origin === 'helper')!;
     expect(helper).toBeDefined();
     expect(Math.abs((helper.col + helper.cols / 2) * 16 - 130)).toBeLessThan(64);
@@ -74,7 +75,7 @@ describe('evolve', () => {
       expect(faults(level)).toEqual([]);
       expect(solve(level).solved).toBe(true);
     }
-    expect(level.pieces.length).toBeLessThanOrEqual(21);
+    expect(level.pieces.length).toBeLessThanOrEqual(30);
   });
 });
 

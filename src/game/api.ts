@@ -36,6 +36,8 @@ export interface GameApi {
   restart(): void;
   /** While paused: advance one tick. */
   stepOnce(): void;
+  /** Where the picture ends, in px of the level: a tall window shows more of what is below it. */
+  readonly bottom: number;
   /** Mouse position → level pixels. */
   toLevel(clientX: number, clientY: number): Vec;
   /** Draw between the scenery and the level, every frame. Returns a function that removes it. */

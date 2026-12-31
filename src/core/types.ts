@@ -210,24 +210,23 @@ export interface View {
   time: number;
   /** The person asked for less motion: no shaking, flashing or glitching. */
   calm: boolean;
+  /** Where the picture ends, in px of the level. A tall window shows more of what is below it. Left out = where the level ends. */
+  bottom?: number;
 }
 
 // ── Maps and levels ───────────────────────────────────────────────────────
 
 /**
- * The fixed part of a level. `base` is 18 strings of 32 characters:
+ * The fixed part of a level. `base` is one string per row, ROWS strings of COLS characters:
  *   #  solid ground        =  one-way platform
  *   .  empty               ~  black void: touching it is death
  */
-export interface MapDef {
+export interface MapDef extends Shape {
+  /** `name/2` is the second of the other `shapes` of the map called `name`. */
   id: string;
   name: string;
-  base: string[];
-  /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
-  starts: Tile[];
-  goals: Tile[];
-  /** What only this map has: in every one of its levels. */
-  landmarks?: readonly Landmark[];
+  /** Other ways to put the same map together. The engine picks one for every new level. */
+  shapes?: readonly Shape[];
   /** Its colors and material. */
   theme: Theme;
   /** From this row down, the map's machine draws the solid ground itself. */
@@ -243,6 +242,16 @@ export interface MapDef {
    * stand on or to fear. When view.calm is true, nothing rushes or flashes.
    */
   scene?(g: CanvasRenderingContext2D, view: View, area?: Rect): void;
+}
+
+/** How a map is laid out. */
+export interface Shape {
+  base: string[];
+  /** Places the start and the goal can be. The tile the player's feet are in, on top of ground. */
+  starts: Tile[];
+  goals: Tile[];
+  /** What only this map has: in every one of its levels. */
+  landmarks?: readonly Landmark[];
 }
 
 /** A piece that is part of a map. What is left out has its default. */

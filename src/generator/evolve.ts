@@ -34,7 +34,7 @@ export interface EvolveOptions {
 }
 
 /** More pieces than this and the screen gets unreadable. */
-const CROWDED = 20;
+const CROWDED = 29;
 /** Whoever gets a power-up keeps it for this many rounds, and after that most of the time. */
 const STAYS = 5, STAYS_ON = 0.6;
 

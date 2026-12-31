@@ -1,7 +1,7 @@
 import type { InputFrame, Level } from '../core/types';
 import { replay } from '../generator/solve';
 import { unpack } from '../generator/tape';
-import { mapById } from '../maps';
+import { mapById, worldOf } from '../maps';
 import { lessonLevel, LESSONS } from '../maps/lessons';
 import data from './ready.json';
 
@@ -30,6 +30,6 @@ export const lessonLevels = (): Level[] => LESSONS.map((lesson, i) => ({ ...less
  * as long as the file fits the game: one that does not work is left out.
  */
 export function readyLevels(mapId: string | null = null, random = Math.random): Level[] {
-  const order = READY.levels.map(level => ({ level, at: random() - (level.mapId === mapId ? 1 : 0) })).sort((a, b) => a.at - b.at);
+  const order = READY.levels.map(level => ({ level, at: random() - (worldOf(level.mapId) === mapId ? 1 : 0) })).sort((a, b) => a.at - b.at);
   return order.map(o => o.level);
 }

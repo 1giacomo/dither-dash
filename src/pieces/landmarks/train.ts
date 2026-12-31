@@ -63,7 +63,7 @@ export const train: PieceDef<State> = {
   size: { cols: 8, rows: 3 }, minSize: { cols: 5, rows: 3 }, maxSize: { cols: 12, rows: 3 },
   params: [
     { key: 'way', label: 'Direction (-1 left, 1 right)', min: -1, max: 1, step: 2, default: -1 },
-    { key: 'between', label: 'Between the stops', min: 4, max: 24, step: 1, default: 12, unit: 'tiles' },
+    { key: 'between', label: 'Between the stops', min: 4, max: 30, step: 1, default: 12, unit: 'tiles' },
     { key: 'before', label: 'Tunnel to the first stop', min: 0, max: 12, step: 1, default: 2, unit: 'tiles' },
     { key: 'after', label: 'Last stop to the tunnel', min: 0, max: 12, step: 1, default: 2, unit: 'tiles' },
     { key: 'speed', label: 'Speed', min: 3, max: 12, step: 0.5, default: 7, unit: 'tiles/s' },

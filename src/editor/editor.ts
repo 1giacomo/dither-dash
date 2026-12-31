@@ -3,7 +3,7 @@ import { randomSeed } from '../core/rng';
 import type { Level, Piece, PlayerState, Vec, World } from '../core/types';
 import type { GameApi } from '../game/api';
 import { evolve, solve } from '../generator';
-import { MAPS, mapById } from '../maps';
+import { MAPS, mapById, worldOf } from '../maps';
 import { describeChange, problems, replay, standable, type Problem } from './check';
 import * as edit from './edit';
 import { pieceById, type Selection } from './edit';
@@ -186,7 +186,7 @@ export class Editor {
     }, 30);
   }
   build(o: { mapId?: string; seed?: number; difficulty?: number }, text = 'Built a new level. Undo brings back the one before.'): void {
-    const { mapId, seed, difficulty } = this.level;
+    const { seed, difficulty } = this.level, mapId = worldOf(this.level.mapId);
     this.work('Building a level…', () => {
       try { this.game.newLevel({ mapId, seed, difficulty, ...o }); } catch (e) {
         this.load(this.history.now);
@@ -197,7 +197,7 @@ export class Editor {
   }
   shuffle(): void { this.build({ seed: randomSeed() }, 'Shuffled. Undo brings back the level before.'); }
   otherMap(): void {
-    const others = MAPS.filter(m => m.id !== this.level.mapId), map = others[Math.floor(Math.random() * others.length)];
+    const others = MAPS.filter(m => m.id !== worldOf(this.level.mapId)), map = others[Math.floor(Math.random() * others.length)];
     if (map) this.build({ mapId: map.id, seed: randomSeed() }, `New map: ${map.name}.`);
     else this.say('There is only one map so far.');
   }

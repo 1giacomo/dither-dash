@@ -26,7 +26,7 @@ export interface CloseOptions {
 }
 
 /** States for finding out whether somebody still gets through somewhere. */
-const TRY_IT = 900;
+const TRY_IT = 1300;
 
 /** Can this way still be taken, give or take a little? */
 export const isOpen = (level: Level, way: Way): boolean =>

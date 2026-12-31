@@ -269,6 +269,7 @@ describe('the giant', () => {
   });
   it('sneezes at every fifth breath, and that throws much further than a jump', () => {
     const w = board(worldOn('do-not-wake'), middleOf(worldOn('do-not-wake')));
+    const { y } = w.player;
     let sneezes = 0, top = Infinity;
     for (let i = 0; i < 5 * 2 * 60; i++) { // five breaths of two seconds
       if (stepWorld(w, IDLE).some(e => e.type === 'bounce')) sneezes++;
@@ -276,7 +277,7 @@ describe('the giant', () => {
       expect(w.player.dead).toBe(false);
     }
     expect(sneezes).toBe(1);
-    expect(top).toBeLessThan(5 * 16);
+    expect(y - top).toBeGreaterThan(6 * 16);
   });
 });
 
@@ -288,7 +289,8 @@ describe('the tide', () => {
     let dry = 0, longest = 0, high = Infinity;
     for (let i = 0; i < 1500; i++) { stepWorld(w, IDLE); dry = wet(w) ? 0 : dry + 1; longest = Math.max(longest, dry); high = Math.min(high, wet(w)?.y ?? Infinity); }
     expect(longest * STEP).toBeGreaterThan(3);
-    expect(high).toBeLessThan(12 * 16);
+    // up to just below the first start
+    expect(high).toBeLessThan((mapById('low-tide').starts[0]!.row + 5) * 16);
   });
   it('lifts the boats and their passengers, who stay dry', () => {
     for (const part of [0, 1]) {

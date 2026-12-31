@@ -38,7 +38,7 @@ export const invaders: PieceDef<State> = {
   type: 'landmark.invaders', name: 'Marching aliens', role: 'support', danger: 0.1, home: 'insert-coin',
   size: { cols: 6, rows: 1 }, minSize: { cols: 2, rows: 1 }, maxSize: { cols: 12, rows: 1 },
   params: [
-    { key: 'steps', label: 'Steps across', min: 1, max: 24, step: 1, default: 8 },
+    { key: 'steps', label: 'Steps across', min: 1, max: 30, step: 1, default: 8 },
     { key: 'down', label: 'Steps down', min: 0, max: 4, step: 1, default: 1 },
     { key: 'beat', label: 'One step every', min: 0.25, max: 0.8, step: 0.05, default: 0.35, unit: 's' },
     PHASE,
