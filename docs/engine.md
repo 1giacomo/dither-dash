@@ -92,4 +92,4 @@ All of this is only a head start. A proof counts when the real physics confirm i
 
 ## Speed
 
-Building takes one or two seconds, at worst about four. `BUDGET` in `generate.ts` limits how many combinations are tried. The next map is built ahead while you play, in a worker of its own (`generateAhead`).
+Building takes one or two seconds, at worst about four. `BUDGET` in `generate.ts` limits how many combinations are tried. Other maps and shuffled levels are built ahead while you play, in a worker of their own (`generateAhead`, see `src/game/ahead.ts`). Help is worked out as soon as it is due (`src/game/help.ts`).

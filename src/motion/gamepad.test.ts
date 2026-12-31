@@ -112,12 +112,22 @@ describe('the right stick', () => {
 });
 
 describe('the buttons that answer', () => {
-  it('start again on top, and say yes, no, something else or practice on the d-pad, once per press', () => {
-    for (const [button, what] of [[Y, 'again'], [12, 'flag'], [LEFT, 'yes'], [15, 'no'], [13, 'other']] as const) {
+  it('start again on top, and build, say yes or shuffle on the d-pad, once per press', () => {
+    for (const [button, what] of [[Y, 'again'], [12, 'build'], [LEFT, 'yes'], [RIGHT, 'shuffle']] as const) {
       hold(button); expect(pads.pressed()[0]).toBe(what);
       now += 1000; expect(pads.pressed()).not.toContain(what);
       hold(); pads.pressed();
     }
+  });
+  it('do nothing for down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toEqual(['down']); });
+  it('can be asked whether they are still held', () => {
+    expect(pads.holds('shuffle')).toBe(false);
+    hold(RIGHT); pads.pressed();
+    expect([pads.holds('shuffle'), pads.holds('yes')]).toEqual([true, false]);
+    hold(RIGHT, A); on();
+    expect(pads.holds('shuffle')).toBe(true);
+    hold(); pads.pressed();
+    expect(pads.holds('shuffle')).toBe(false);
   });
   it('are never the stick', () => {
     for (const [x, y] of [[0, -1], [0, 1], [1, 0], [-1, 0]] as const) { pad.stick(x, y); expect(pads.pressed()).toHaveLength(1); pad.stick(0, 0); pads.pressed(); }

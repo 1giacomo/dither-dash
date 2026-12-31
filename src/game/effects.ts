@@ -172,8 +172,8 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
   return end;
 }
 
-/** Below the status: which key brings other help, or none. */
-export function drawChoice(g: CanvasRenderingContext2D, line: string): void {
+/** Below the status: which key brings help. */
+export function drawOffer(g: CanvasRenderingContext2D, line: string): void {
   const { w, h } = capTextSize(line);
   g.fillStyle = COLOR.night;
   g.fillRect(3, 16, w + 6, h + 4);

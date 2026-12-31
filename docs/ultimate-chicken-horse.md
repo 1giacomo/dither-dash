@@ -6,8 +6,8 @@ A party platformer: everyone adds a piece to the level, then everyone tries to r
 |---|---|
 | Each round, players place one piece from a random box, then all run to the goal | The game places the pieces, you run |
 | Pieces pile up on the same map, so tension grows round by round | Winning adds to the same scenario instead of replacing it |
-| No points when everybody or nobody finishes, so levels drift to "hard but possible" | The director aims for that: harder after a win, easier after repeated deaths |
-| Comeback points for players who keep failing | Helper pieces after repeated deaths |
+| No points when everybody or nobody finishes, so levels drift to "hard but possible" | The director aims for that: harder after a win, and easier after repeated deaths for whoever wants that |
+| Comeback points for players who keep failing | Helper pieces are offered after repeated deaths |
 | One hit kills, restarts are instant | Same |
 | Traps stick to surfaces, even moving ones; blocks with spikes on one side flip over; saws swing on arms | Spikes need a surface, flip blocks, saws on arms |
 | A black hole kills but can also stretch a jump | Same |

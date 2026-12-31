@@ -4,7 +4,7 @@ import type { StorySaved } from './story/progress';
 const KEY = 'dither-dash';
 export interface Saved {
   character?: string;
-  /** The mode that was played last. */
+  /** From the days with more than one way to play: which one was played last. Somebody has been here, no more. */
   mode?: string;
   /** Characters that have joined, by id. See roster.ts. */
   met?: string[];
@@ -12,13 +12,14 @@ export interface Saved {
   pieces?: string[];
   /** When the next stranger turns up, and how. See encounters/often.ts. */
   meeting?: unknown;
-  // every mode keeps what it needs in one field of its own
+  // every way to play keeps what it needs in one field of its own
   /** The run of Infinite, to go on with. See run.ts. */
   infinite?: unknown;
   /** Has the key for starting again ever been used? See stuck.ts. */
   restarted?: boolean;
   /** What has been won, and how often. See prizes.ts. */
   prizes?: Partial<Record<string, number>>;
+  /** Stays as it is until the story comes back. */
   story?: StorySaved;
 }
 

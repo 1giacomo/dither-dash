@@ -2,7 +2,7 @@
 
 A 2D platformer for the browser. The game builds a course out of platforms,
 traps and gadgets, you try to get from the start to the goal, and it gets
-harder when you win and easier when you are stuck.
+harder when you win. When you are stuck, it offers help, and you decide.
 
 ```bash
 npm install
@@ -12,8 +12,8 @@ npm run dev
 Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 
 The title plays itself. Press any key and you take over right there, in that
-level: the first round of **Infinite**, which goes on for as many rounds as you
-can. Come back later and your character sleeps where you left it.
+level: the first round of as many as you can, each new map a random one. Come
+back later and your character sleeps where you left it.
 
 | Key | Does |
 |---|---|
@@ -23,11 +23,10 @@ can. Come back later and your character sleeps where you left it.
 | Jump again in mid-air | Use a power-up. Hold it for the glider. For the jetpack, just keep holding the first jump |
 | S or ↓ | Drop through thin platforms |
 | 1 to 9 | Change character |
-| Q E | In the menu: the character before, the next one |
-| ← → or A D, or the wheel | In the menu, on the big picture: the world before, the next one. Enter plays there |
+| ← → or Q E | In the menu: the character before, the next one |
 | R | Start again |
-| N | New scenario. Does not count as a round. On the title: a new run |
-| H | After help has come: another kind of help, or none |
+| N | Shuffle: the same map with new pieces. Hold it for another map. Neither counts as a round. On the title: a new run |
+| H | Take the help that is offered after some falls. Again: more help. Hold it for no |
 | C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
 | F, G | Dance, and small gestures. Any movement ends them |
 | Tab | Debug mode |
@@ -37,13 +36,12 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 
 | Gamepad | Does |
 |---|---|
-| Stick or D-pad | Move, down drops through thin platforms |
-| Bottom or top button (A or Y) | Jump |
+| Stick | Move, down drops through thin platforms |
+| Bottom button (A) | Jump |
 | Left or right button (X or B), any shoulder button | Run |
-| View, Share or − | Start again |
-| Press the right stick | New scenario |
-| Up on the D-pad | Practice flag |
-| Press the left stick | While the question is there: another kind of help, or none. Or play as whoever has just joined |
+| Top button (Y) | Start again |
+| Right on the D-pad | Shuffle, or hold it for another map. On the title: a new run |
+| Left on the D-pad | Yes: take the help that is offered, or play as whoever has just joined. Hold it for no |
 | Right stick up, or any other way | Dance, small gestures |
 | LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |

@@ -43,7 +43,7 @@ export class StoryMode implements Mode {
       today: () => new Date(), build: dayStage,
       hints: {
         board: (g, x, y) => drawHints(g, [cap('jump', 'play')], x, y, 'right'),
-        won: (g, x, y) => drawHints(g, [cap('restart', 'again'), cap('jump', 'next'), cap('next', 'levels')], x, y, 'center'),
+        won: (g, x, y) => drawHints(g, [cap('restart', 'again'), cap('jump', 'next'), cap('shuffle', 'levels')], x, y, 'center'),
       },
     });
   }
@@ -76,7 +76,7 @@ export class StoryMode implements Mode {
   press(what: PadPress): boolean { return this.story.press(what); }
 }
 
-const cap = (control: 'jump' | 'restart' | 'next', does: string): string => `[${capsFor(control)[0]}] ${does}`;
+const cap = (control: 'jump' | 'restart' | 'shuffle', does: string): string => `[${capsFor(control)[0]}] ${does}`;
 
 /** What some keys do, side by side: the caps of whatever is in hand. (x, y) is the middle or the right end of the words, at their top. */
 function drawHints(g: CanvasRenderingContext2D, hints: string[], x: number, y: number, align: 'center' | 'right'): void {

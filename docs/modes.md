@@ -1,30 +1,51 @@
-# Modes
+# The game: Infinite
 
-The menu offers four ways to play. `src/game/modes.ts` lists them, and says what a mode has to be able to do.
+There is one way to play: levels made by the engine, on a random map, for as many rounds as you can. The game always opens in it.
 
-| Mode | What it is | State |
-|---|---|---|
-| Infinite | Levels made by the engine. The goal: as many rounds as you can. Any key on the title starts it. | ready, see below |
-| Story | Fixed, chosen levels on a board, with your own ghost and the best time to beat. See `story.md` | two worlds with four levels each, and the level of the day |
-| Gallery | Build levels, publish them, find them by number, race for the record | coming later |
-| Multiplayer | Two to five players on one screen, or one keyboard in turns. Fits into Infinite too | coming later |
+## The others are away for the moment
 
-## How a mode fits in
+Story, Gallery and Multiplayer are not in the menu, not reachable, and not in what the browser loads.
 
-- `main.ts` holds the one that is being played: `enter()` when it starts, `leave()` before another one does. After `leave()` nothing it was preparing may arrive, and nothing it draws may stay.
-- A mode works through `GameApi`: it loads levels, listens to `sim`, `status` and `level`, and draws with `overlay` and `underlay`. It never changes the simulation.
-- Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. A mode asks `isPractice(game, event)` from `practice.ts` before it counts a win or a fall, and then only starts again. `game.practising` says whether the run that is going on began at the flag.
-- It can take keys and buttons before `main.ts` does (`key`, `press`), for example to walk on a board. While it says `still`, the level behind stands still.
-- What it wants to remember is one field of `Saved` in `storage.ts`, named after the mode.
+- **Story** is finished as far as it went, and stays in `src/game/story` with its tests (see `story.md`). Nothing in the game imports it. What somebody has reached there stays in the storage, in the field `story`: nobody reads or changes it.
+- **Gallery** and **Multiplayer** were never built: see `backlog.md`.
+
+To bring one back: `Mode` in `src/game/modes.ts` says what a way to play has to be able to do, and `Start` (Infinite) and `StoryMode` both do it. `main.ts` then has to hold the one that is on, call `leave()` before another one's `enter()`, and give it keys and buttons first (`key`, `press`). The commit "Only Infinite" took exactly that out.
+
+These rules still hold for everything that is played:
+
+- It works through `GameApi`: it loads levels, listens to `sim`, `status` and `level`, and draws with `overlay` and `underlay`. It never changes the simulation.
+- Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. Ask `isPractice(game, event)` from `practice.ts` before counting a win or a fall, and then only start again. `game.practising` says whether the run that is going on began at the flag.
+- `game.swap(level)` changes the level in the middle of a run: another version of the same map. The player, the clock, and every piece that is still there go on as they were (`src/sim/swap.ts`). It sends no `level` event, because nobody has to begin anew. Until the next restart there is no `way` and no `tape`. `landsOn` says whether something new would appear on top of the player.
+- What it wants to remember is one field of `Saved` in `storage.ts`.
 - Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins. Pieces one may place come from `stock.ts`, which works the same way.
 
 ## Infinite
 
-**The title** (`title.ts`) has no menu. On a first visit and after a finished run, characters run through real levels on the keys that prove them. The first key, click or button takes over right there and already counts as a movement. Only a first visit always begins with the first lesson. Esc or Start opens the menu instead. Whoever comes back finds their level, round, difficulty and their character asleep at the start.
+**The title** (`title.ts`) has no menu. On a first visit and after a finished run, characters run through real levels on the keys that prove them. The first key, click or button takes over right there and already counts as a movement. Only a first visit always begins with the first lesson. Esc or Start opens the menu instead. N, or right on the d-pad, begins a new run and asks once. Whoever comes back finds their level, round, difficulty and their character asleep at the start.
 
 **Levels that are there at once** (`ready.ts`, `ready.json`): one gentle level for each map, and six lessons (`src/maps/lessons.ts`: walk and run, jump, big steps, drop, wall jump, start again) for somebody who has never been here. The last one is a trap: the first way down to the flag leads into a cellar without a way out, and only there the key for starting again shows up. The title never shows that one. Whoever didn't fall for it is told by `stuck.ts` the first time a try takes 25 seconds. Once the key has been used, that is remembered and nobody mentions it again. The lessons use no words: `signs.ts` hangs up pictures of the keys, or of the buttons of the gamepad in hand. Each carries the keys that beat it. `ready.test.ts` fails when a change to maps, pieces or movement breaks one: `npm run levels` mends those, `npm run levels:new` builds all of them anew.
 
-**A run** (`run.ts`, `rounds.ts`, `flow.ts`): every win is a round, also a lesson. N takes another level and is not a round. The best round is remembered, and beating it is celebrated once per run. `start.ts` is the mode itself: opening, coming back, a new run, and `enter` and `leave`.
+**A run** (`run.ts`, `rounds.ts`, `flow.ts`): every win is a round, also a lesson. The best round is remembered, and beating it is celebrated once per run. `start.ts` is how it begins: opening, coming back, a new run.
+
+**Shuffle** (`hold.ts`, `ahead.ts`): one key, N or right on the d-pad. Neither way is a round, and the difficulty stays.
+
+| Press | Does | When |
+|---|---|---|
+| short | the same map with new pieces, maybe in another of its shapes | when it is let go |
+| held for half a second | another random map | as soon as the time is up. A small sign over the player fills until then |
+
+- Both are there at once: `Ahead` keeps two shuffled levels and two other maps ready, built one at a time in the worker for things that can wait. Whoever is faster than that sees the sign until the level is there, and plays on meanwhile. Pressing again does not start over.
+- They are built a bit harder than now (`LATER`), because they are mostly needed after a win or two, and anew once the difficulty has moved away.
+- The next map of a run comes from there, too. It is never the one that was just left.
+- In a lesson, both ways end the lessons.
+
+**Help** (`help.ts`) comes only to whoever wants it. After four falls, and after every three more, one line below the round offers it. The level stays as it is, and as hard as it is.
+
+- H, or left on the d-pad, takes it: something to stand on, or less that hurts, or now and then a power-up. It was worked out before the line came up, so it is there at once, right in the level, and the run goes on (`game.swap`). Only after a fall, or where it would land on the player, does the level begin again.
+- Held for half a second, the same key is a no: the line goes away until help is due again. The same small sign fills as for shuffling.
+- Doing nothing is a no as well. The line stays as long as the level does, and never gets in the way. When it comes again, the help fits the newest falls.
+- Whoever has taken some can press again for more, also before the line comes back.
+- Not while practicing. In lessons it is the same.
 
 **Now and then**
 
@@ -33,11 +54,10 @@ The menu offers four ways to play. `src/game/modes.ts` lists them, and says what
 | A piece to win: see below | on every map that stays for four rounds or more, in the last four | `loot.ts` |
 | Broken level: the colours of another world, until it is beaten | from round 4, one level in thirty | `twist.ts` |
 | Lights out: only the player, what hurts, power-ups and the flag give light | from round 8, one in ten of the levels that come back harder. Help turns the light on again | `twist.ts`, `dark.ts` |
-| A choice of help: H goes from the help that came to the other kind, to none, and around again. After a no, no more help comes by itself | whenever help has come, not in lessons | `help.ts` |
 
 All of this is only drawn, or picks between levels the engine has proven. The simulation knows nothing about it.
 
-**Marks** are counted in `prizes.ts`: `broken`, and `stubborn` for a win after saying no to help. `onPrize` tells whoever wants to hand something out for it.
+**Marks** are counted in `prizes.ts`: `broken`, and `stubborn` for a win after help was offered and none was taken. `onPrize` tells whoever wants to hand something out for it.
 
 ## Keys
 
@@ -45,19 +65,20 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 |---|---|---|
 | A D, arrows, Space, Shift, S | stick, A, X or RT, stick down | move, jump, rush, drop |
 | R | Y | this level from the start, at once |
-| N | D-pad down | another level: a new one in Infinite, the board in the Story. On the title: a new run, asks once |
-| H | D-pad, in the first 3 seconds, while the question is on the screen: left yes, right no, down another kind | after help has come: another kind, or none (Infinite) |
+| N, short | D-pad right, short | shuffle: the same map with new pieces. On the title: a new run, asks once |
+| N, held | D-pad right, held | another random map |
+| H, short | D-pad left, short | yes: take the help that is offered |
+| H, held | D-pad left, held | no: the offer goes away until help is due again |
 | Esc | Start | menu |
-| Tab | | debug mode |
+| Tab | D-pad up | debug mode, to become the edit mode. Up has only its name so far (`build`) |
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |
-| C | D-pad up | practice flag: put it down, move it, or take it away when standing at it |
-| Enter | D-pad left, or right for no | play as whoever has just joined, while the card is there |
-| T | | ghost on or off (Story) |
+| C | | practice flag: put it down, move it, or take it away when standing at it |
+| Enter | D-pad left. Held: no | play as whoever has just joined, while the card is there. It goes by itself |
 | M | | sound off (kept free for the sounds) |
-| Q E, in the menu | LT RT | character before, character after |
+| Q E or ← →, in the menu | LT RT, or left and right | character before, character after |
 
-The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody. It answers: up practice flag, left yes, right no, down something else.
+The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down does nothing.
 
 ## Collecting
 
@@ -80,11 +101,11 @@ Now and then somebody sleeps in the level. Touch them, and they ride on your bac
 
 - **How often** is all in `OFTEN` in `src/game/encounters/often.ts`: how early the first one comes, how many rounds lie between them (about 8), how rare each character is.
 - **When on a map**: rather late, when the level has become interesting. `chances` says how likely whoever is due really comes in the first round of a map, in the second and so on. The rounds they waited are taken off the next wait, so they are as many as before, only later.
-- **When the level changes** in the middle of a run, because of some help or because somebody builds, they stay, and so does the piece to win. Nobody has to tell them: they look at `game.level` themselves. When something stands in their place now, they move to another proven one, or sleep on right on top of it.
+- **When the level changes** in the middle of a run, because of some help or because somebody builds, they stay, and so does the piece to win. After `game.swap` nobody has to tell them: they look at `game.level` themselves. When something stands in their place now, they climb on top of it at once (`onTop` in `solid.ts`), and move to another place as soon as one is proven.
 - Only one of them at a time, and nobody is ever needed to win. Whoever was missed often comes again, and sooner.
 - They live **outside the simulation**: `Encounters` watches the `tick`, `status` and `level` events of the game and only draws. A level plays out the same way with and without them. Being carried weighs nothing.
 - Places for the sleeper are proven (`findPlace` in `src/generator/places.ts`): the solver gets there without a power-up, and from there to the flag. Where there is no such place, the next round gets a chance.
-- `Encounters` knows nothing about modes. `visitors` in `main.ts` switches it on (`encounters.on`) while a run of Infinite goes on: not behind the title, and not in a lesson. Another mode only has to be added there.
+- `visitors` in `main.ts` switches it on (`encounters.on`) while a run goes on: not behind the title, and not in a lesson.
 
 ### Winning a piece
 
