@@ -4,10 +4,10 @@ import type { Level, Rect, Vec, View, World } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { thumb, ticksIn } from '../editor/thumb';
-import { mapById, mapColliders } from '../maps';
-import { occupied, pieceDef } from '../pieces';
+import { pieceDef } from '../pieces';
 import { byWeight } from './encounters/often';
 import { label } from './encounters/looks';
+import { solids } from './solid';
 import { pieceRarityOf, stock, type PieceRarity } from './stock';
 
 /** Rounds it has to be brought through, one after the other. The last of them is the last one on that map. */
@@ -179,7 +179,7 @@ function picture(type: string): { canvas: HTMLCanvasElement; paint(view: View): 
 /** Above the start, where nothing is in the way and one jump is enough. Null: there is no such place. `keep`: rather where it is. */
 export function place(level: Level, keep?: Vec): Vec | null {
   const { x, y } = standIn(level.start), feet = y + PLAYER_H, cx = x + PLAYER_W / 2;
-  const solid: Rect[] = [...mapColliders(mapById(level.mapId)), ...level.pieces.flatMap(occupied)];
+  const solid = solids(level);
   for (const up of keep ? [feet - keep.y, ...HEIGHTS] : HEIGHTS) {
     // the whole way up has to be free, not only the place itself
     const way = { x: x - 2, y: feet - up - TILE / 2, w: PLAYER_W + 4, h: up + TILE / 2 - 1 };

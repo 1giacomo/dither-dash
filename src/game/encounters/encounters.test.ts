@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_W } from '../../core/constants';
+import { PLAYER_H, PLAYER_W, TILE } from '../../core/constants';
 import type { InputFrame, Level, Vec, View, World } from '../../core/types';
 import { STARTERS } from '../../characters';
 import { makePiece } from '../../pieces';
@@ -135,6 +135,24 @@ describe('building in the middle of a run', () => {
     expect(host.draw()).toBeGreaterThan(20);
     host.tick(1, SPOT); host.end(true);
     expect(joined).toEqual(['bug']);
+  });
+  it('they climb on top of what is built on them, where one can still get to them, and down again without it', async () => {
+    const col = Math.floor((SPOT.x + PLAYER_W / 2) / TILE), row = Math.floor((SPOT.y + PLAYER_H / 2) / TILE), top = { x: SPOT.x, y: row * TILE - PLAYER_H };
+    const buried: Level = { ...LEVEL, pieces: [makePiece('block.single', 1, col, row)] };
+    for (const [last, spot, other] of [[buried, top, SPOT], [{ ...LEVEL }, SPOT, { ...top, y: top.y - PLAYER_H }]] as const) {
+      let at: Vec | null = SPOT;
+      const { host, joined } = await meeting({ find: async () => at });
+      at = null; // no place can be proven any more
+      for (const level of new Set([buried, last])) { host.swap(level); host.draw(); await settle(); }
+      host.tick(1, other); host.end(true);
+      expect(joined).toEqual([]);
+      at = SPOT;
+      const again = await meeting({ find: async () => at });
+      at = null;
+      for (const level of new Set([buried, last])) { again.host.swap(level); again.host.draw(); }
+      again.host.tick(1, spot); again.host.end(true);
+      expect(again.joined).toEqual(['bug']);
+    }
   });
   it('whoever is on the back stays there, also in another world that goes on, and a fall puts them to the new place', async () => {
     for (const anew of [false, true]) {

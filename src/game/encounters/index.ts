@@ -10,6 +10,7 @@ import { placeAsync } from '../../generator';
 import { baseAt, mapById } from '../../maps';
 import type { GameApi } from '../api';
 import { isEdited } from '../rounds';
+import { onTop } from '../solid';
 import { Carry, ticks } from './carry';
 import { Schedule, type Plan } from './often';
 
@@ -120,14 +121,15 @@ export class Encounters {
 
   /**
    * The level can change in the middle of a try without a word, when somebody
-   * builds. Whoever is there stays, and moves over if something stands in their
-   * place. If there is no other one, they sleep on right on top of it.
+   * builds. Whoever is there stays. If something stands in their place, they are
+   * on top of it at once, and move over as soon as another place is proven.
    */
   private look(): void {
     const { level } = this.game, before = this.level;
     if (level === before) return;
     if (level.mapId !== before?.mapId || level.seed !== before.seed) { this.arrived(); return; }
     this.level = level;
+    if (this.place) this.current?.move(onTop(level, this.place.at));
     // whoever is looking for a place already looks again afterwards
     if (this.on && this.guest && this.looking !== this.turn) void this.prepare();
   }
