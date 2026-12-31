@@ -22,7 +22,7 @@ export const CONTROLS = {
   practice: { does: 'Practice flag, on and off', keys: ['C'], pad: [] },
   dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
   gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },
-  build: { does: 'Debug mode', keys: ['Tab'], pad: ['up'] },
+  build: { does: 'Change the level, and go on', keys: ['Tab'], pad: ['up'] },
   character: { does: 'Change character, in this menu', keys: ['Q', 'E'], pad: ['l2', 'r2'] },
   menu: { does: 'This menu', keys: ['Esc'], pad: ['start'] },
 } as const satisfies Record<string, Control>;

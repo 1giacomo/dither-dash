@@ -1,6 +1,6 @@
 import { randomSeed } from '../core/rng';
-import type { Level, SimEvent } from '../core/types';
-import { evolveAhead, evolveAsync } from '../generator';
+import type { Level, Piece, SimEvent, Vec } from '../core/types';
+import { evolveAhead, evolveAsync, pack, solveAsync } from '../generator';
 import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { landsOn } from '../sim/swap';
@@ -20,6 +20,8 @@ import { twistFor, type Twist } from './twist';
 
 /** How long to look at a death, or enjoy a win or a record, before going on. */
 const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
+/** How much easier the level is meant to be with an idea of the engine. */
+const IDEA = 0.04;
 
 /**
  * The rounds of Infinite: as many as you can. Turns single levels into a game
@@ -64,7 +66,7 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offers) drawOffer(g, `[${capsFor('help')[0]}] ${this.help.again ? 'more' : 'some'} help`);
+      if (this.offers && !game.paused) drawOffer(g, `[${capsFor('help')[0]}] ${this.help.again ? 'more' : 'some'} help [${capsFor('build')[0]}] change it`);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -135,6 +137,7 @@ export class Flow {
         void this.after(AFTER_DEATH, () => null);
       }
       if (e.type === 'finish') {
+        this.game.level.proof ??= this.game.tape ?? undefined; // a level the player has rebuilt: this is how it is done
         const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
         const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
         const news = next.record ? [`New record: round ${this.rounds.round}`] : [];
@@ -220,6 +223,43 @@ export class Flow {
     this.say(describeChange(before, helped.level, 'easier'));
     this.remember();
     return true;
+  }
+
+  /** May the level be changed right now? After a fall it begins again first. Lessons stay as they are. */
+  beginBuilding(): boolean {
+    const { game } = this;
+    if (!this.active || this.pending || game.paused || game.mode !== 'play' || game.status === 'won' || lessonOf(game.level.mapId)) return false;
+    if (game.status === 'dead') this.restart();
+    this.effects.hush();
+    return true;
+  }
+  /** What the engine would do to help here, right now. */
+  idea(level: Level, help: 'support' | 'less', deaths: readonly Vec[]): Promise<Level> {
+    return evolveAsync(level, 'easier', randomSeed(), { deaths, difficulty: this.afterIdea, help });
+  }
+  private get afterIdea(): number { return Math.max(0, this.rounds.difficulty - IDEA); }
+  /** The player has changed the level in the middle of the run, by hand or with an idea of the engine. It counts like any other. */
+  built(added?: Piece[]): void {
+    const { game } = this;
+    if (added) {
+      this.rounds.chose(this.afterIdea);
+      this.effects.arrive(added, game.time);
+    } else this.rounds.changed();
+    this.help.clear();
+    if (this.twist?.kind === 'dark') this.dress(null); // nobody can build in the dark
+    this.remember();
+    void this.prove(game.level);
+  }
+  /**
+   * How the level can be beaten now, worked out while the player goes on. With that
+   * the next one is there as quickly as ever, and the level is remembered between visits.
+   */
+  private async prove(level: Level): Promise<void> {
+    if (level.proof) return;
+    const found = await solveAsync(level).catch(() => null);
+    if (!found?.solved || this.game.level !== level) return;
+    level.proof = pack(found.inputs);
+    this.remember();
   }
 
   /** One step further. When the engine finds nothing more to do here, not even at a second try, this level is used up. */

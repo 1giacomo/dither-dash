@@ -7,8 +7,9 @@ import type { Game } from './game';
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return new Promise<Level>((done, fail) => { ready.push(done); if (failing) fail(new Error('no')); }); };
-vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)) }));
+vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)), solveAsync: vi.fn((...a) => build('solve', a)) }));
 const { Flow } = await import('./flow');
+const { lessonLevels } = await import('./ready');
 const { newRun } = await import('./rounds');
 const { forgetPrizes, prizeCount } = await import('./prizes');
 
@@ -30,7 +31,9 @@ function fakeGame() {
     setLevel(l: Level) { game.level = l; game.status = 'playing'; listeners.level!(l); },
     restart() { game.restarts++; game.status = 'playing'; },
     swap(l: Level) { game.level = l; game.swaps++; },
+    paused: false,
     way: null as Way | null,
+    tape: null as number[] | null,
     win(way: Way) { game.way = way; game.status = 'won'; listeners.sim!([{ type: 'finish', x: 400, y: 50 }] satisfies SimEvent[]); },
     die() { game.status = 'dead'; listeners.sim!([{ type: 'die', cause: 'hazard', x: 50, y: 50 }] satisfies SimEvent[]); },
   };
@@ -352,6 +355,76 @@ describe('the next level', () => {
     flow.shuffle('map');
     await answer('generate', level(7));
     expect(game.level.seed).toBe(7);
+  });
+});
+
+describe('a level the player changes in the middle of the run', () => {
+  beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const start = (first = level(1)) => {
+    const game = fakeGame(), kept: (Level | null)[] = [], flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.level));
+    game.level = first;
+    flow.begin({ ...newRun(), lessons: [] });
+    return { game, flow, kept };
+  };
+  const mine = (): Level => ({ ...level(1), pieces: [makePiece('block.single', 1, 20, 6)] });
+
+  it('can be changed while playing, and right after a fall, which then is over', () => {
+    const { game, flow } = start();
+    expect(flow.beginBuilding()).toBe(true);
+    expect(game.restarts).toBe(0);
+    game.die();
+    expect(flow.beginBuilding()).toBe(true);
+    expect([game.status, game.restarts]).toEqual(['playing', 1]);
+  });
+  it('not after a win, not while another level is on its way, not behind a menu, and not in a lesson', () => {
+    const { game, flow } = start();
+    game.paused = true;
+    expect(flow.beginBuilding()).toBe(false);
+    game.paused = false;
+    flow.shuffle('map');
+    expect(flow.beginBuilding()).toBe(false);
+    const won = start();
+    won.game.win(null as unknown as Way);
+    expect(won.flow.beginBuilding()).toBe(false);
+    expect(start(lessonLevels()[0]!).flow.beginBuilding()).toBe(false);
+  });
+  it('a win on it is a round like any other', () => {
+    const { game, flow } = start();
+    game.swap(mine()); flow.built();
+    game.win(null as unknown as Way);
+    expect(flow.rounds.round).toBe(2);
+    const [from, how] = asked.find(a => a.what === 'evolve')!.args;
+    expect([from, how]).toEqual([game.level, 'harder']);
+  });
+  it('is remembered with a proof, which is worked out while the player goes on', async () => {
+    const { game, flow, kept } = start();
+    game.swap(mine()); flow.built();
+    ready[asked.findIndex(a => a.what === 'solve')]!({ solved: true, inputs: [{ left: false, right: true, up: false, down: false, jump: false, run: false }] } as unknown as Level);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(kept.at(-1)!.proof!.length).toBeGreaterThan(0);
+  });
+  it('whoever wins first has proven it themselves', () => {
+    const { game, flow } = start();
+    game.swap(mine()); flow.built();
+    game.tape = [3, 4];
+    game.win(null as unknown as Way);
+    expect(game.level.proof).toEqual([3, 4]);
+  });
+  it('help that was worked out for the old level is not offered any more', async () => {
+    const { game, flow } = start();
+    for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+    await answer('evolve', { ...level(1), pieces: [makePiece('platform.plain', 1, 10, 6)] });
+    expect(flow.offers).toBe(true);
+    game.swap(mine()); flow.built();
+    expect(flow.offers).toBe(false);
+  });
+  it('with an idea of the engine it gets a little easier, by hand it does not', () => {
+    const { flow } = start(), { difficulty } = flow.rounds;
+    flow.built();
+    expect(flow.rounds.difficulty).toBe(difficulty);
+    flow.built([]);
+    expect(flow.rounds.difficulty).toBeLessThan(difficulty);
   });
 });
 

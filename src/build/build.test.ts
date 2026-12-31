@@ -190,11 +190,11 @@ describe('building in the middle of a run', () => {
   const IDEA = level([lift, tramp]), IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
   const pad = (...pressed: BuildPad['pressed'][number][]): BuildPad => ({ pressed, ways: [], right: { x: 0, y: 0 } });
   async function start(ready = true) {
-    const game = site(), done = vi.fn(), taken = vi.fn();
-    const build = new Build(game, { shelf: () => FIRST, idea: async (_, kind) => (kind === 'less' ? IDEA : null), falls: () => [], ready: () => ready, onTaken: taken, onDone: done, announce: () => {} });
+    const game = site(), done = vi.fn();
+    const build = new Build(game, { shelf: () => FIRST, idea: async (_, kind) => (kind === 'less' ? IDEA : null), falls: () => [], begin: () => ready, onDone: done, announce: () => {} });
     build.toggle();
     await vi.waitFor(() => expect(build.ideas.busy).toBe(false));
-    return { game, build, done, taken };
+    return { game, build, done };
   }
 
   it('everything stands still, and goes on with the first key that moves the player', async () => {
@@ -202,7 +202,7 @@ describe('building in the middle of a run', () => {
     expect([build.open, game.paused]).toEqual([true, true]);
     build.toggle();
     expect([build.open, build.resting, game.paused]).toEqual([false, true, true]);
-    expect(done).toHaveBeenCalledWith(false);
+    expect(done).toHaveBeenCalledWith(false, undefined);
     const right = { ...IDLE, right: true };
     build.wake(right); // held since before
     expect(game.paused).toBe(true);
@@ -214,18 +214,17 @@ describe('building in the middle of a run', () => {
     expect([build.open, game.paused]).toEqual([false, false]);
   });
   it('an idea is taken with one button', async () => {
-    const { game, build, done, taken } = await start(), { player } = game.world;
+    const { game, build, done } = await start(), { player } = game.world;
     build.pad(pad('bottom', 'ok'), 0.016);
     expect(game.level).toBe(IDEA);
     expect(game.world.player).toBe(player);
     expect(build.open).toBe(false);
-    expect(done).toHaveBeenCalledWith(true);
-    expect(taken).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledWith(true, []);
   });
   it('no idea puts something solid where the player is right now', async () => {
     const game = site(), wall = makePiece('block.wall', 9, 30, 4);
     game.world.player.x = 30 * 16; game.world.player.y = 5 * 16;
-    const build = new Build(game, { shelf: () => FIRST, idea: async l => ({ ...l, pieces: [...l.pieces, wall] }), falls: () => [], ready: () => true, onTaken: () => {}, onDone: () => {}, announce: () => {} });
+    const build = new Build(game, { shelf: () => FIRST, idea: async l => ({ ...l, pieces: [...l.pieces, wall] }), falls: () => [], begin: () => true, onDone: () => {}, announce: () => {} });
     build.show();
     await vi.waitFor(() => expect(build.ideas.busy).toBe(false));
     expect(build.ideas.list).toHaveLength(0);
@@ -284,9 +283,17 @@ describe('building in the middle of a run', () => {
     build.down({ x: 500, y: 60 }, true);
     expect(game.level.pieces).toHaveLength(n);
   });
-  it('another level or a menu ends it at once', async () => {
+  it('another level or a menu ends it at once, also while the world still waits', async () => {
     const { game, build } = await start();
     build.stop();
     expect([build.open, build.resting, game.paused]).toEqual([false, false, false]);
+    build.show(); build.close();
+    expect([build.resting, game.paused]).toEqual([true, true]);
+    build.stop();
+    expect([build.resting, game.paused]).toEqual([false, false]);
+    // a menu has paused the game by itself: that is none of its business
+    game.paused = true;
+    build.stop();
+    expect(game.paused).toBe(true);
   });
 });

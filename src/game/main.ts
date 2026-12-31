@@ -2,6 +2,7 @@ import '../design/ui.css';
 import './game.css';
 import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
+import { Build } from '../build/build';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
 import { lessonOf } from '../maps/lessons';
@@ -21,6 +22,7 @@ import { readyLevels } from './ready';
 import { roster } from './roster';
 import { drawSigns } from './signs';
 import { isFirstVisit, Start } from './start';
+import { stock } from './stock';
 import { load, save } from './storage';
 import { Stuck } from './stuck';
 import { iconPainter, Tab } from './tab';
@@ -77,7 +79,7 @@ const stuck = new Stuck(game, saved.restarted === true, {
 game.underlay((g, view) => drawSigns(g, game.level, view, stuck.trapped));
 game.overlay(g => stuck.draw(g));
 /** Somebody wants to begin this level again. */
-const again = () => { stuck.used(); start.restart(); };
+const again = () => { build.stop(); stuck.used(); start.restart(); };
 
 const practice = new Practice(game, () => start.restart(), text => { $('#announce').textContent = text; });
 // only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
@@ -100,6 +102,19 @@ game.overlay((g, view) => {
 });
 game.on('mode', letGo);
 
+/** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */
+const build = new Build(game, {
+  shelf: () => stock.mine(),
+  begin: () => { if (title.on || menu.open || !flow.beginBuilding()) return false; letGo(); return true; },
+  idea: (level, kind, falls) => flow.idea(level, kind, falls),
+  falls: () => flow.rounds.deathSpots,
+  onDone: (changed, idea) => { if (changed) flow.built(idea); gamepads.release(); canvas.focus(); },
+  announce: text => { $('#announce').textContent = text; },
+});
+game.overlay((g, view) => build.draw(g, view));
+game.on('level', () => build.stop());
+game.on('mode', () => build.stop());
+
 /** Out of the menu, and on with the game. */
 const begin = async () => {
   gamepads.release();
@@ -121,7 +136,7 @@ const menu = new Menu($('#menu'), {
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const openMenu = () => { letGo(); game.paused = true; gamepads.release(); menu.show(); };
+const openMenu = () => { letGo(); build.stop(); game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => {
   menu.hide();
   // nobody has played yet: back to the title
@@ -149,7 +164,7 @@ addEventListener('keydown', e => {
   if (game.paused && start.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
-  if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
+  if (e.code === 'Tab' && free) { e.preventDefault(); if (game.mode === 'edit') game.mode = 'play'; else build.show(); return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') again();
@@ -170,8 +185,26 @@ addEventListener('blur', () => { down.clear(); letGo(); });
 // Any key or click: the keyboard is back in use. Capturing, because menus keep some keys to themselves.
 addEventListener('keydown', () => usePad(null), true);
 addEventListener('pointerdown', () => usePad(null), true);
+// While somebody builds, every key is for that
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || menu.open || !build.key(e.code, e.repeat)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 
-$('#stage').addEventListener('pointerdown', e => {
+const stage = $('#stage'), under = (e: PointerEvent) => game.toLevel(e.clientX, e.clientY);
+stage.addEventListener('pointermove', e => build.move(under(e)));
+stage.addEventListener('pointerleave', () => build.move(null));
+stage.addEventListener('pointerdown', e => { if (!title.on && !menu.open && (e.button === 0 || e.button === 2)) build.down(under(e), e.button === 2); });
+addEventListener('pointerup', e => { if (e.button === 0) build.let(under(e)); });
+stage.addEventListener('contextmenu', e => { if (build.open) e.preventDefault(); });
+stage.addEventListener('wheel', e => {
+  if (!build.open) return;
+  e.preventDefault();
+  build.wheel(Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX);
+}, { passive: false });
+
+stage.addEventListener('pointerdown', e => {
   if (!title.on || menu.open || e.button) return;
   const { x, y } = game.toLevel(e.clientX, e.clientY);
   choose(title.at(x, y));
@@ -182,12 +215,17 @@ const play = (what: 'build' | 'again' | 'yes' | 'shuffle') => {
   if (game.mode !== 'play' || (game.paused && start.pending)) return;
   if (what === 'again') again();
   if (what === 'shuffle' || what === 'yes') (what === 'yes' ? answer : shuffle).begin(() => gamepads.holds(what));
-  // 'build' is for the edit mode, which is not there yet
+  if (what === 'build') build.show();
 };
 
 // Gamepads send no events for their buttons, so they are asked once per picture
-const askGamepads = () => {
+let asked = 0;
+const askGamepads = (now = 0) => {
   requestAnimationFrame(askGamepads);
+  const passed = Math.min(0.05, (now - asked) / 1000);
+  asked = now;
+  if (build.open) { build.pad(gamepads.building(), passed); padTouched = false; return; }
+  if (build.resting) build.wake(game.readInput());
   const presses = gamepads.pressed(), touched = padTouched;
   padTouched = false;
   if (title.on && !menu.open) {
@@ -209,6 +247,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, title, encounters: company.encounters,
+  game, flow, title, build, stock, encounters: company.encounters,
   everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });

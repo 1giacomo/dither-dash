@@ -5,10 +5,11 @@ import { COLOR } from '../design/palette';
 import { capsFor, inHand } from '../game/controls';
 import { changes } from '../game/rounds';
 import type { BuildPad } from '../motion/gamepad';
+import { landsOn } from '../sim/swap';
 import { drawHand, drawIdea, drawIdeas, drawShelf, HIGH, sign, spotAt, type Look, type Spot } from './draw';
 import { Hand } from './hand';
 import { Ideas, words, type Kind } from './ideas';
-import { inTheWay, type Site } from './level';
+import type { Site } from './level';
 
 /** The game, as far as building needs it. */
 export interface BuildGame extends Site {
@@ -26,11 +27,9 @@ export interface BuildOptions {
   /** Where the player fell on this level. */
   falls(): readonly Vec[];
   /** Is this a good moment? Gets the game ready for it, for example after a fall. */
-  ready(): boolean;
-  /** An idea of the engine was taken. */
-  onTaken(added: Piece[]): void;
-  /** Building is over. `changed`: the level is another one now. */
-  onDone(changed: boolean): void;
+  begin(): boolean;
+  /** Building is over. `changed`: the level is another one now. `idea`: what is new in it, if that was an idea of the engine. */
+  onDone(changed: boolean, idea?: Piece[]): void;
   /** For screen readers. */
   announce(text: string): void;
 }
@@ -79,7 +78,7 @@ export class Build {
     this.ideas = new Ideas(async (level, kind, falls) => {
       const after = await o.idea(level, kind, falls);
       // the run goes on right here, so nothing may appear inside the player
-      return after && !changes(level, after).added.some(p => inTheWay(game.world, p)) ? after : null;
+      return after && !landsOn(game.world.player, changes(level, after).added) ? after : null;
     });
   }
 
@@ -90,7 +89,7 @@ export class Build {
   // ── Begin and end ───────────────────────────────────────────────────────
   toggle(): void { if (this.open) this.close(); else this.show(); }
   show(): void {
-    if (this.open || !this.o.ready()) return;
+    if (this.open || !this.o.begin()) return;
     const { x, y } = this.game.world.player, falls = this.o.falls();
     this.waiting = false;
     this.game.paused = true;
@@ -108,7 +107,7 @@ export class Build {
     this.o.announce('Your own pieces');
   }
   /** Go on. `rest`: with the first key that moves the player, and not right away. */
-  close(rest = true): void {
+  close(rest = true, idea?: Piece[]): void {
     if (!this.open) return;
     if (this.stage === 'hand') this.hand.end();
     this.ideas.forget();
@@ -118,10 +117,13 @@ export class Build {
     this.waiting = rest;
     this.letGo = false;
     if (!rest) this.game.paused = false;
-    this.o.onDone(changed);
+    this.o.onDone(changed, idea);
   }
   /** Something else has the game now: another level, the menu. */
-  stop(): void { if (this.open) this.close(false); this.waiting = false; }
+  stop(): void {
+    if (this.open) this.close(false); else if (this.waiting) this.game.paused = false;
+    this.waiting = false;
+  }
   /** While the world waits: does the player want to go on? Once per picture. */
   wake(input: InputFrame): void {
     if (!this.waiting) return;
@@ -138,9 +140,8 @@ export class Build {
     const { idea } = this.ideas;
     if (!idea) { this.enter('hand'); return; }
     this.game.swap(idea.level);
-    this.o.onTaken(idea.added);
     this.o.announce(words(idea).join(' '));
-    this.close();
+    this.close(true, idea.added);
   }
   private done(what: unknown): void { this.shake = what ? 0 : 1; }
   private act(): void { this.done(this.hand.act()); }
