@@ -9,7 +9,7 @@ import { button, copy, h, slider, tidy, toggle, type Part } from './dom';
 import type { Editor, Tab } from './editor';
 import { drawColliders } from './overlay';
 import { dragOut } from './pointer';
-import { deleteSlot, parseLevel, parseSeed, readSlots, saveSlot } from './saves';
+import { deleteSlot, parseLevel, parseSeed, readSlots, saveSlot, writeLevel } from './saves';
 import { thumb, THUMB, ticksIn } from './thumb';
 
 const TABS: Record<Tab, string> = { level: 'Level', add: 'Add', piece: 'Piece', test: 'Test', saves: 'Saves' };
@@ -355,7 +355,7 @@ function savesPage(ed: Editor): Part {
             ed.say(error ?? `Deleted "${slot.name}".`, !!error);
           }, { 'aria-label': sure.name === slot.name ? `Yes, delete ${slot.name}` : `Delete ${slot.name}` })))),
       ...(slots.length ? [] : [h('p', { class: 'hint' }, 'Nothing saved yet. Levels are kept in this browser.')]),
-      ...(unreadable ? [h('p', { class: 'hint' }, `${unreadable} more can't be opened in this version.`)] : []));
+      ...(unreadable ? [h('p', { class: 'hint' }, `${unreadable} more can't be opened in this version: the maps have changed since.`)] : []));
   }
   /** Keeps the focus where it was, for people without a mouse. */
   function redraw(): void {
@@ -367,7 +367,7 @@ function savesPage(ed: Editor): Part {
 
   const text = h('textarea', { class: 'input', id: 'editor-json', rows: 5, spellcheck: false });
   const copyLevel = button('Copy level', async () => {
-    const json = JSON.stringify(ed.level);
+    const json = writeLevel(ed.level);
     if (await copy(json)) { ed.say('Copied the level. Paste it anywhere to keep or share it.'); return; }
     text.value = json;
     text.select();

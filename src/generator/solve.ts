@@ -1,4 +1,4 @@
-import { HEIGHT, PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
+import { COLS, HEIGHT, PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
 import type { Collider, InputFrame, Level, PieceDef, PieceRuntime, PlayerState, SimEvent, SolveResult, Tile, Vec, World } from '../core/types';
 import { overlaps } from '../core/geometry';
 import { TUNING } from '../motion/tuning';
@@ -213,7 +213,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
   const matters = (x: number, y: number): boolean => {
     if (!busy.length) return false;
     const col = Math.floor(x / 16), row = Math.floor(y / 16) + 8, here = { x: col * 16 - 44, y: (row - 8) * 16 - 44, w: 114, h: 118 };
-    return timed[row * 40 + col] ??= busy.some(r => overlaps(r, here));
+    return timed[row * COLS + col] ??= busy.some(r => overlaps(r, here));
   };
   const base = first.base.map(c => grow(c, margin));
   const anyPower = tapes.some(t => t.def.pickUp);

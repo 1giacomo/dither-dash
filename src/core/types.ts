@@ -225,14 +225,19 @@ export interface MapDef {
   landmarks?: readonly Landmark[];
   /** Its colors and material. */
   theme: Theme;
-  /** Painted once into a WIDTH × HEIGHT canvas behind everything. */
-  backdrop(g: CanvasRenderingContext2D): void;
+  /** From this row down, the map's machine draws the solid ground itself. */
+  drawn?: number;
+  /**
+   * Painted once into a canvas behind everything. `area` is the part it shows, in
+   * px of the level: without it just the level, else also what goes on around it.
+   */
+  backdrop(g: CanvasRenderingContext2D, area?: Rect): void;
   /**
    * Things that move behind the level: a train, clouds, leaves. Drawn every frame
    * on top of the backdrop, so keep it cheap. Must not look like something to
    * stand on or to fear. When view.calm is true, nothing rushes or flashes.
    */
-  scene?(g: CanvasRenderingContext2D, view: View): void;
+  scene?(g: CanvasRenderingContext2D, view: View, area?: Rect): void;
 }
 
 /** A piece that is part of a map. What is left out has its default. */

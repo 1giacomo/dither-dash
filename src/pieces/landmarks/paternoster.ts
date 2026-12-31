@@ -44,7 +44,7 @@ export const paternoster: PieceDef<State> = {
   type: 'landmark.paternoster', name: 'Paternoster', role: 'support', danger: 0.05, home: 'grand-hotel',
   size: { cols: 6, rows: 2 },
   params: [
-    { key: 'high', label: 'Goes up', min: 7, max: 17, step: 1, default: 12, unit: 'tiles' },
+    { key: 'high', label: 'Goes up', min: 7, max: 19, step: 1, default: 12, unit: 'tiles' },
     { key: 'speed', label: 'Speed', min: 1.5, max: 6, step: 0.5, default: 3, unit: 'tiles/s' },
     TURN, PHASE,
   ],

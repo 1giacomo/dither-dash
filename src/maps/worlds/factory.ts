@@ -1,18 +1,18 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, once, paint, px, slip, sprite, trouble, wrap, type G } from './paint';
+import { along, dots, ease, once, paint, px, room, slip, sprite, trouble, wrap, type G } from './paint';
 
 /** T.sky: dark, hall, lighter hall, daylight in the windows, lamp, steam. */
 type Sky = [string, string, string, string, string, string];
-const GEARS = [{ x: 118, y: 186, r: 50, teeth: 14, back: false }, { x: 178, y: 228, r: 25, teeth: 7, back: true }, { x: 384, y: 92, r: 42, teeth: 12, back: false }, { x: 344, y: 142, r: 25, teeth: 7, back: true }];
-const LAMPS = [92, 366];
+const GEARS = [{ x: 118, y: 186, r: 50, teeth: 14, back: false }, { x: 178, y: 228, r: 25, teeth: 7, back: true }, { x: 384, y: 92, r: 42, teeth: 12, back: false }, { x: 344, y: 142, r: 25, teeth: 7, back: true }, { x: 512, y: 200, r: 38, teeth: 11, back: true }, { x: -30, y: 92, r: 32, teeth: 9, back: false }];
+const LAMPS = [92, 366, 494, -36];
 
 export function backdrop(g: G): void {
   const [dark, hall, lighter, window, lamp] = T.sky as readonly string[] as Sky;
-  paint(g, [dark, hall, lighter], (x, y) => 0.7 + 0.5 * ease(260, 40, y) - (x % 64 < 2 ? 0.5 : 0) + (noise(x >> 3, y >> 2) - 0.5) * 0.12);
+  paint(g, [dark, hall, lighter], (x, y) => 0.7 + 0.5 * ease(260, 40, y) - ((x & 63) < 2 ? 0.5 : 0) + (noise(x >> 3, y >> 2) - 0.5) * 0.12);
   // tall windows with broken panes
-  for (let i = 0; i < 6; i++) paint(g, [dark, hall, lighter, window], (x, y) => {
+  for (const i of along(85)) paint(g, [dark, hall, lighter, window], (x, y) => {
     const cx = 44 + i * 85, dx = Math.abs(x - cx), top = 40 + (dx / 24) ** 2 * 12;
     if (dx > 25 || y < top - 2) return null;
     if (dx > 23 || y < top || (x - cx + 24) % 12 === 0 || (y - 40) % 16 === 0) return 0;
@@ -21,15 +21,15 @@ export function backdrop(g: G): void {
   }, { x: 18 + i * 85, y: 30, w: 52, h: 116 });
   // girders and pipes
   for (const y of [18, 156]) {
-    px(g, dark, 0, y, 512, 10);
-    px(g, lighter, 0, y, 512, 1);
-    px(g, lighter, 0, y + 9, 512, 1);
-    for (let x = 0; x < 512; x += 16) for (let i = 0; i < 8; i++) { px(g, lighter, x + i, y + 1 + i); px(g, lighter, x + 15 - i, y + 1 + i); }
+    px(g, dark, room.x, y, room.w, 10);
+    px(g, lighter, room.x, y, room.w, 1);
+    px(g, lighter, room.x, y + 9, room.w, 1);
+    for (const x of along(16).map(i => i * 16)) for (let i = 0; i < 8; i++) { px(g, lighter, x + i, y + 1 + i); px(g, lighter, x + 15 - i, y + 1 + i); }
   }
-  for (const [y, h] of [[172, 7], [184, 4]] as const) { px(g, lighter, 0, y, 512, h); px(g, window, 0, y + 1, 512, 1); px(g, dark, 0, y + h, 512, 1); }
-  for (const x of [30, 232, 296, 470]) { px(g, lighter, x, 179, 8, 90); px(g, window, x + 1, 179, 1, 90); px(g, dark, x + 8, 179, 1, 90); px(g, window, x - 2, 196, 12, 4); }
+  for (const [y, h] of [[172, 7], [184, 4]] as const) { px(g, lighter, room.x, y, room.w, h); px(g, window, room.x, y + 1, room.w, 1); px(g, dark, room.x, y + h, room.w, 1); }
+  for (const x of [-44, 30, 232, 296, 470, 556]) { px(g, lighter, x, 179, 8, 90); px(g, window, x + 1, 179, 1, 90); px(g, dark, x + 8, 179, 1, 90); px(g, window, x - 2, 196, 12, 4); }
   // machines along the floor
-  for (let x = 4, i = 0; x < 512; i++) {
+  for (let x = -410, i = -8; x < room.x + room.w; i++) {
     const w = 34 + Math.floor(noise(i, 5) * 34), h = 18 + Math.floor(noise(i, 6) * 28);
     px(g, dark, x, 256 - h, w, h);
     px(g, lighter, x, 256 - h, w, 1);

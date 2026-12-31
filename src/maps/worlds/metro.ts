@@ -2,25 +2,26 @@ import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { drawText, textWidth } from '../../design/text';
 import { T } from '../../design/theme';
-import { dots, ease, paint, px, trouble, type G } from './paint';
+import { along, band, dots, ease, paint, px, room, trouble, wrap, type G } from './paint';
 
 /** T.sky: tunnel, dark tiles, tiles, frames, steel, lamplight, station green, route orange. */
-const LAMPS = [54, 150, 246, 342, 438];
+const lamps = (): number[] => along(96).map(i => 54 + i * 96), TIRED = 342;
 /** The bottom corridor: the tunnel the train runs through. */
 const TUNNEL = { top: 178, rail: 250 };
 
 export function backdrop(g: G): void {
   const [black, dim, tile, frame, steel, lamp, green, orange] = T.sky as readonly string[] as [string, string, string, string, string, string, string, string];
-  px(g, black, 0, 0, 512, 288);
+  px(g, black, room.x, room.y, room.w, room.h);
+  const lights = lamps();
   // tiled walls, brighter under the lamps
   paint(g, [black, dim, tile, frame], (x, y) => {
-    const floor = y < 72 ? 16 : 82, row = Math.floor(y / 8), ix = (x + (row & 1) * 8) % 16;
-    const light = Math.max(...LAMPS.map(l => ease(76, 0, Math.hypot(x - l, (y - floor) * 1.25))));
-    const joint = y % 8 === 7 || ix === 15;
+    const floor = y < 72 ? 16 : 82, row = Math.floor(y / 8), ix = wrap(x + (row & 1) * 8, 16);
+    const light = Math.max(...lights.map(l => ease(76, 0, Math.hypot(x - l, (y - floor) * 1.25))));
+    const joint = (y & 7) === 7 || ix === 15;
     return (joint ? 0.55 : 1.05) + light * 0.75 + (noise((x + (row & 1) * 8) >> 4, row) - 0.5) * 0.22;
-  }, { x: 0, y: 0, w: 512, h: 178 });
-  for (const y of [58, 140]) { px(g, green, 0, y, 512, 5); dots(g, black, 0.35, 0, y, 512, 5); px(g, black, 0, y + 5, 512, 1); }
-  for (const x of LAMPS) for (const y of [17, 81]) { px(g, frame, x - 15, y, 30, 2); px(g, lamp, x - 13, y + 2, 26, 2); }
+  }, band(room.y, 178 - room.y));
+  for (const y of [58, 140]) { px(g, green, room.x, y, room.w, 5); dots(g, black, 0.35, room.x, y, room.w, 5); px(g, black, room.x, y + 5, room.w, 1); }
+  for (const x of lights) for (const y of [17, 81]) { px(g, frame, x - 15, y, 30, 2); px(g, lamp, x - 13, y + 2, 26, 2); }
 
   // what hangs on the walls
   sign(g, 256, 99, 'Dither street', 2, green, lamp, frame);
@@ -29,24 +30,26 @@ export function backdrop(g: G): void {
   map(g, 40, 98, [orange, green, steel], lamp, frame, black);
   poster(g, 438, 94, orange, lamp, dim, frame);
   poster(g, 150, 94, green, lamp, black, frame);
+  poster(g, 540, 94, green, lamp, dim, frame);
+  poster(g, -42, 94, orange, lamp, black, frame);
   clock(g, 306, 34, lamp, black, frame);
 
   // the tunnel: arches, cables, rails
   paint(g, [black, dim, tile], (x, y) => {
-    const arch = Math.abs(((x + 24) % 96) - 48) / 48, roof = TUNNEL.top + 6 + arch ** 4 * 34;
+    const arch = Math.abs(wrap(x + 24, 96) - 48) / 48, roof = TUNNEL.top + 6 + arch ** 4 * 34;
     if (y < roof) return 1.1;
     return y < roof + 2 ? 1.9 : 0.12 + 0.35 * ease(256, 200, y) * (Math.floor(y / 6) % 4 === 0 ? 1 : 0.35);
-  }, { x: 0, y: TUNNEL.top, w: 512, h: 78 });
-  for (const y of [198, 202, 209]) for (let x = 0; x < 512; x++) if (x % 32 !== 5) px(g, tile, x, y + Math.round(Math.sin(((x % 96) / 96) * Math.PI) * 4), 1, 1);
-  px(g, frame, 0, TUNNEL.rail, 512, 2);
-  px(g, black, 0, TUNNEL.rail + 2, 512, 6);
-  for (let x = 3; x < 512; x += 12) px(g, tile, x, TUNNEL.rail + 3, 6, 2);
+  }, band(TUNNEL.top, 78));
+  for (const y of [198, 202, 209]) for (let x = room.x; x < room.x + room.w; x++) if ((x & 31) !== 5) px(g, tile, x, y + Math.round(Math.sin((wrap(x, 96) / 96) * Math.PI) * 4), 1, 1);
+  px(g, frame, room.x, TUNNEL.rail, room.w, 2);
+  px(g, black, room.x, TUNNEL.rail + 2, room.w, 6);
+  for (const i of along(12)) px(g, tile, i * 12 + 3, TUNNEL.rail + 3, 6, 2);
   columns(g);
 }
 
 function columns(g: G): void {
   const [, dim, tile, frame] = T.sky as readonly string[];
-  for (let x = 20; x < 512; x += 96) {
+  for (const x of along(96).map(i => 20 + i * 96)) {
     px(g, tile!, x, 176, 9, 82);
     px(g, frame!, x + 1, 176, 2, 82);
     px(g, dim!, x + 7, 176, 2, 82);
@@ -91,7 +94,7 @@ export function scene(g: G, { time, calm }: View): void {
   const dark = T.sky[0];
   const t = trouble(time, 5, 0.7, 2);
   if (t !== null && noise(t, 1) > 0.4) {
-    px(g, dark, LAMPS[3]! - 13, 83, 26, 2);
-    for (let i = 0; i < 5; i++) dots(g, dark, 0.5 - i * 0.09, LAMPS[3]! - 16 - i * 7, 85 + i * 8, 32 + i * 14, 8);
+    px(g, dark, TIRED - 13, 83, 26, 2);
+    for (let i = 0; i < 5; i++) dots(g, dark, 0.5 - i * 0.09, TIRED - 16 - i * 7, 85 + i * 8, 32 + i * 14, 8);
   }
 }

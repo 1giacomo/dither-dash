@@ -1,7 +1,7 @@
 import './ui.css';
 import './showcase.css';
 import { CHARACTERS } from '../characters';
-import { STEP, TILE } from '../core/constants';
+import { HEIGHT, STEP, TILE, WIDTH } from '../core/constants';
 import type { World } from '../core/types';
 import { MAPS, drawBase } from '../maps';
 import { PIECES, makePiece } from '../pieces';
@@ -186,14 +186,14 @@ boosts.append(boosters);
 const atlas = section('Maps', 'The fixed part of every level.');
 const places = el('<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>');
 for (const map of MAPS) {
-  const g = canvas(512, 288), card = el(`<div class="card"><strong>${map.name}</strong><span>${map.starts.length} starts · ${map.goals.length} goals</span></div>`);
-  const still = canvas(512, 288);
+  const g = canvas(WIDTH, HEIGHT), card = el(`<div class="card"><strong>${map.name}</strong><span>${map.starts.length} starts · ${map.goals.length} goals</span></div>`);
+  const still = canvas(WIDTH, HEIGHT);
   loops.push(time => withTheme(map.theme, () => {
     g.drawImage(still.canvas, 0, 0);
     g.save(); map.scene?.(g, { time, calm: calm.matches }); g.restore();
     g.drawImage(ground.canvas, 0, 0);
   }));
-  const ground = canvas(512, 288);
+  const ground = canvas(WIDTH, HEIGHT);
   withTheme(map.theme, () => { map.backdrop(still); drawBase(ground, map); });
   card.prepend(g.canvas);
   places.append(card);

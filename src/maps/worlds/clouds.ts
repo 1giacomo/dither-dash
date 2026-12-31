@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, once, paint, sprite, stamp, trouble, wrap, type G } from './paint';
+import { dots, ease, once, paint, pass, room, sprite, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: high sky, sky, pale sky, warm horizon, cream, blush, deep blue. */
 type Sky = [string, string, string, string, string, string, string];
@@ -35,9 +35,13 @@ export function backdrop(g: G): void {
   // banks of cloud down to the horizon, never as white as the ones that carry you
   cloud(g, 90, 206, 260, 74, 3, [sky, pale, warm]);
   cloud(g, 430, 214, 250, 84, 8, [sky, pale, warm]);
+  cloud(g, -130, 212, 260, 78, 31, [sky, pale, warm]);
+  cloud(g, 650, 208, 260, 72, 33, [sky, pale, warm]);
   cloud(g, 262, 236, 330, 70, 5, [sky, pale, warm]);
   cloud(g, 20, 268, 240, 66, 12, [pale, warm, cream]);
   cloud(g, 470, 272, 260, 62, 17, [pale, warm, cream]);
+  cloud(g, -170, 274, 240, 58, 41, [pale, warm, cream]);
+  cloud(g, 670, 270, 240, 64, 43, [pale, warm, cream]);
   cloud(g, 250, 292, 300, 48, 21, [pale, warm, cream]);
 }
 
@@ -50,7 +54,7 @@ const BIRD = [['#...#', '.#.#.', '..#..'], ['.....', '##.##', '..#..']];
 export function scene(g: G, { time, calm }: View): void {
   const slow = calm ? 0 : time;
   drifters().forEach((c, i) => {
-    const x = Math.round(wrap(noise(i, 1) * 640 + slow * (5 + i * 2.5), 660) - 130), y = [24, 92, 150, 58][i]!;
+    const x = Math.round(pass(noise(i, 1) * 860 + slow * (5 + i * 2.5), 130)), y = [24, 92, 150, 58][i]!;
     const t = calm ? null : trouble(time, 6.5, 0.5, i * 1.6);
     for (let row = 0; row < c.height; row += 4) {
       const by = t !== null && noise(t, row + i) > 0.6 ? Math.round((noise(t + 3, row) - 0.5) * 34) : 0;
@@ -60,7 +64,7 @@ export function scene(g: G, { time, calm }: View): void {
   if (calm) return;
   for (let i = 0; i < 5; i++) {
     const side = Math.abs(i - 2);
-    stamp(g, BIRD[Math.floor(time * 4 + i * 0.6) % 2]!, 560 - wrap(time * 21, 900) + side * 11, 40 + (i - 2) * 6 + side * 2, { '#': T.sky[6]! });
+    stamp(g, BIRD[Math.floor(time * 4 + i * 0.6) % 2]!, room.x + room.w + 48 - wrap(time * 21, room.w + 390) + side * 11, 40 + (i - 2) * 6 + side * 2, { '#': T.sky[6]! });
   }
-  dots(g, T.sky[4]!, 0.25, wrap(time * 40, 700) - 100, 176, 60, 1);
+  dots(g, T.sky[4]!, 0.25, pass(time * 40, 100), 176, 60, 1);
 }

@@ -1,5 +1,5 @@
 /** Pieces and maps for the tests only. Imports neither maps nor pieces, because it stands in for them. */
-import { COLS, TILE } from '../core/constants';
+import { COLS, ROWS, TILE } from '../core/constants';
 import { overlaps, pieceRect } from '../core/geometry';
 import type { MapDef, PieceDef } from '../core/types';
 import { SUNSET } from '../design/theme';
@@ -98,8 +98,10 @@ export const FAKE_HAZARDS: PieceDef<any>[] = [blinker];
 export const FAKE_GADGETS: PieceDef<any>[] = [trampoline, wind, glue, airJump];
 
 const E = '.'.repeat(COLS), V = '~'.repeat(COLS);
+/** They were drawn for a smaller screen: whatever is at its edge goes on to the edge of this one. */
+const filled = (base: string[]): string[] => Array.from({ length: ROWS }, (_, r) => (base[r] ?? base.at(-1)!)).map(row => row.padEnd(COLS, row.at(-1)));
 const map = (id: string, base: string[], starts: MapDef['starts'], goals: MapDef['goals']): MapDef =>
-  ({ id, name: id, base, starts, goals, theme: SUNSET, backdrop: nothing });
+  ({ id, name: id, base: filled(base), starts, goals, theme: SUNSET, backdrop: nothing });
 
 export const FAKE_MAPS: MapDef[] = [
   map('fake-leftwards', [...Array<string>(10).fill(E), '#######.........................', '#######.........................', '#######..................#######',

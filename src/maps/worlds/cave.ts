@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { clamp, dots, ease, once, paint, px, slip, soft, sprite, trouble, wrap, type G } from './paint';
+import { clamp, dots, ease, once, paint, px, room, slip, soft, sprite, trouble, wrap, type G } from './paint';
 
 /** T.sky: black, deep green, green, pale green, amber, light amber, dusty pink. */
 type Sky = [string, string, string, string, string, string, string];
@@ -9,6 +9,7 @@ type Sky = [string, string, string, string, string, string, string];
 const CAPS = [
   { x: 172, y: 122, r: 50, tint: 4 }, { x: 348, y: 96, r: 62, tint: 4 }, { x: 262, y: 176, r: 26, tint: 6 },
   { x: 118, y: 186, r: 24, tint: 6 }, { x: 424, y: 196, r: 26, tint: 6 }, { x: 300, y: 222, r: 18, tint: 4 },
+  { x: 508, y: 138, r: 42, tint: 6 }, { x: 14, y: 150, r: 38, tint: 4 },
 ];
 
 export function backdrop(g: G): void {
@@ -59,9 +60,9 @@ export function scene(g: G, { time, calm }: View): void {
     const beat = wrap(time * 0.4 + i * 0.5, 1) * 9;
     if (beat < 6) g.drawImage(halos()[Math.floor(beat)]!, c.x - 100, c.y - 62);
   });
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 44; i++) {
     const t = calm ? 0 : time, y = 280 - wrap(noise(i, 1) * 240 + t * (5 + noise(i, 2) * 9), 236);
-    const x = 20 + noise(i, 3) * 472 + Math.sin(t * 0.7 + i * 2) * 9;
+    const x = room.x + 20 + noise(i, 3) * (room.w - 40) + Math.sin(t * 0.7 + i * 2) * 9;
     if (noise(i, Math.floor(t * 2)) > 0.12) px(g, i % 3 ? amber : light, x, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2);
   }
   if (calm) return;

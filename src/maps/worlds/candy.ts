@@ -1,7 +1,7 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { clamp, ease, once, paint, px, slip, sprite, trouble, wrap, type G } from './paint';
+import { clamp, ease, once, paint, px, room, slip, sprite, trouble, wrap, type G } from './paint';
 
 /** T.sky: pink, pale pink, cream, deep pink, mint, butter, plum. */
 type Sky = [string, string, string, string, string, string, string];
@@ -26,10 +26,12 @@ export function backdrop(g: G): void {
     const icing = 25 + Math.sin(Math.atan2(dy, dx) * 7) * 2.2;
     return d < icing && d > 12 ? (noise(x >> 1, y >> 1) < 0.1 ? 0 : 2 - ease(-26, 10, dx + dy) * 0.4 + ease(10, 30, dx + dy) * 0.3) : 1;
   }, { x: 200, y: 10, w: 72, h: 68 });
-  for (const [x, y, w] of [[60, 44, 60], [350, 40, 78], [470, 74, 56]] as const) paint(g, [null, cream], (px, py) => { // candy floss
+  for (const [x, y, w] of [[60, 44, 60], [350, 40, 78], [470, 74, 56], [-36, 78, 52], [590, 40, 64]] as const) paint(g, [null, cream], (px, py) => { // candy floss
     const d = Math.min(...[0, 1, 2].map(i => Math.hypot(px - x - (i - 1) * w * 0.26, (py - y + (i % 2) * 5) * 1.25) - w * (i === 1 ? 0.25 : 0.17)));
     return 0.8 * ease(4, -5, d);
   }, { x: x - w, y: y - 26, w: w * 2, h: 52 });
+  gumdrop(g, -96, 262, 170, 88, butter, cream, butter);
+  gumdrop(g, 616, 262, 160, 74, mint, cream, mint);
   gumdrop(g, 50, 262, 150, 78, mint, cream, mint);
   gumdrop(g, 212, 262, 170, 62, pale, cream, pink);
   gumdrop(g, 300, 262, 130, 84, butter, cream, butter);
@@ -72,8 +74,8 @@ export function scene(g: G, { time, calm }: View): void {
   });
   if (calm) return;
   const colors = [T.sky[3]!, T.sky[4]!, T.sky[5]!, T.sky[6]!];
-  for (let i = 0; i < 18; i++) {
-    const y = wrap(noise(i, 2) * 300 + time * (16 + noise(i, 1) * 14), 300) - 8, x = noise(i, 3) * 512 + Math.sin(time + i) * 6;
+  for (let i = 0; i < 24; i++) {
+    const y = room.y - 8 + wrap(noise(i, 2) * 400 + time * (16 + noise(i, 1) * 14), room.h + 12), x = room.x + noise(i, 3) * room.w + Math.sin(time + i) * 6;
     const flat = Math.sin(time * 2.4 + i * 2) > 0;
     px(g, colors[i % 4]!, x, y, flat ? 4 : 2, flat ? 2 : 4);
   }
