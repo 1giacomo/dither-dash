@@ -37,8 +37,7 @@ export function readRun(value: unknown): Run | null {
   };
 }
 
-/** The very first run: whichever lesson the title is showing, and then the others from the first one on. */
-export const firstRun = (lesson: number): Run =>
-  ({ ...newRun(), level: null, lessons: LESSONS.filter((_, i) => i !== lesson).map(l => l.move) });
+/** The very first run: the first lesson, and then all the others. */
+export const firstRun = (): Run => ({ ...newRun(), level: null, lessons: LESSONS.slice(1).map(l => l.move) });
 /** Another run from round 1, by somebody who has played before. */
 export const nextRun = (best: number): Run => ({ ...newRun(best), level: null, lessons: [] });
