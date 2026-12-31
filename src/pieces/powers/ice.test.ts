@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_H, PLAYER_W, STEP, TILE } from '../../core/constants';
+import { HEIGHT, PLAYER_H, PLAYER_W, STEP, TILE, WIDTH } from '../../core/constants';
 import { overlaps, playerRect, touches } from '../../core/geometry';
 import { Rng } from '../../core/rng';
 import type { Collider, InputFrame, World } from '../../core/types';
-import { cloneWorld, stepWorld, worldColliders } from '../../sim/world';
-import { PIECES, pieceDef } from '..';
+import { MAPS } from '../../maps';
+import { cloneWorld, createWorld, stepWorld, worldColliders } from '../../sim/world';
+import { landmarksOf, PIECES, pieceDef } from '..';
 import { area, deadlyParts, floorAt, hazard, IDLE, put, stage, ticks } from '../hazards/test-stage';
 import { give, POWER } from './act';
 import { DASH, FREEZE } from './kinds';
@@ -119,7 +120,7 @@ describe('a frozen hazard is a block', () => {
   });
   it('the void stays the void', () => {
     const w = stage('hazard.saw');
-    w.base = [{ x: 0, y: 200, w: 512, h: 88, kind: 'hazard', part: 0, vx: 0, vy: 0 }];
+    w.base = [{ x: 0, y: 200, w: WIDTH, h: HEIGHT - 200, kind: 'hazard', part: 0, vx: 0, vy: 0 }];
     freeze(w);
     put(w, 40, 150);
     const events = [];
@@ -163,7 +164,7 @@ describe('the moment it freezes', () => {
       if (blocks(cloneFar(w)).some(s => overlaps(me, s))) inside++;
       // not by a pixel before they move
       expect(blocks(w).some(s => overlaps({ x: at.x + 0.02, y: at.y + 0.02, w: PLAYER_W - 0.04, h: PLAYER_H - 0.04 }, s)), name).toBe(false);
-      for (let t = 0; t < 60 && p.y < 280; t++) { // there is no ground on this stage
+      for (let t = 0; t < 60 && p.y < HEIGHT - 8; t++) { // there is no ground on this stage
         const x = p.x, y = p.y;
         if (t % 8 === 0) Object.assign(at, { dir: rng.int(-1, 1), jump: rng.chance(0.4) });
         const { dir, jump } = at as unknown as { dir: number; jump: boolean };
@@ -271,5 +272,35 @@ describe('the moment it thaws', () => {
     expect(Math.abs(w.player.x - x)).toBeLessThan(1);
     expect(w.player.dead).toBe(false);
     expect(w.player.safe).toBeCloseTo(POWER.grace - 10 * STEP, 5);
+  });
+});
+
+describe('the machines of the maps', () => {
+  /** In something solid by more than `deep` px, the ground of the map included. */
+  const stuck = (w: World, deep: number): boolean => worldColliders(w).colliders.some(c => c.kind === 'solid' && overlaps({ x: w.player.x + deep, y: w.player.y + deep, w: PLAYER_W - 2 * deep, h: PLAYER_H - 2 * deep }, c));
+  for (const map of MAPS.filter(m => m.landmarks?.length)) it(`stop, and only the void hurts: ${map.id}`, () => {
+    const rng = new Rng(3), w = createWorld({ mapId: map.id, seed: 1, difficulty: 0.5, start: map.starts[0]!, goal: { col: -9, row: -9 }, pieces: landmarksOf(map) });
+    let tried = 0, onTheSea = 0;
+    for (let i = 0; i < 60; i++) {
+      // out of the way, until it is somewhere else
+      for (let t = rng.int(5, 90); t > 0; t--) { Object.assign(w.player, { x: -300, y: 0, vy: 0, dead: false }); stepWorld(w, IDLE); }
+      const q = cloneWorld(w), rt = rng.pick(q.pieces), r = rt.def.reach(rt.piece), p = q.player;
+      Object.assign(p, { x: rng.range(Math.max(0, r.x - 20), Math.min(WIDTH - PLAYER_W, r.x + r.w)), y: rng.range(Math.max(0, r.y - 30), Math.min(HEIGHT - 20, r.y + r.h)), vx: rng.range(-150, 150), vy: rng.range(-300, 300) });
+      if (stuck(q, 0)) continue; // nobody can be in there
+      freeze(q, 1.5);
+      tried++;
+      let input = IDLE;
+      for (let t = 0; p.power && !p.dead; t++) {
+        if (t % 10 === 0) { const dir = rng.int(-1, 1); input = keys({ left: dir < 0, right: dir > 0, jump: rng.chance(0.4) }); }
+        const { x, y } = p, died = stepWorld(q, input).find(e => e.type === 'die');
+        if (died) { expect(died).toMatchObject({ cause: 'void' }); break; }
+        expect(Math.abs(p.x - x)).toBeLessThan(7);
+        expect(Math.abs(p.y - y)).toBeLessThan(8);
+        expect(stuck(q, 0.05)).toBe(false);
+        if (p.grounded && map.id === 'low-tide' && p.groundPart === 2) onTheSea++;
+      }
+    }
+    expect(tried).toBeGreaterThan(20);
+    if (map.id === 'low-tide') expect(onTheSea).toBeGreaterThan(100);
   });
 });
