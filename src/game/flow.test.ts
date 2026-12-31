@@ -377,6 +377,14 @@ describe('a level the player changes in the middle of the run', () => {
     expect(flow.beginBuilding()).toBe(true);
     expect([game.status, game.restarts]).toEqual(['playing', 1]);
   });
+  it('the picture is whole by then: nothing goes on moving while everything stands still', async () => {
+    const { game, flow } = start();
+    flow.shuffle('map');
+    await answer('generate', { ...level(3), mapId: 'metro' });
+    expect([game.level.mapId, flow.effects.wiping]).toEqual(['metro', true]);
+    flow.beginBuilding();
+    expect(flow.effects.wiping).toBe(false);
+  });
   it('not after a win, not while another level is on its way, not behind a menu, and not in a lesson', () => {
     const { game, flow } = start();
     game.paused = true;

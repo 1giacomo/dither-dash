@@ -230,7 +230,7 @@ export class Flow {
     const { game } = this;
     if (!this.active || this.pending || game.paused || game.mode !== 'play' || game.status === 'won' || lessonOf(game.level.mapId)) return false;
     if (game.status === 'dead') this.restart();
-    this.effects.hush();
+    this.effects.settle();
     return true;
   }
   /** What the engine would do to help here, right now. */

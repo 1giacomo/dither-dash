@@ -39,6 +39,9 @@ export class Effects {
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
   /** Nothing more to say. */
   hush(): void { this.textAt = -9; }
+  /** The whole picture, right now: the clock is about to stand still, and half a wipe would stay. */
+  settle(): void { this.textAt = this.wipedAt = -9; }
+  get wiping(): boolean { return this.wipedAt > -9; }
 
   /** A new record: gold pixels rain down behind the banner. */
   celebrate(now: number): void {

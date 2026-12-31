@@ -105,7 +105,7 @@ game.on('mode', letGo);
 /** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */
 const build = new Build(game, {
   shelf: () => stock.mine(),
-  begin: () => { if (title.on || menu.open || !flow.beginBuilding()) return false; letGo(); return true; },
+  begin: () => { if (title.on || menu.open || !flow.beginBuilding()) return false; letGo(); title.close(true); return true; },
   idea: (level, kind, falls) => flow.idea(level, kind, falls),
   falls: () => flow.rounds.deathSpots,
   onDone: (changed, idea) => { if (changed) flow.built(idea); gamepads.release(); canvas.focus(); },
