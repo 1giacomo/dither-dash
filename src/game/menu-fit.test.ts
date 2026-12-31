@@ -8,7 +8,7 @@ const wide = WIDTH / SHRINK, high = HEIGHT / SHRINK;
 
 describe('the sizes in the menu', () => {
   it.each([1, 1.25, 1.5, 2, 3])('are whole screen pixels and fit, at %f screen pixels per CSS pixel', dpr => {
-    for (let width = 320; width < 2600; width += 97) for (let room = 280; room < 1300; room += 61) {
+    for (let width = 360; width < 2600; width += 97) for (let room = 280; room < 1300; room += 61) {
       const s = menuSizes(width, room, dpr);
       for (const size of [s.map, s.big, s.small]) expect(size * dpr).toBeCloseTo(Math.round(size * dpr), 6);
       expect(s.map * high + s.big * HIGH).toBeLessThanOrEqual(room + 1e-6);

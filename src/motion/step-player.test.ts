@@ -151,7 +151,7 @@ describe('on the ground', () => {
     expect(s.player.vx).toBe(0);
     expect(s.has('right', 1)).toBe(true);
     expect(onFloor(20).step('left run', 60).player.x).toBe(0);
-    expect(onFloor(480).step('right run', 60).player.x).toBe(WIDTH - W);
+    expect(onFloor(WIDTH - 32).step('right run', 60).player.x).toBe(WIDTH - W);
   });
   it('runs over small lips without slowing down, but not over real steps', () => {
     for (const lip of [1, 2, 3]) {

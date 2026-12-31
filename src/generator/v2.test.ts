@@ -24,10 +24,11 @@ function wayOf(level: Level, inputs: readonly InputFrame[]): Way {
 
 // A power-up may well help around them: it is a bonus. The limits leave room for a busy computer
 describe('pieces that work together', () => {
-  for (const id of ['first-light', 'last-fragments', 'insert-coin', 'neon-roofs']) {
+  // the aliens go nearly all the way by themselves, so there are fewer of these: from a seed that has some
+  for (const [id, first] of [['first-light', 1], ['last-fragments', 1], ['insert-coin', 5], ['neon-roofs', 1]] as const) {
     it(`cannot be left out: ${id}`, () => {
       let teams = 0;
-      for (let seed = 1; seed <= 4; seed++) {
+      for (let seed = first; seed < first + 4; seed++) {
         const level = generate({ map: mapById(id), seed, difficulty: 0.5 });
         expect(solve(level).solved).toBe(true);
         for (const team of level.teams ?? []) {

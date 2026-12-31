@@ -8,10 +8,12 @@ import { Practice } from './practice';
 import { forgetPrizes, prizeCount } from './prizes';
 import { nextRun } from './run';
 
+vi.mock('./around', () => ({ Around: class { fit() {} draw() {} } }));
+
 /** The real game, the real mode and the flag together. Only the browser is missing. */
 const level = (): Level => ({
-  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 }, goal: { col: 4, row: 12 },
-  pieces: [{ ...makePiece('hazard.spikes', 1, 5, 12), id: 1 } as Piece],
+  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 3, row: 14 }, goal: { col: 6, row: 14 },
+  pieces: [{ ...makePiece('hazard.spikes', 1, 7, 14), id: 1 } as Piece],
 });
 let input: InputFrame;
 const none = (): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false });
@@ -22,9 +24,9 @@ function start() {
   flow.begin(nextRun(1));
   const flag = new Practice(game, () => flow.restart());
   const play = (ticks: number, over: Partial<InputFrame> = {}) => { input = { ...none(), ...over }; for (let t = 0; t < ticks; t++) game.stepOnce(); };
-  const put = (col: number) => Object.assign(game.world.player, { x: col * TILE + 3, y: 13 * TILE - PLAYER_H, vx: 0, vy: 0 });
+  const put = (col: number) => Object.assign(game.world.player, { x: col * TILE + 3, y: 15 * TILE - PLAYER_H, vx: 0, vy: 0 });
   play(5);
-  return { game, flow, flag, play, put, win: () => { put(4); play(2); }, fall: () => { put(5); play(2); } };
+  return { game, flow, flag, play, put, win: () => { put(6); play(2); }, fall: () => { put(7); play(2); } };
 }
 
 describe('practicing in a real game', () => {

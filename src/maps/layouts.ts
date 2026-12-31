@@ -204,9 +204,9 @@ export const MAPS: readonly MapDef[] = [
   {
     id: 'do-not-wake', name: 'Do not wake', theme: theme.HILLS, ...placed(hills), drawn: 13,
     base: [
-      ...rows(4, EMPTY),
+      ...rows(3, EMPTY),
       '..................====..................',
-      EMPTY,
+      ...rows(2, EMPTY),
       '======..................................',
       ...rows(6, EMPTY),
       '....##...............................###',
@@ -217,7 +217,7 @@ export const MAPS: readonly MapDef[] = [
     ],
     landmarks: [{ type: 'landmark.giant', col: 12, row: 16, params: { breath: 2, phase: 0.65 }, short: { params: { rise: 1, sneeze: 3 } } }],
     starts: [at(38, 12), at(30, 14)],
-    goals: [at(2, 5), at(20, 3)],
+    goals: [at(2, 5), at(20, 2)],
   },
   // bottom to top through a hanging flue, bouncing from side to side. Falling only costs time
   {
