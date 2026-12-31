@@ -7,7 +7,7 @@ import { drawText } from '../../design/text';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
 import { launchFor } from '../gadgets/parts';
-import { box, param } from '../kit';
+import { param } from '../kit';
 import { around, ease, into, PHASE, tiles } from '../platforms/common';
 import { px, shake } from '../platforms/look';
 import { picture, type G } from './parts';
@@ -46,10 +46,12 @@ const EDGES: readonly number[] = (() => {
   return out;
 })();
 const STRIPS = EDGES.length - 1;
+/** How much of the height each of them gets. Worked out once: the engine asks for them a million times. */
+const ROUND: readonly number[] = Array.from({ length: STRIPS }, (_, i) => Math.sin(Math.PI * (EDGES[i]! + EDGES[i + 1]!) / 2 / (BELLY_COLS * TILE)));
 /** The belly, in upright strips: a hill one can walk over. */
 function strip(p: Piece, i: number, air: number): Rect {
   const r = pieceRect(p), bottom = r.y + r.h, x = EDGES[i]!, w = EDGES[i + 1]! - x;
-  const top = bottom - FLANK - (FLAT + tiles(p, 'rise', 4) * air) * Math.sin(Math.PI * (x + w / 2) / r.w);
+  const top = bottom - FLANK - (FLAT + tiles(p, 'rise', 4) * air) * ROUND[i]!;
   return { x: r.x + x, y: top, w, h: bottom - top };
 }
 const all = (p: Piece, air: number): Rect[] => Array.from({ length: STRIPS }, (_, i) => strip(p, i, air));
@@ -69,9 +71,14 @@ export const giant: PieceDef<State> = {
   create: () => ({ t: 0 }),
   step: ({ state: s }, dt) => { s.t += dt; },
   colliders: ({ piece, state: s }) => {
-    const now = breath(piece, s.t), was = breath(piece, s.t - STEP);
-    const bounce = now.out ? { bounce: launchFor(param(piece, 'sneeze', 7)) } : {};
-    return all(piece, now.air).map((r, i): Collider => box(r, 'solid', { part: i, vy: (r.y - strip(piece, i, was.air).y) / STEP, ...bounce }));
+    const now = breath(piece, s.t), was = breath(piece, s.t - STEP), rise = tiles(piece, 'rise', 4), up = rise * (was.air - now.air) / STEP;
+    const { x, y, h } = pieceRect(piece), base = y + h - FLANK, high = FLAT + rise * now.air, list: Collider[] = [];
+    for (let i = 0; i < STRIPS; i++) {
+      const top = base - high * ROUND[i]!, c: Collider = { x: x + EDGES[i]!, y: top, w: EDGES[i + 1]! - EDGES[i]!, h: y + h - top, kind: 'solid', vx: 0, vy: up * ROUND[i]!, part: i };
+      if (now.out) c.bounce = launchFor(param(piece, 'sneeze', 7));
+      list.push(c);
+    }
+    return list;
   },
   draw: (g, { piece, state: s }, view) => {
     const r = pieceRect(piece), b = breath(piece, s.t), left = r.x - LYING.head.length * TILE, bottom = r.y + r.h, dx = b.tickle ? shake(view, 3) : 0;

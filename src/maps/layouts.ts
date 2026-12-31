@@ -124,8 +124,8 @@ export const MAPS: readonly MapDef[] = [
       '#################......#################',
     ],
     landmarks: [{ type: 'landmark.paternoster', col: 17, row: 18, params: { high: 19, speed: 5, phase: 0.8 }, short: { params: { high: 7 } } }],
-    starts: [at(11, 18), at(15, 18)],
-    goals: [at(10, 2), at(28, 2), at(33, 6)],
+    starts: [at(3, 18), at(9, 18)],
+    goals: [at(4, 2), at(35, 2), at(36, 6)],
   },
   // right to left and up: by the wisp below, or up the side of the towering one
   {
