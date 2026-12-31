@@ -5,12 +5,13 @@ import type { InputFrame, Level, Piece, PieceDef, Rect, Vec } from '../core/type
 import { pieceDef } from '../pieces';
 import { isOpen, plug, type Way } from './block';
 import { Board, sizeRange, variant } from './board';
-import { beatable, care, check, DETOUR_STATES, dropDoors, plugsFor, safety, STATES, stillNeeded, winningRuns, type Run } from './generate';
+import { beatable, care, check, DETOUR_STATES, dropDoors, iceShortcut, plugsFor, safety, STATES, stillNeeded, winningRuns, type Run } from './generate';
+import { stepsOfIce } from './ice';
 import { canUseIt, isPower, offerPower, usingIt } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
 import { closeSky, openSky } from './sky';
-import { replay, solve, track } from './solve';
+import { FREEZES, replay, solve, track } from './solve';
 import { pack, unpack } from './tape';
 import { isPlain, isSky, leads, LOOSE, pickTheme, type Theme } from './theme';
 import { calmStart, longestFlight, placeTrouble } from './trouble';
@@ -85,6 +86,8 @@ export function evolve(level: Level, direction: 'harder' | 'easier', seed: numbe
   if (placed && !runs.every(r => replay(next, r)) && !solve(next).solved) return structuredClone(level);
   // stuck: now and then there is something to pick up as well
   if (direction === 'easier' && !all.length && rng.chance(GIFTS)) give(board, rng, runs, walls, options.deaths ?? []);
+  // Harder, and nothing to pick up: with all that has come by now there may be a place for a shortcut of ice. Not while a way is being closed
+  if (direction === 'harder' && !all.length && !options.close && board.pieces.length < CROWDED - 1) iceShortcut(next, new Rng(seed ^ 0x1ce), runs[0]!, walls);
   return next;
 }
 
@@ -97,6 +100,8 @@ function give(board: Board, rng: Rng, runs: readonly InputFrame[][], walls: bool
 
 /** How far away a power-up may turn up again, in tiles, and how many places get a closer look. */
 const CLOSE_BY = 5, PLACES = 6, LONGER = 3;
+/** px around a power-up in which nothing may kill. */
+const BESIDE = 4;
 
 interface Return { margin: number; walls: boolean; /** This way must not open again. */ closed?: Way }
 
@@ -112,8 +117,8 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
     board.away = powers.slice(i + 1);
     if (p.origin === 'edited') { board.pieces.push(p); return; }
     const hazards = board.pieces.filter(q => !isPower(q)).flatMap(q => probe(q).hazards);
+    const free = (): boolean => board.fits(p) && !hazards.some(h => overlaps(h, grown(p, BESIDE)));
     const works = (): boolean => {
-      if (!board.fits(p) || hazards.some(h => overlaps(h, grown(p, 4)))) return false;
       const others = winAround(board, p, runs, o);
       board.pieces.push(p);
       if (others?.every(r => replay(level, r)) && useful(level, p, o) && !(o.closed && isOpen(level, o.closed))) { runs = others; return true; }
@@ -121,7 +126,7 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
       return false;
     };
     const { col, row } = p, spots: { col: number; row: number; far: number }[] = [];
-    if (works()) return;
+    if (free() && works()) return;
     for (let dc = -CLOSE_BY; dc <= CLOSE_BY; dc++) for (let dr = -3; dr <= 3; dr++) {
       const at = { col: col + dc, row: row + dr };
       // out of reach for whoever goes the closed way again
@@ -131,7 +136,7 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
     let left = PLACES;
     for (const at of spots.sort((a, b) => a.far - b.far)) {
       p.col = at.col; p.row = at.row;
-      if (!board.fits(p)) continue;
+      if (!free()) continue;
       if (!left--) break;
       if (works()) return;
     }
@@ -202,18 +207,20 @@ function harder(board: Board, run: Run, rng: Rng, went: Way | undefined, lure: L
     // otherwise mostly where the player really goes. Above the screen there is no room for anything
     const real = !there && seen.length > 20 && g.chance(REALLY) ? { inputs: unpack(went!.keys ?? []), path: seen } : {};
     const found = placeTrouble(b, few, g, { difficulty, ...r, ...(there ? { path: there.path } : real), blocking });
-    if (!found) return null;
+    // a power-up keeps its place, and that is only worth something when one can still get there
+    if (!found || probe(found.piece).hazards.some(h => b.away.some(p => overlaps(h, grown(p, BESIDE))))) return null;
     b.add(found.piece);
-    // in the way of the power-up, but not so that it is of no use any more
-    const whole = there && { ...b.level, pieces: [...b.pieces, there.power] };
-    const using = whole && (replay(whole, there.inputs) ? there.inputs : usingIt(whole, there.power, { margin, walls: climbs(difficulty) }));
+    // it may be in the way of the power-up, but not so that it is of no use any more
+    const whole = lure && { ...b.level, pieces: [...b.pieces, lure.power] };
+    const using = whole && (replay(whole, lure!.inputs) ? lure!.inputs : usingIt(whole, lure!.power, { margin, walls: climbs(difficulty) }));
     const after = whole && !using ? null : check(b, r, margin, found.piece);
     if (!after) b.remove(found.piece);
-    else if (using) lure = { power: there!.power, inputs: using, path: replay(whole!, using)! };
+    else if (using) lure = { power: lure!.power, inputs: using, path: replay(whole!, using)! };
     return after;
   };
+  const meaner = nastier(lure?.power.type === FREEZES ? stepsOfIce(withThem(board.level, [lure.power]), lure.inputs) : new Set());
   const changes: Change[] = [
-    add(hazards, true), add(hazards, true), nastier, rng.chance(0.5) || board.level.teams ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), nastier, withdrawHelp,
+    add(hazards, true), add(hazards, true), meaner, rng.chance(0.5) || board.level.teams ? withdrawHelp : add(theme.gadgets, false), add(hazards, false), meaner, withdrawHelp,
   ];
   let wanted = rng.chance(0.3 + 0.5 * difficulty) ? 2 : 1;
   for (const change of changes) {
@@ -310,10 +317,10 @@ function without(board: Board, piece: Piece, run: Run): Run | null {
   return after;
 }
 
-/** Swaps something safe for a nastier thing of the same role, in the same place. */
-const nastier: Change = (board, run, rng) => {
+/** Swaps something safe for a nastier thing of the same role, in the same place. Not what is a step for whoever freezes it: `steps`. */
+const nastier = (steps: ReadonlySet<number>): Change => (board, run, rng) => {
   const { difficulty } = board.level, old = rng.pick(board.pieces.length ? board.pieces : [null]);
-  if (!old || old.origin === 'edited' || board.level.teams?.some(t => t.includes(old.id))) return null;
+  if (!old || old.origin === 'edited' || steps.has(old.id) || board.level.teams?.some(t => t.includes(old.id))) return null;
   const was = pieceDef(old.type);
   if (was.home || was.sky) return null;
   const defs = LOOSE.filter(d => {

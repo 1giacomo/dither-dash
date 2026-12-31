@@ -1,10 +1,11 @@
-import { PLAYER_H as H, PLAYER_W as W } from '../../core/constants';
-import type { CharacterDef, Collider, PlayerState, View, World } from '../../core/types';
+import { HEIGHT, PLAYER_H as H, PLAYER_W as W, WIDTH } from '../../core/constants';
+import type { CharacterDef, Collider, PlayerState, Rect, View, World } from '../../core/types';
 import { bayer, ditherPattern, ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
 import { blinkTarget, canUse, isFrozen, POWER, wantsJump } from './act';
+import { inTheCold } from './ice';
 import { AIR_JUMP, BLINK, DASH, GLIDER, JETPACK, powerKind, SHIELD, SLOW, STAR } from './kinds';
 
 /**
@@ -15,15 +16,19 @@ import { AIR_JUMP, BLINK, DASH, GLIDER, JETPACK, powerKind, SHIELD, SLOW, STAR }
 // ── Shadows of the character ──────────────────────────────────────────────
 
 const SIZE = 64, MIDDLE = 24;
-let scratch: CanvasRenderingContext2D | null = null;
-function paper(): CanvasRenderingContext2D {
-  if (!scratch) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = SIZE;
-    scratch = canvas.getContext('2d')!;
-  }
-  return scratch;
-}
+/** Something to draw on that nobody sees. Made when it is needed, because the simulation runs without a page. */
+const sheet = (w: number, h: number) => {
+  let g: CanvasRenderingContext2D | null = null;
+  return () => {
+    if (!g) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      g = canvas.getContext('2d')!;
+    }
+    return g;
+  };
+};
+const paper = sheet(SIZE, SIZE), wholeLevel = sheet(WIDTH, HEIGHT);
 
 /** How far the drawing of a character reaches behind their back, past the box. Measured once, on somebody standing still. */
 const backs = new Map<string, number>();
@@ -292,33 +297,103 @@ function drawFlakes(g: CanvasRenderingContext2D, p: Readonly<PlayerState>, view:
   }
 }
 
-/** `color` over the shape of a collider, round ones included. */
-function cover(g: CanvasRenderingContext2D, c: Collider, color: string, amount: number): void {
-  if (!c.round) { ditherRect(g, c, color, amount); return; }
-  const rx = c.w / 2, ry = c.h / 2, h = Math.round(c.h);
-  for (let row = 0; row < h; row++) {
-    const half = rx * Math.sqrt(Math.max(0, 1 - ((row + 0.5 - ry) / ry) ** 2));
-    ditherRect(g, { x: c.x + rx - half, y: Math.round(c.y) + row, w: half * 2, h: 1 }, color, amount);
+/** Whole pixels, edges first, so that a block is drawn exactly where it holds somebody up. */
+const pixels = (c: Rect): Rect => {
+  const x = Math.round(c.x), y = Math.round(c.y);
+  return { x, y, w: Math.round(c.x + c.w) - x, h: Math.round(c.y + c.h) - y };
+};
+
+const covered = (blocks: readonly Rect[], x: number, y: number): boolean => blocks.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+
+/**
+ * What kills has become a block of ice, and one has to see that it is safe and solid: a dark rim, the
+ * color of power-ups, light on the left and shade on the right as on a real block, and on top the edge
+ * that everything has one can stand on. What is inside keeps its shape, in the colors of ice.
+ */
+function drawIce(g: CanvasRenderingContext2D, blocks: readonly Rect[], inside: (g: CanvasRenderingContext2D) => void): void {
+  if (!blocks.length) return;
+  g.fillStyle = T.outline;
+  for (const b of blocks) {
+    g.fillRect(b.x - 1, b.y, b.w + 2, b.h);
+    g.fillRect(b.x, b.y - 1, b.w, b.h + 2);
+  }
+  const s = wholeLevel();
+  s.save();
+  s.clearRect(0, 0, WIDTH, HEIGHT);
+  inside(s);
+  s.restore();
+  for (const b of blocks) {
+    if (b.w <= 0 || b.h <= 0) continue;
+    const { data } = s.getImageData(b.x, b.y, b.w, b.h);
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+      const i = (y * b.w + x) * 4, light = (data[i]! * 0.3 + data[i + 1]! * 0.59 + data[i + 2]! * 0.11) / 255;
+      const amount = !data[i + 3] ? 0.85 : light < 0.12 ? 0 : 0.15 + light * 0.8;
+      g.fillStyle = data[i + 3] && light > 0.8 ? COLOR.ink : bayer((b.x + x) & 7, (b.y + y) & 7) < amount ? COLOR.power : COLOR.powerShade;
+      g.fillRect(b.x + x, b.y + y, 1, 1);
+    }
+  }
+  for (const b of blocks) {
+    g.fillStyle = COLOR.power;
+    for (let y = b.y; y < b.y + b.h; y++) if (!covered(blocks, b.x - 1, y)) g.fillRect(b.x, y, 1, 1);
+    g.fillStyle = COLOR.powerShade;
+    for (let y = b.y; y < b.y + b.h; y++) if (!covered(blocks, b.x + b.w, y)) g.fillRect(b.x + b.w - 1, y, 1, 1);
+    // two glints, slanting, as on glass
+    g.fillStyle = COLOR.ink;
+    const long = Math.min(12, Math.min(b.w, b.h) - 6);
+    for (let at = 0; at < b.w + b.h && long > 1; at += 40) for (const [off, part] of [[0, 1], [3, 0.5]] as const) for (let i = 0; i < long * part; i++) {
+      const x = b.x + 3 + at + off + long - i, y = b.y + 3 + i;
+      if (x < b.x + b.w - 2 && y < b.y + b.h - 1) g.fillRect(x, y, 1, 1);
+    }
+    g.fillStyle = T.edge;
+    for (let x = b.x; x < b.x + b.w; x++) if (!covered(blocks, x, b.y - 1)) g.fillRect(x, b.y, 1, 2);
   }
 }
 
-/**
- * Over everything that stands still, call it after the pieces are drawn. What one
- * can stand on gets a little frost. What kills is under thick ice, in the color of
- * power-ups: it hurts nobody now. Just before it thaws, the ice gets thin.
- */
+/** The same just before it thaws: hardly there any more, and red shines through. */
+function drawThinIce(g: CanvasRenderingContext2D, blocks: readonly Rect[]): void {
+  for (const b of blocks) {
+    ditherRect(g, b, COLOR.power, 0.3);
+    g.fillStyle = COLOR.ink;
+    for (let x = b.x; x < b.x + b.w; x += 2) if (!covered(blocks, x, b.y - 1)) g.fillRect(x, b.y, 1, 1);
+  }
+}
+
+/** What one can stand on anyway gets a little frost. */
+function drawRime(g: CanvasRenderingContext2D, c: Rect, thin: boolean): void {
+  ditherRect(g, c, COLOR.ink, thin ? 0.1 : 0.3);
+  if (thin) return;
+  g.fillStyle = COLOR.power;
+  const { x, y, w, h } = pixels(c), right = x + w, bottom = y + h;
+  for (let i = x; i < right; i += 2) if (noise(i, y) < 0.7) g.fillRect(i, y - 1, 1, 1); // rime on top
+  for (let i = x + 1; i < right - 1; i += 5) g.fillRect(i, bottom, 1, 1 + Math.floor(noise(i, bottom) * 3)); // icicles
+}
+
+/** While everything stands still, one picture of it is enough. But every try is a world of its own: at the same moment things may stand elsewhere. */
+const ice = sheet(WIDTH, HEIGHT);
+let painted: { world: World; time: number; edge: string } | null = null;
+
+/** Over everything that stands still, call it after the pieces are drawn. Just before it thaws, the ice flickers. */
 export function drawFrost(g: CanvasRenderingContext2D, w: World, view: View): void {
   if (!isFrozen(w.player)) return;
-  const thin = isEnding(w.player) && (view.calm || Math.floor(view.time * 10) % 2 === 1);
-  for (const rt of w.pieces) for (const c of rt.def.colliders(rt)) {
-    const ice = c.kind === 'hazard';
-    if (ice) cover(g, c, COLOR.power, thin ? 0.25 : 0.7);
-    cover(g, c, COLOR.ink, thin ? 0.1 : 0.3);
-    if (thin) continue;
-    g.fillStyle = ice ? COLOR.ink : COLOR.power;
-    const x = Math.round(c.x), y = Math.round(c.y), right = Math.round(c.x + c.w), bottom = Math.round(c.y + c.h);
-    if (c.round) continue;
-    for (let i = x; i < right; i += 2) if (noise(i, y) < 0.7) g.fillRect(i, y - 1, 1, 1); // rime on top
-    for (let i = x + 1; i < right - 1; i += 5) g.fillRect(i, bottom, 1, 1 + Math.floor(noise(i, bottom) * 3)); // icicles
+  const parts = w.pieces.map(rt => {
+    const all = rt.def.colliders(rt);
+    return { rt, soft: all.filter(c => c.kind !== 'hazard'), blocks: inTheCold(all.filter(c => c.kind === 'hazard')).map(pixels) };
+  });
+  if (isEnding(w.player) && (view.calm || Math.floor(view.time * 10) % 2 === 1)) {
+    for (const { soft, blocks } of parts) {
+      drawThinIce(g, blocks);
+      for (const c of soft) drawRime(g, c, true);
+    }
+    return;
   }
+  const s = ice();
+  if (painted?.world !== w || painted.time !== w.time || painted.edge !== T.edge) {
+    painted = { world: w, time: w.time, edge: T.edge };
+    s.clearRect(0, 0, WIDTH, HEIGHT);
+    for (const { rt, soft, blocks } of parts) {
+      drawIce(s, blocks, pen => rt.def.draw(pen, rt, { ...view, time: w.time }));
+      for (const c of soft) drawRime(s, c, false);
+    }
+  }
+  g.drawImage(s.canvas, 0, 0);
 }

@@ -1,11 +1,13 @@
-import { COLS, HEIGHT, PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
+import { COLS, HEIGHT, PLAYER_H, PLAYER_W, TILE, WIDTH } from '../core/constants';
 import type { Collider, InputFrame, Level, PieceDef, PieceRuntime, PlayerState, SimEvent, SolveResult, Tile, Vec, World } from '../core/types';
 import { overlaps } from '../core/geometry';
 import { TUNING } from '../motion/tuning';
 import { pieceDef } from '../pieces';
-import { carries, wantsJump } from '../pieces/powers/act';
+import { carries, isFrozen, wantsJump } from '../pieces/powers/act';
+import { FREEZE, powerKind } from '../pieces/powers/kinds';
+import { iceOf, inTheCold } from '../pieces/powers/ice';
 import { cloneWorld, createWorld, stepWorld } from '../sim/world';
-import { guide } from './guide';
+import { guide, type Guide } from './guide';
 import { Heap } from './heap';
 import { record, type Recording } from './record';
 import { unpack } from './tape';
@@ -51,6 +53,10 @@ const HOLD = 8;
 const MAX_TICKS = 2400;
 /** Above 1 the search rushes towards the goal instead of looking for the fastest way. */
 const GREED = 3;
+/** Moments that are looked at when it matters when everything gets frozen: how many, and how many ticks apart. */
+const MOMENTS = 120, EVERY = 8;
+/** Extra ticks per tile over nothing at all, while everything is frozen. This is what tells a good moment from a bad one. */
+const GAP = 60;
 /** How far things can be and still matter within one decision. */
 const NEAR = 68, CELL = 32;
 /** The same where power-ups lie around: dashes and blinks go further. */
@@ -102,6 +108,7 @@ interface Node {
   ticks: number;
 }
 
+export const FREEZES = `power.${powerKind(FREEZE)!.key}`;
 const isPower = (type: string): boolean => !!pieceDef(type).pickUp;
 /** The same level without anything to pick up. */
 export const withoutPowers = (level: Level): Level =>
@@ -177,9 +184,9 @@ const wasHit = (events: readonly SimEvent[]): boolean => events.some(e => e.type
 /** Ticks the pieces have been moving. Less than world.tick when they were frozen for a while. */
 const clockOf = (w: World): number => Math.round(w.time * 60);
 
-/** A hazard with some room around it. */
+/** A hazard with some room around it. The ice it may turn into stays as big as it is: there the feet have to be right. */
 const grow = (c: Collider, by: number): Collider =>
-  c.kind === 'hazard' ? { ...c, x: c.x - by, w: c.w + 2 * by, y: c.y - Math.min(by, 2), h: c.h + 2 * Math.min(by, 2) } : c;
+  c.kind === 'hazard' && by ? { ...c, ice: iceOf(c), x: c.x - by, w: c.w + 2 * by, y: c.y - Math.min(by, 2), h: c.h + 2 * Math.min(by, 2) } : c;
 
 function grown(def: PieceDef, by: number): PieceDef {
   const copy = Object.create(def) as PieceDef;
@@ -209,6 +216,8 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
   const watching = tapes.filter(t => t.def.role === 'gadget' && !t.independent).map(t => t.def.reach(t.piece))
     .map(r => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
   const busy = tapes.filter(t => t.moving).map(t => t.def.reach(t.piece)), timed: boolean[] = [];
+  // it matters when everything is stopped, wherever that is
+  if (busy.length) busy.push(...tapes.filter(t => t.def.type === FREEZES).map(t => t.def.reach(t.piece)));
   /** Is anything moving close enough for the moment to matter? Elsewhere one can just as well wait later. */
   const matters = (x: number, y: number): boolean => {
     if (!busy.length) return false;
@@ -228,8 +237,12 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     return climb > 3 || (t.def.role === 'gadget' && !isInert(t.def)) ? [{ area: t.def.reach(t.piece), climb: Math.max(3, climb) }] : [];
   });
   const goal = target?.tile ?? level.goal;
+  /** What freezes everything, unless it is the goal itself. */
+  const freezes = level.pieces.flatMap(p => (p.type === FREEZES && !(p.col === goal.col && p.row === goal.row) ? [{ id: p.id, x: p.col * TILE + 3, y: p.row * TILE + 1 }] : []));
   const walking = guide({
     goal, fixed: seen, lifts,
+    // with one of those around it pays to know where there is no way without
+    gaps: freezes.length ? GAP : 0,
     footing: [...first.base, ...tapes.filter(t => !t.moving).flatMap(t => t.colliders(0))],
     movers: tapes.filter(t => t.moving && t.footing.length).map(t => (tick: number) => t.colliders(tick)),
     passing: tapes.filter(t => t.moving).flatMap(t => t.footing),
@@ -237,7 +250,41 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
   });
   // whoever can fly or jump in mid-air needs nothing to jump from
   const flying = anyPower ? guide({ goal, fixed: seen, footing: [], needsFooting: false, ...(where ? { where } : {}) }) : walking;
-  const compass = { of: (p: Readonly<PlayerState>, tick: number) => (carries(p) ? Math.min(walking.of(p, tick), flying.from(p.x, p.y)) : walking.of(p, tick)) };
+  // While everything is frozen it is known exactly what is where, and what kills is ground and walls as well.
+  // Either there is a way through that, or one has to wait until it thaws
+  const icy = new Map<number, Guide>();
+  const inIce = (tick: number): Guide => {
+    const moment = busy.length ? tick & ~3 : 0;
+    let found = icy.get(moment);
+    if (!found) {
+      const cold = [...first.base, ...tapes.flatMap(t => inTheCold(t.colliders(moment)))];
+      // a beam in the middle of its tiles holds the player up in the tiles above
+      icy.set(moment, found = guide({ goal, fixed: cold, footing: cold.map(c => ({ ...c, y: Math.round(c.y / TILE) * TILE })), gaps: GAP, ...(where ? { where } : {}) }));
+    }
+    return found;
+  };
+  // The right moment to stop everything: for each of them, and from any time on, the earliest that one could be at the goal
+  const chances = new Map<number, Float32Array>();
+  const chance = ({ id, x, y }: (typeof freezes)[number]): Float32Array => {
+    let list = chances.get(id);
+    if (!list) {
+      chances.set(id, list = new Float32Array(MOMENTS + 1).fill(Infinity));
+      for (let m = MOMENTS - 1; m >= 0; m--) list[m] = Math.min(list[m + 1]!, m * EVERY + inIce(m * EVERY).from(x, y));
+    }
+    return list;
+  };
+  const compass = { of: (w: World) => {
+    const p = w.player, tick = clockOf(w), walk = walking.of(p, tick);
+    if (carries(p)) return Math.min(walk, flying.from(p.x, p.y));
+    if (isFrozen(p)) return Math.min(walk + p.powerLeft * 60, inIce(tick).of(p, tick));
+    let best = walk;
+    for (const f of freezes) {
+      if (!w.pieces.find(rt => rt.piece.id === f.id)?.state.there) continue;
+      const there = Math.max(Math.abs(p.x - f.x), Math.abs(p.y - f.y)) / TUNING.run * 60;
+      best = Math.min(best, chance(f)[Math.min(MOMENTS, Math.ceil((tick + there) / EVERY))]! - tick);
+    }
+    return best;
+  } };
   const wide = anyPower ? NEAR_WITH_POWER : NEAR;
 
   // Pieces that can never change become part of the ground, those that ignore the
@@ -298,7 +345,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
     key = key * 4 + (p.grounded ? 2 : 0) + (p.jumping ? 1 : 0);
     key = key * 3 + wallOf(p) + 1;
     const clock = clockOf(w);
-    key = key * 256 + (matters(p.x, p.y) ? Math.floor(clock / slot) & 255 : 0);
+    key = key * 256 + ((isFrozen(p) && busy.length) || matters(p.x, p.y) ? Math.floor(clock / slot) & 255 : 0);
     // pieces the player has set off: compare them with how they would be if left alone
     let hash = 0;
     for (let i = 0; i < reacting.length; i++) {
@@ -332,7 +379,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
   }
   if (first.player.dead || first.player.finished) return { solved: false, inputs: [], path: [], explored: 0, closest: [] };
   const heap = new Heap<Node>(), visited = new Set<number>([bucket(first)]);
-  heap.push({ world: first, parent: null, input: IDLE, release: false, ticks: 0 }, GREED * compass.of(first.player, clockOf(first)));
+  heap.push({ world: first, parent: null, input: IDLE, release: false, ticks: 0 }, GREED * compass.of(first));
   let explored = 0, nearest = heap.first(), least = Infinity;
   if (hint?.length) {
     let last: Node = { world: first, parent: null, input: IDLE, release: false, ticks: 0 };
@@ -343,7 +390,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       if (q.dead || q.finished || wasHit(events) || (!walls && events.some(e => e.type === 'walljump')) || (where && !where(q.x, q.y))) break;
       last = { world: w, parent: last, input: IDLE, frames, release: false, ticks: frames.length };
       visited.add(bucket(w));
-      heap.push(last, w.tick + GREED * compass.of(q, clockOf(w)));
+      heap.push(last, w.tick + GREED * compass.of(w));
     }
   }
   for (let node = heap.pop(); node; node = heap.pop()) {
@@ -384,7 +431,7 @@ function search(level: Level, { maxStates = 24000, maxMs = Infinity, margin = 0,
       const key = bucket(w);
       if (visited.has(key)) continue;
       visited.add(key);
-      const next = { world: w, parent: node, input, release, ticks }, left = compass.of(q, clockOf(w));
+      const next = { world: w, parent: node, input, release, ticks }, left = compass.of(w);
       if (q.grounded && left < least) { least = left; nearest = next; }
       heap.push(next, w.tick + GREED * left);
     }

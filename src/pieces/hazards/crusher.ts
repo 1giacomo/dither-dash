@@ -41,7 +41,7 @@ export const crusher: PieceDef<Clock> = {
     if (beat(t, rhythm(p)).step === FALLING) {
       // looks one tick ahead, so it touches the player before the solid block pushes them aside
       const bottom = y + r.h, h = Math.min(TEETH + vy * STEP, r.y + r.h + drop(p) - bottom);
-      if (h > 0) list.push(box({ x: r.x + 3, y: bottom, w: r.w - 6, h }, 'hazard', { part: 1, vy }));
+      if (h > 0) list.push(box({ x: r.x + 3, y: bottom, w: r.w - 6, h }, 'hazard', { part: 1, vy, ice: null }));
     }
     return list;
   },
