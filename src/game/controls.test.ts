@@ -25,6 +25,11 @@ describe('the controls that are shown', () => {
     }
     expect(capsFor('debug', XBOX)).toEqual([]);
   });
+  it('has one button of the d-pad for one thing, and down for none', () => {
+    const pad = (name: ControlName) => CONTROLS[name].pad.join();
+    expect([pad('shuffle'), pad('help'), pad('answer'), pad('practice')]).toEqual(['east', 'west', 'west', 'up']);
+    for (const { pad } of Object.values(CONTROLS)) expect(pad).not.toContain('down');
+  });
   it('puts the jump key into the hints of the power-ups', () => {
     expect(withJumpCap('Hold jump in the air', null)).toBe('Hold [Space] in the air');
     expect(withJumpCap('Jump in the air', SWITCH)).toBe('[nintendo bottom] in the air');
