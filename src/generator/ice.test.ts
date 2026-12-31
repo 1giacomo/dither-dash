@@ -12,7 +12,7 @@ import { pack } from './tape';
 import { faults } from './testing';
 
 /** Levels in which the engine finds a place for a shortcut of ice. */
-const SEEDS: [string, number, number][] = [['first-light', 200, 0.5]];
+const SEEDS: [string, number, number][] = [['first-snow', 208, 0.5], ['sugar-rush', 209, 0.6]];
 
 const build = ([map, seed, difficulty]: (typeof SEEDS)[number]): Level => generate({ map: mapById(map), seed, difficulty });
 /** A run that picks up the freeze and wins. */
