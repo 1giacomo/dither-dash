@@ -6,37 +6,35 @@ body { height: 100dvh; overflow: hidden; }
 #stage canvas:focus-visible { outline: 0; }
 #editor { position: fixed; inset: 0 0 auto auto; }
 
-/* The menu: a board in front of a world. --u: one level pixel on the board. --stand: room below it for whoever is chosen. */
+/* The pause menu: everything stands on the veil over the game, see veil() in menu.ts. */
 .menu {
-  position: fixed; inset: 0; overflow: auto; background: var(--night);
-  display: grid; justify-items: center; align-content: start; padding: clamp(12px, 3vh, 40px) 16px var(--stand);
-  --cap: 2;
+  position: fixed; inset: 0; overflow: auto; image-rendering: pixelated;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; padding: 12px 0 16px; --cap: 2;
 }
-.menu .scene { position: fixed; inset: 0; image-rendering: pixelated; }
-.menu .board {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 392 * var(--u)); padding: 14px 20px 18px;
-  background: var(--night); border: 1px solid var(--line);
-}
-/* the name in the middle, the quiet buttons at the side */
-.menu header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.menu header h1 { grid-column: 2; }
-.menu .aside { justify-self: end; display: flex; gap: 8px; }
-.menu .button[aria-expanded=true] { border-color: var(--gold); color: var(--gold); }
-.menu [data-page] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.menu section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; min-width: 0; }
-.menu section > div { max-width: 100%; }
-.menu [data-slot=maps] { width: 100%; }
+/* words that can be read in front of anything */
+.pixel-words { background: var(--night); padding: 6px 8px; }
 .pixel-words canvas { display: block; width: calc(var(--w) * var(--letter, 3) * 1px); max-width: 100%; height: auto; image-rendering: pixelated; }
-.menu h1 canvas { width: calc(var(--w) * 1px); }
-/* the ears reach up beside the words */
-.menu .who { width: 100%; margin-top: -10px; display: flex; justify-content: center; align-items: end; gap: 4px; }
-.menu .who > div { flex: 0 1 auto; min-width: 0; }
-.menu .step { flex: none; min-width: 44px; height: calc(20 * var(--u)); min-height: 44px; margin-bottom: var(--u); padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.menu .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.menu header { display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+.menu header h1 { margin-right: auto; }
+.menu .button[aria-expanded=true] { border-color: var(--gold); color: var(--gold); }
+.menu .rows, .menu section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.menu .rows { gap: 14px; }
+.menu .leaf { display: flex; justify-content: center; align-items: center; gap: 4px; }
+.menu .step { min-width: 44px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.menu [data-slot=characters] { margin: 0 auto; }
+.menu .world { position: relative; }
+.menu [data-do=go] { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; min-height: 44px; }
+.menu .modes { display: flex; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
 .menu .modes .button { min-height: 44px; padding: 0 20px; }
+/* nothing shines through, not even what can't be pressed */
+.menu .modes .button:disabled { opacity: 1; color: var(--field); }
 .menu .modes small { color: var(--dim); }
+.menu .modes .button:disabled small { color: inherit; }
 .menu .modes .primary small { color: inherit; font-weight: 400; }
-.menu .keys { margin: 0; padding: 8px 0; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: end; --cap: 3; }
+.menu .keys {
+  width: min(100% - 32px, 1100px); margin: 8px auto; padding: 24px; background: var(--night); border: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: end; --cap: 3;
+}
 .menu .keys div { display: grid; gap: 6px; }
 .menu .keys dt { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .menu .keys dd { margin: 0; color: var(--dim); }
@@ -44,9 +42,8 @@ body { height: 100dvh; overflow: hidden; }
 body:has(.menu:not([hidden])) #stage { overflow: hidden; }
 /* the focus is where the gamepad is, also in browsers that only show it after a key press */
 .with-gamepad .menu :focus { outline: 2px solid var(--gold); outline-offset: 2px; }
-@media (max-width: 760px) {
-  .menu .board { padding: 12px; }
-  .menu header { grid-template-columns: 1fr; justify-items: center; }
-  .menu header h1 { grid-column: 1; }
-  .menu .aside { justify-self: center; }
+/* beside the big one's ears there is room */
+@media (min-width: 900px) {
+  .menu header { margin-bottom: -44px; z-index: 1; }
+  .menu .keys { margin-top: 48px; }
 }

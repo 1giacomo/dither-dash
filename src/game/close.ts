@@ -4,6 +4,7 @@ import type { Collider, PlayerState, Vec, View, World } from '../core/types';
 import { noise } from '../design/glitch';
 import { COLOR } from '../design/palette';
 import { T } from '../design/theme';
+import { isFrozen } from '../pieces/powers/act';
 
 /**
  * Missed by a hair: sparks fly where the player just got past something deadly.
@@ -55,7 +56,8 @@ export class CloseCalls {
     if (!ticks) return null;
     const vx = (p.x - this.x) / ticks, vy = (p.y - this.y) / ticks, moving = Math.hypot(vx, vy) >= MOVING;
     this.tick = w.tick; this.x = p.x; this.y = p.y;
-    if (p.dead || p.finished) { this.passes.clear(); return null; }
+    // nothing that is frozen can hurt, so there is nothing to miss
+    if (p.dead || p.finished || isFrozen(p)) { this.passes.clear(); return null; }
 
     let miss: Miss | null = null;
     for (const rt of w.pieces) {

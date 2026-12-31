@@ -34,17 +34,14 @@ describe('the solver and power-ups', () => {
     expect(used).toContain('use');
   });
   it('knows when a power-up is not enough', () => {
-    for (const key of ['airjump', 'dash', 'blink', 'glider', 'star', 'shield', 'save', 'freeze', 'slow']) {
+    for (const key of ['airjump', 'dash', 'blink', 'glider', 'star', 'shield', 'freeze', 'slow']) {
       expect(solve(level(at(`power.${key}`, 25, 11, { params: { amount: 1 } })), { maxStates: 2500 }).solved, key).toBe(false);
     }
   });
-  it('never calls a level beatable that takes a hit or a save point', () => {
+  it('never calls a level beatable that takes a hit', () => {
     // spikes from edge to edge, on a floor that leads all the way
     const spikes = [at('platform.plain', 7, 12, { cols: 18 }), ...[9, 12, 15, 18, 21].map(col => at('hazard.spikes', col, 11, { cols: 3 }))];
-    for (const key of ['shield', 'save']) {
-      const r = solve(level(at(`power.${key}`, 25, 11, { params: { amount: 1 } }), ...spikes), { maxStates: 4000 });
-      expect(r.solved, key).toBe(false);
-    }
+    expect(solve(level(at('power.shield', 25, 11, { params: { amount: 1 } }), ...spikes), { maxStates: 4000 }).solved).toBe(false);
   });
   it('runs through spikes while invincible, as long as that lasts', () => {
     const spikes = [at('platform.plain', 7, 12, { cols: 18 }), ...[9, 12, 15, 18, 21].map(col => at('hazard.spikes', col, 11, { cols: 3 }))];
@@ -52,6 +49,12 @@ describe('the solver and power-ups', () => {
     expect(r).toMatchObject({ solved: true, needsPower: true });
     expect(plays(star(4), r.inputs).won).toBe(true);
     expect(solve(star(0.5), { maxStates: 4000 }).solved).toBe(false);
+  });
+  it('walks through frozen hazards', () => {
+    const spikes = [at('platform.plain', 7, 12, { cols: 18 }), ...[9, 12, 15, 18, 21].map(col => at('hazard.spikes', col, 11, { cols: 3 }))];
+    const frozen = level(at('power.freeze', 25, 11), ...spikes), r = solve(frozen);
+    expect(r).toMatchObject({ solved: true, needsPower: true });
+    expect(plays(frozen, r.inputs).won).toBe(true);
   });
   it('says nothing about power-ups when it works without', () => {
     const l = level(at('power.jetpack', 25, 11), at('platform.plain', 20, 12), at('platform.plain', 14, 11), at('platform.plain', 9, 11)), r = solve(l);
@@ -80,7 +83,7 @@ describe('closing a way that needs a power-up', () => {
     expect(solved).toBe(true);
     return { path: track(steps, inputs), keys: pack(inputs) };
   };
-  it('takes the power-up away, and keeps it otherwise', () => {
+  it('closes it and still leaves the power-up there, if at all possible', () => {
     const way = flight();
     expect(isOpen(steps, way)).toBe(true);
     expect(isOpen({ ...steps, pieces: steps.pieces.filter(p => !isPower(p)) }, way)).toBe(false);
@@ -89,11 +92,12 @@ describe('closing a way that needs a power-up', () => {
       const next = evolve(steps, 'harder', seed, { close: way });
       expect(next.closed).toBe(1);
       expect(isOpen(next, way)).toBe(false);
-      expect(next.pieces.some(isPower)).toBe(false);
       expect(solve(next).solved).toBe(true);
-      if (evolve(steps, 'harder', seed).pieces.some(isPower)) kept++;
+      expect(solve(next).needsPower).toBeUndefined();
+      if (next.pieces.some(isPower)) kept++;
+      expect(evolve(steps, 'harder', seed).pieces.some(isPower)).toBe(true);
     }
-    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThanOrEqual(4);
   });
 });
 

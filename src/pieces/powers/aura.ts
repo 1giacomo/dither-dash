@@ -5,7 +5,7 @@ import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
 import { blinkTarget, canUse, isFrozen, POWER, wantsJump } from './act';
-import { AIR_JUMP, BLINK, DASH, GLIDER, JETPACK, powerKind, SAVE, SHIELD, SLOW, STAR } from './kinds';
+import { AIR_JUMP, BLINK, DASH, GLIDER, JETPACK, powerKind, SHIELD, SLOW, STAR } from './kinds';
 
 /**
  * How a power-up looks on whoever has it. Worked out from the player's state
@@ -194,7 +194,6 @@ function drawBubble(g: CanvasRenderingContext2D, p: Readonly<PlayerState>, view:
 /** Behind the character: packs, wings, shadows. Call it right before the character is drawn. */
 export function drawPowerBehind(g: CanvasRenderingContext2D, c: CharacterDef, w: World, view: View): void {
   const p = w.player;
-  if (p.power === SAVE) drawSave(g, c, p, view);
   if (p.dead || p.finished || (!p.power && !p.dash && !p.safe)) return;
   const facing = p.sliding && !p.grounded && p.wall ? p.wall : p.facing, x = Math.round(p.x), y = Math.round(p.y);
   const beat = Math.floor(view.time * 24);
@@ -293,23 +292,33 @@ function drawFlakes(g: CanvasRenderingContext2D, p: Readonly<PlayerState>, view:
   }
 }
 
-/** A shadow of the player waits where they would come back. */
-function drawSave(g: CanvasRenderingContext2D, c: CharacterDef, p: Readonly<PlayerState>, view: View): void {
-  const there = { ...p, x: p.savedX, y: p.savedY, vx: 0, vy: 0, grounded: true, sliding: false, wall: 0 as const, dead: false, finished: false, facing: 1 as const };
-  const pulse = view.calm ? 0.5 : 0.45 + 0.15 * Math.sin(view.time * 3);
-  shadow(g, c, there, view, COLOR.powerShade, 0.7, 1);
-  shadow(g, c, there, view, COLOR.power, pulse);
+/** `color` over the shape of a collider, round ones included. */
+function cover(g: CanvasRenderingContext2D, c: Collider, color: string, amount: number): void {
+  if (!c.round) { ditherRect(g, c, color, amount); return; }
+  const rx = c.w / 2, ry = c.h / 2, h = Math.round(c.h);
+  for (let row = 0; row < h; row++) {
+    const half = rx * Math.sqrt(Math.max(0, 1 - ((row + 0.5 - ry) / ry) ** 2));
+    ditherRect(g, { x: c.x + rx - half, y: Math.round(c.y) + row, w: half * 2, h: 1 }, color, amount);
+  }
 }
 
-/** Frost over everything that stands still. Call it after the pieces are drawn. */
+/**
+ * Over everything that stands still, call it after the pieces are drawn. What one
+ * can stand on gets a little frost. What kills is under thick ice, in the color of
+ * power-ups: it hurts nobody now. Just before it thaws, the ice gets thin.
+ */
 export function drawFrost(g: CanvasRenderingContext2D, w: World, view: View): void {
   if (!isFrozen(w.player)) return;
-  const ending = isEnding(w.player), thaw = ending && !view.calm && Math.floor(view.time * 10) % 2 === 1;
+  const thin = isEnding(w.player) && (view.calm || Math.floor(view.time * 10) % 2 === 1);
   for (const rt of w.pieces) for (const c of rt.def.colliders(rt)) {
-    ditherRect(g, c, COLOR.ink, thaw ? 0.1 : 0.3);
-    g.fillStyle = COLOR.power;
+    const ice = c.kind === 'hazard';
+    if (ice) cover(g, c, COLOR.power, thin ? 0.25 : 0.7);
+    cover(g, c, COLOR.ink, thin ? 0.1 : 0.3);
+    if (thin) continue;
+    g.fillStyle = ice ? COLOR.ink : COLOR.power;
     const x = Math.round(c.x), y = Math.round(c.y), right = Math.round(c.x + c.w), bottom = Math.round(c.y + c.h);
-    if (!thaw) for (let i = x; i < right; i += 2) if (noise(i, y) < 0.7) g.fillRect(i, y - 1, 1, 1); // rime on top
-    if (!thaw) for (let i = x + 1; i < right - 1; i += 5) g.fillRect(i, bottom, 1, 1 + Math.floor(noise(i, bottom) * 3)); // icicles
+    if (c.round) continue;
+    for (let i = x; i < right; i += 2) if (noise(i, y) < 0.7) g.fillRect(i, y - 1, 1, 1); // rime on top
+    for (let i = x + 1; i < right - 1; i += 5) g.fillRect(i, bottom, 1, 1 + Math.floor(noise(i, bottom) * 3)); // icicles
   }
 }

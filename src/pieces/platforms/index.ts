@@ -8,6 +8,7 @@ import { flip } from './flip';
 import { lift } from './lift';
 import { moving } from './moving';
 import { plain } from './plain';
+import { ceiling, fence } from './sky';
 import { spinner } from './spinner';
 import { swap } from './swap';
 import { swing } from './swing';
@@ -19,4 +20,5 @@ export const PLATFORMS: PieceDef<any>[] = [
   crate, crumble, falling,
   moving, lift, swing, wheel, spinner,
   flip, blink, swap,
+  fence, ceiling,
 ];

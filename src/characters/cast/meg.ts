@@ -3,9 +3,9 @@ import type { Creature } from '../creature';
 import { Frame, toneAt } from '../frame';
 import type { Gait } from '../pose';
 import { COAT } from './coat';
-import { chain, eye, fourLegs, moodOf, now, slip, wave } from './kit';
+import { chain, eye, fourLegs, layer, moodOf, now, slip, wave } from './kit';
 
-/** An elephant with a perfect memory. The one thing it can't remember is where its trunk ends. */
+/** An elephant with a perfect memory. The one thing it can't remember is how long its trunk is. */
 const BODY = [
   '...aaaaaaaaa..',
   '.aaaaaaaaaaaa.',
@@ -17,8 +17,8 @@ const BODY = [
   '.cbbbbbbbbbbc.',
 ];
 const WALK: Gait = { stride: 16, stance: 8, lift: 1 }, RUN: Gait = { stride: 28, stance: 10, lift: 3 };
-/** Left and right edge of the picture, for things that go round. */
-const EDGE = 13, ROUND = 38;
+/** Pixels from one piece of the trunk to the next. Each is at least as thick, so it never comes apart. */
+const PIECE = 2;
 
 export const meg: Creature = {
   id: 'meg', name: 'Meg', ...COAT.elephant, offset: 57.8, back: 4,
@@ -32,19 +32,23 @@ export const meg: Creature = {
     const hy = y - 5 - pose.stretch;
     f.disc(6, hy + 4, 5.4, 'a', 'b');
 
-    // out of the picture on the right, back in on the left
+    // Always in one piece. It only gets too long now and then, and then it rolls up: in front there is no room, that's where the walls are
     const loose = pose.clock > 0 && pose.glitch > 0.1 && move !== 'hurt';
-    const count = loose ? 6 + Math.round(pose.glitch * (3 + 2 * wave(pose, 0.21))) : 5;
-    let x = 10, ty = hy + 4;
+    const raised = move === 'win' || (loose && move === 'idle' && now(pose, 5.7, 1.7));
+    const count = loose || raised ? 6 + Math.round(pose.glitch * (3 + 2 * wave(pose, 0.21))) : 5;
+    const curl = 0.62 + 0.2 * wave(pose, 0.35), sway = 0.12 * wave(pose, 0.6), trunk = new Frame();
+    let x = raised ? 9 : 10, ty = hy + 4;
     for (let i = 0; i < count; i++) {
-      const down = !loose ? 1.35 : i < 2 ? 0.8 : 0.2 - (i - 2) * 0.16 + 0.4 * wave(pose, 0.6, -i * 0.06) + pose.rise * 0.3;
-      const thick = i < 3 ? 4 : i < count - 2 ? 3 : 2;
+      // hanging: down, and what is too long goes back in and up. Raised: out, up, and the tip to the front
+      const angle = raised ? (i < 1 ? 0 : i < 4 ? -1.5 : -1.1 + sway * 3) : (loose ? 1.4 : 1.35) + sway + Math.max(0, i - 3) * (loose ? curl : 0) - pose.rise * 0.1;
+      const thick = raised ? (i < count - 2 ? 3 : 2) : i < 3 ? 4 : i < count - 2 ? 3 : 2;
       for (let k = 0; k < thick; k++) for (let j = 0; j < thick; j++) {
         const px = Math.round(x) + k, py = Math.min(13, Math.round(ty) + j);
-        f.set(px > EDGE ? px - ROUND : px, py, toneAt(i === count - 1 ? 'l' : i % 2 ? 'b' : 'a', px, py));
+        trunk.set(px, py, toneAt(i === count - 1 ? 'l' : i % 2 ? 'b' : 'a', px, py));
       }
-      x += Math.cos(down) * 2; ty += Math.sin(down) * 2;
+      x += Math.cos(angle) * PIECE; ty += Math.sin(angle) * PIECE;
     }
+    layer(f, trunk);
     // a small tusk, and an ear that hears yesterday
     f.stamp(['w.', 'ww'], 8, hy + 8);
     eye(f, 6, hy + 2, 3, 3, moodOf(pose, 'open'), { look: [move === 'idle' && now(pose, 4.9, 2) ? -1 : 1, air ? pose.rise : 0], pupil: [2, 2] });

@@ -70,6 +70,10 @@ export function generateAhead({ map, seed, difficulty }: GenerateOptions): Promi
 export const evolveAsync = (level: Level, direction: 'harder' | 'easier', seed: number, options?: EvolveOptions): Promise<Level> =>
   ask({ do: 'evolve', level, direction, seed, options }, () => evolve(level, direction, seed, options));
 
+/** The same for a change that may never be needed, like `generateAhead`. */
+export const evolveAhead = (level: Level, direction: 'harder' | 'easier', seed: number, options?: EvolveOptions): Promise<Level> =>
+  ask({ do: 'evolve', level, direction, seed, options }, () => { throw new Error('No worker to prepare a level'); }, ahead);
+
 /** Like `solve`, without freezing the picture. */
 export const solveAsync = (level: Level, options?: SolveOptions): Promise<Solution> =>
   ask({ do: 'solve', level, options }, () => solve(level, options));

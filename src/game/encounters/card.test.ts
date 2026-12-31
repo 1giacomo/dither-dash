@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STRANGERS } from '../../characters';
-import { Card, STAYS, stickName } from './card';
+import { capsFor } from '../controls';
+import { Card, STAYS } from './card';
+
+/** A picture of a key needs a canvas. Here its name is enough. */
+vi.mock('../../design/caps', async original => ({ ...await original<object>(), capElement: (name: string) => ({ name }) }));
 
 const bug = STRANGERS.common[0];
 /** Just enough page: elements are made when somebody asks for them. */
@@ -8,7 +12,7 @@ function page() {
   const g = new Proxy({}, { get: () => () => {}, set: () => true });
   const element = (): any => {
     const parts = new Map<string, any>();
-    return { hidden: true, textContent: '', getContext: () => g, addEventListener(type: string, f: () => void) { this[type] = f; },
+    return { hidden: true, textContent: '', getContext: () => g, replaceChildren(...now: any[]) { this.children = now; }, addEventListener(type: string, f: () => void) { this[type] = f; },
       querySelector: (s: string) => parts.get(s) ?? (parts.set(s, element()), parts.get(s)) };
   };
   return element();
@@ -60,13 +64,13 @@ describe('the card of somebody new', () => {
     expect([played, card.open]).toEqual([['bug', 'bug'], false]);
   });
   it('shows the button of the gamepad in hand', () => {
-    const { card, box } = setup(), sign = () => box.querySelector('kbd').textContent;
+    const { card, box } = setup(), sign = () => box.querySelector('i').children.map((c: { name: string }) => c.name);
     card.show(bug);
-    expect(sign()).toBe('Enter');
+    expect(sign()).toEqual(['Enter']);
     card.help('Xbox Wireless Controller');
-    expect(sign()).toBe('LS');
+    expect(sign()).toEqual(capsFor('answer', 'Xbox Wireless Controller').slice(0, 1));
     card.help(null);
-    expect(sign()).toBe('Enter');
-    expect([stickName('DualSense Wireless Controller'), stickName('Nintendo Switch Pro Controller')]).toEqual(['L3', 'L stick']);
+    expect(sign()).toEqual(['Enter']);
+    expect([card.decline(), card.open, card.decline()]).toEqual([true, false, false]);
   });
 });

@@ -248,6 +248,8 @@ describe('loading', () => {
     expect(parseLevel(JSON.stringify(l))).toEqual({ level: l, fixed: 0 });
   });
   it('keep what the engine wrote down, unless it makes no sense', () => {
+    const old = level(at('box', 1, 5, 5, { rounds: 3 }));
+    expect(parseLevel(JSON.stringify(old))).toEqual({ level: old, fixed: 0 });
     const noted = { ...level(), proof: [34, 60, 50, 12], teams: [[1, 2]] };
     expect(parseLevel(JSON.stringify(noted))).toEqual({ level: noted, fixed: 0 });
     for (const proof of ['x', [1], [1, -4], [1, 1e9], [1, null]]) expect(parseLevel(JSON.stringify({ ...level(), proof, teams: [3] }))).toEqual({ level: level(), fixed: 0 });
@@ -280,6 +282,10 @@ describe('loading', () => {
     const r = parseLevel(JSON.stringify(level(
       at('spike', 1, 5, 5, { params: { speed: 1e9 } }), at('box', 1, 5, 5, { cols: 30 }), at('spike', 3, 5, 5, { params: {} }))));
     expect(r).toMatchObject({ fixed: 4, level: { pieces: [{ params: { speed: 50 } }, { id: 2, cols: 4 }, { params: { speed: 20 } }] } });
+  });
+  it('leaves out what is no longer in the game', () => {
+    const l = level(at('box', 1, 5, 5)), save = { id: 2, type: 'power.save', col: 3, row: 3, cols: 1, rows: 1, rot: 0, params: {}, origin: 'edited' };
+    expect(parseLevel(JSON.stringify({ ...l, pieces: [save, ...l.pieces] }))).toEqual({ level: l, fixed: 0 });
   });
   it('reads seeds', () => {
     expect(parseSeed(' 42 ')).toBe(42);

@@ -1,3 +1,5 @@
+import type { PadPress } from '../motion/gamepad';
+
 /** The ways to play. The menu shows them in this order. See docs/modes.md. */
 export type ModeId = 'infinite' | 'story' | 'gallery' | 'multiplayer';
 
@@ -12,7 +14,7 @@ export interface ModeInfo {
 
 export const MODES: readonly ModeInfo[] = [
   { id: 'infinite', name: 'Infinite', text: 'New levels without end. How many rounds can you do?' },
-  { id: 'story', name: 'Story', text: 'A journey through every world, with medals to win.', soon: true },
+  { id: 'story', name: 'Story', text: 'A journey through every world, with medals to win.' },
   { id: 'gallery', name: 'Gallery', text: 'Build your own levels, and play those of others.', soon: true },
   { id: 'multiplayer', name: 'Multiplayer', text: 'Two to five players on one screen.', soon: true },
 ];
@@ -27,6 +29,12 @@ export interface Mode {
   restart(): void;
   /** N, or R3: another level. Left out where there is no such thing. */
   skip?(): void | Promise<void>;
+  /** A key was pressed, or is still held (`e.repeat`). True = the mode used it, so nothing else may happen. Asked before all others, but never while a menu or debug mode is open. */
+  key?(e: KeyboardEvent): boolean;
+  /** The same for a gamepad. */
+  press?(what: PadPress): boolean;
+  /** Shows something of its own, like a board. The level behind it stands still. */
+  readonly still?: boolean;
   /** Resolves when the level that is being prepared has arrived. null = none is on its way. */
   readonly pending: Promise<void> | null;
 }

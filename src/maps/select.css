@@ -1,7 +1,4 @@
-/* The map menu: pictures in frames, gold around the chosen one. Colours come from ../design/ui.css. */
-.map-select { display: grid; grid-template-columns: repeat(var(--per-row, 7), max-content); justify-content: center; gap: 6px; }
-.map-select button { padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--night); cursor: pointer; }
-.map-select button:hover { border-color: var(--dim); }
-.map-select button[aria-pressed=true] { border-color: var(--gold); }
-/* whole screen pixels only, see fitPictures */
-.map-select canvas { display: block; width: var(--wide, 128px); height: auto; image-rendering: pixelated; background: var(--night); }
+/* The worlds in a ring. The canvas draws them, the buttons on top are only there to be pressed. select.ts puts them in their places. */
+.map-select { position: relative; margin: 0 auto; overflow: clip; overflow-clip-margin: 4px; touch-action: pan-y; }
+.map-select canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.map-select button { position: absolute; top: 0; width: var(--wide); height: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }

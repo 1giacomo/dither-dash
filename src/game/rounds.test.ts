@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Level, Piece } from '../core/types';
 import { MAPS } from '../maps';
 import { makePiece } from '../pieces';
-import { changes, describeChange, isEdited, Rounds } from './rounds';
+import { changes, describeChange, isEdited, newRun, Rounds, START } from './rounds';
 
 const level = (...pieces: Piece[]): Level =>
   ({ mapId: MAPS[0]!.id, seed: 1, difficulty: 0.2, start: { col: 0, row: 0 }, goal: { col: 9, row: 0 }, pieces });
@@ -27,6 +27,31 @@ describe('rounds', () => {
     r.changed();
     expect([r.deaths, r.deathSpots.length]).toEqual([12, 0]);
   });
+  it('remember the best run, and say once when it is beaten', () => {
+    const r = new Rounds();
+    r.begin(newRun());
+    expect(Array.from({ length: 4 }, () => r.won(20).record)).toEqual([undefined, undefined, undefined, undefined]);
+    expect([r.round, r.best]).toEqual([5, 5]);
+    r.begin(newRun(r.best));
+    expect([r.round, r.best, r.difficulty]).toEqual([1, 5, START]);
+    expect(Array.from({ length: 6 }, () => r.won(20).record)).toEqual([undefined, undefined, undefined, undefined, true, undefined]);
+    // after a break it is still the same record
+    const again = new Rounds();
+    again.begin(r.standing);
+    expect([again.won(20).record, again.best]).toEqual([undefined, 8]);
+  });
+  it('go on where they were', () => {
+    const r = new Rounds();
+    r.begin({ round: 12, best: 23, record: false, difficulty: 0.55 });
+    expect(r.standing).toEqual({ round: 12, best: 23, record: false, difficulty: 0.55 });
+  });
+  it('are not counted for skipping, and lessons do not make it harder', () => {
+    const r = new Rounds();
+    r.skipped();
+    expect(r.round).toBe(1);
+    expect(r.learned()).toEqual({ level: 'new', difficulty: START });
+    expect(r.round).toBe(2);
+  });
   it('count deaths per round and in total', () => {
     const r = new Rounds();
     r.died({ x: 0, y: 0 }); r.won(5); r.died({ x: 0, y: 0 });
@@ -38,6 +63,14 @@ describe('rounds', () => {
     expect(r.won(5, false, run)).toMatchObject({ level: 'harder', close: way, why: 'again' });
     r.skipped();
     expect(r.won(5, false, run).close).toBeUndefined();
+  });
+  it('say when the player keeps going over everything, and how they got through', () => {
+    // in the middle of the screen, or right above it
+    const r = new Rounds(), path = (y: number) => ({ path: Array.from({ length: 90 }, (_, i) => ({ x: 20 + i * 4, y })) }), run = (y: number) => ({ way: path(y), level: level(plain, spikes) });
+    const seen = [-30, -40, -60].map(y => r.won(5, false, run(y)));
+    expect(seen.map(n => !!n.sky)).toEqual([false, false, true]);
+    expect(seen[2]).toMatchObject({ level: 'harder', why: 'over', close: path(-60), went: path(-60) });
+    expect(new Rounds().won(5, false, run(100))).toMatchObject({ went: path(100) });
   });
   it('leave levels made by hand alone', () => {
     const r = new Rounds(), before = r.difficulty;
@@ -59,7 +92,12 @@ describe('changes between two versions', () => {
     expect(describeChange(level(), level(plain), 'easier')).toBe('Some help: Platform');
     expect(describeChange(level(spikes), level(), 'easier')).toBe('Some help: no more Spikes');
     expect(describeChange(level(), level(), 'harder')).toBe('Once more');
+    const shield = makePiece('power.shield', 3, 5, 5);
+    expect(describeChange(level(shield), level({ ...shield, col: 7, rounds: 1 }, spikes), 'harder')).toBe('New: Spikes');
     expect(describeChange(level(), { ...level(spikes), closed: 1 }, 'harder', 'again')).toBe('Same way again? Closed');
     expect(describeChange({ ...level(), closed: 1 }, { ...level(spikes), closed: 2 }, 'harder', 'shortcut')).toBe('Shortcut closed');
+    const fence = makePiece('block.fence', 4, 12, 0);
+    expect(describeChange(level(plain), { ...level(plain, spikes, fence), closed: 1 }, 'harder', 'over')).toBe('No way over the top');
+    expect(describeChange(level(plain, fence), level(plain, spikes), 'harder')).toBe('The sky is open again');
   });
 });

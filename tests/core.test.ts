@@ -45,11 +45,13 @@ describe('every piece', () => {
       stepWorld(world, keys());
       for (const c of def.colliders(rt)) {
         expect([c.x, c.y, c.w, c.h, c.vx, c.vy].every(Number.isFinite)).toBe(true);
+        // what closes the sky goes on above the screen: only the part on it counts
+        const top = def.sky ? Math.max(0, c.y) : c.y;
         expect(c.x).toBeGreaterThanOrEqual(reach.x - 0.01);
-        expect(c.y).toBeGreaterThanOrEqual(reach.y - 0.01);
+        expect(top).toBeGreaterThanOrEqual(reach.y - 0.01);
         expect(c.x + c.w).toBeLessThanOrEqual(reach.x + reach.w + 0.01);
         expect(c.y + c.h).toBeLessThanOrEqual(reach.y + reach.h + 0.01);
-        expect(places.some(r => c.x >= r.x - 0.01 && c.y >= r.y - 0.01 && c.x + c.w <= r.x + r.w + 0.01 && c.y + c.h <= r.y + r.h + 0.01),
+        expect(places.some(r => c.x >= r.x - 0.01 && top >= r.y - 0.01 && c.x + c.w <= r.x + r.w + 0.01 && c.y + c.h <= r.y + r.h + 0.01),
           'every collider stays in one of the places it occupies').toBe(true);
       }
     }

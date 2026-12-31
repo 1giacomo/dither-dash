@@ -16,15 +16,17 @@ const BUTTONS = { bottom: 0, right: 1, left: 2, top: 3, l1: 4, r1: 5, l2: 6, r2:
 type Button = keyof typeof BUTTONS;
 const NAMES = Object.keys(BUTTONS) as Button[];
 
-const JUMP: readonly Button[] = ['bottom', 'top'];
+const JUMP: readonly Button[] = ['bottom'];
 /** Next to jump, so one thumb does both, and at the back for everybody else. */
 const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
 export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l2' | 'r2' | 'l3' | 'r3';
-/** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. The d-pad up is the practice flag. */
-export type PadPlay = 'dance' | 'gesture' | 'flag';
+/** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. */
+export type PadPlay = 'dance' | 'gesture' | 'again' | 'flag' | 'yes' | 'no' | 'other';
+/** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody, it answers. */
+const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'flag', west: 'yes', east: 'no', down: 'other' };
 
 /**
  * How far the stick has to go to count, and how far back until it no longer
@@ -55,8 +57,6 @@ class Pad {
   /** Where the stick points: −1, 0 or 1. */
   stick = 0;
   low = false;
-  /** Which of the stick and the d-pad gave the last new direction. */
-  newest: 'stick' | 'cross' = 'stick';
   /** For menus: one of four ways. */
   aim: Direction | null = null;
   /** The right stick was near the middle since the last time it counted. */
@@ -70,7 +70,6 @@ class Pad {
   /** Takes in how things are now. Returns the buttons that went down. */
   update(state: PadState): Button[] {
     const pressed: Button[] = [];
-    const crossed = this.cross;
     for (const b of NAMES) {
       const on = isOn(state, b);
       if (!on) { this.held.delete(b); this.stale.delete(b); } else if (!this.held.has(b) && !this.stale.has(b)) { this.held.add(b); pressed.push(b); }
@@ -81,8 +80,6 @@ class Pad {
       return this.rested[i] ? v : 0;
     }) as [number, number];
     const stick = Math.abs(x) > (Math.sign(x) === this.stick ? OFF : ON) ? Math.sign(x) : 0;
-    if (stick && stick !== this.stick) this.newest = 'stick';
-    if (this.cross && this.cross !== crossed) this.newest = 'cross';
     this.stick = stick;
     this.low = this.low ? y > DOWN_OFF && y > 0.8 * Math.abs(x) : y > DOWN_ON && y > Math.abs(x);
     const flat = Math.abs(x) * (this.aim === 'left' || this.aim === 'right' ? CLEARLY : 1) >= Math.abs(y) * (this.aim === 'up' || this.aim === 'down' ? CLEARLY : 1);
@@ -110,9 +107,6 @@ class Pad {
     this.ready = false;
   }
 
-  /** The d-pad: −1, 0 or 1. */
-  private get cross(): number { return (this.held.has('east') ? 1 : 0) - (this.held.has('west') ? 1 : 0); }
-  get dir(): number { return this.stick && this.cross ? (this.newest === 'stick' ? this.stick : this.cross) : this.stick || this.cross; }
   has(any: readonly Button[]): boolean { return any.some(b => this.held.has(b)); }
   get busy(): boolean { return this.held.size > 0 || this.stick !== 0 || this.low || this.aim !== null; }
 }
@@ -158,7 +152,7 @@ export class Gamepads {
   /** What is on right now, for one tick. */
   read(): InputFrame {
     this.look();
-    const pad = this.active, dir = pad?.dir ?? 0, now = performance.now();
+    const pad = this.active, dir = pad?.stick ?? 0, now = performance.now();
     // the last jump ended long ago: a moment without would make a held button look like a new press
     if (now - this.lastRead > PAUSE_MS) this.again = false;
     this.lastRead = now;
@@ -167,7 +161,7 @@ export class Gamepads {
     if (!this.again) this.tap = -Infinity;
     this.again = false;
     this.jumped = jump;
-    return { left: dir < 0, right: dir > 0, up: false, down: !!pad && (pad.low || pad.held.has('down')), jump, run: !!pad?.has(RUN) };
+    return { left: dir < 0, right: dir > 0, up: false, down: !!pad?.low, jump, run: !!pad?.has(RUN) };
   }
 
   /** What was pressed since the last time: for menus, and what else there is to do while playing. A direction that is held comes again and again. */
@@ -221,10 +215,11 @@ export class Gamepads {
       if (!pressed.length) continue;
       const { ok, back } = labels(state.id);
       for (const b of pressed) {
+        const play = PLAY[b];
+        if (play) this.presses.push(play);
         if (b === ok) this.presses.push('ok');
         else if (b === back) this.presses.push('back');
         else if (b === 'start' || b === 'select' || b === 'l2' || b === 'r2' || b === 'l3' || b === 'r3') this.presses.push(b);
-        else if (b === 'up') this.presses.push('flag');
       }
     }
     for (const index of this.pads.keys()) if (!there.has(index)) {

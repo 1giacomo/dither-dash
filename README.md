@@ -11,6 +11,10 @@ npm run dev
 
 Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 
+The title plays itself. Press any key and you take over right there, in that
+level: the first round of **Infinite**, which goes on for as many rounds as you
+can. Come back later and your character sleeps where you left it.
+
 | Key | Does |
 |---|---|
 | A D or ← → | Move |
@@ -20,8 +24,10 @@ Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 | S or ↓ | Drop through thin platforms |
 | 1 to 9 | Change character |
 | Q E | In the menu: the character before, the next one |
+| ← → or A D, or the wheel | In the menu, on the big picture: the world before, the next one. Enter plays there |
 | R | Start again |
-| N | New scenario |
+| N | New scenario. Does not count as a round. On the title: a new run |
+| H | After help has come: another kind of help, or none |
 | C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
 | F, G | Dance, and small gestures. Any movement ends them |
 | Tab | Debug mode |
@@ -36,12 +42,18 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Left or right button (X or B), any shoulder button | Run |
 | View, Share or − | Start again |
 | Press the right stick | New scenario |
-| D-pad up | Practice flag |
+| Up on the D-pad | Practice flag |
+| Press the left stick | While the question is there: another kind of help, or none. Or play as whoever has just joined |
 | Right stick up, or any other way | Dance, small gestures |
 | LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |
 
 `npm run check` runs the type checker and the tests.
+
+`npm run levels` mends the levels that are there at once when the page opens
+(`src/game/ready.json`). Run it after changing maps, pieces or the movement: the
+tests say so when one of them can no longer be beaten. `npm run levels:new`
+builds all of them anew.
 
 ## Releases
 

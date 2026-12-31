@@ -3,11 +3,11 @@ import { PLAYER_H, PLAYER_W, STEP, TILE } from '../../core/constants';
 import { overlaps, pieceRect } from '../../core/geometry';
 import type { InputFrame, Level, Piece, SimEvent, World } from '../../core/types';
 import { MAPS } from '../../maps';
-import { cloneWorld, createWorld, stepWorld } from '../../sim/world';
-import { makePiece } from '..';
+import { cloneWorld, createWorld, stepWorld, worldColliders } from '../../sim/world';
+import { makePiece, PIECES } from '..';
 import { give, POWER, timeScale } from './act';
 import { ICONS } from './icons';
-import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, POWERS, SAVE, SHIELD, SLOW } from './kinds';
+import { AIR_JUMP, BLINK, DASH, FREEZE, GLIDER, JETPACK, POWERS, SHIELD, SLOW } from './kinds';
 
 const keys = (over: Partial<InputFrame> = {}): InputFrame =>
   ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
@@ -69,6 +69,11 @@ describe('picking up', () => {
     expect(again.player.power).toBe(0);
     expect(again.pieces[0]!.state.there).toBe(true);
   });
+  it('a level that still has a save point starts without it', () => {
+    const w = world({ ...at('power.shield', 1, 12), type: 'power.save' }, at('platform.plain', 8, 8));
+    expect(w.pieces.map(rt => rt.piece.type)).toEqual(['platform.plain']);
+    expect(PIECES.some(d => d.type === 'power.save')).toBe(false);
+  });
   it('every power-up has a name, a picture and state that can be copied', () => {
     for (const k of POWERS) {
       expect(ICONS[k.id]).toHaveLength(10);
@@ -91,7 +96,7 @@ describe('whoever ignores a power-up moves as if it was not there', () => {
     play(plain, 3);
     for (let t = 0; t < 600; t++) {
       stepWorld(plain, script(t, long)); stepWorld(other, script(t, long));
-      if (plain.player.dead) break; // from here on a save point helps
+      if (plain.player.dead) break;
       const { x, y, vx, vy, grounded } = other.player;
       expect({ x, y, vx, vy, grounded }).toEqual({ x: plain.player.x, y: plain.player.y, vx: plain.player.vx, vy: plain.player.vy, grounded: plain.player.grounded });
     }
@@ -177,14 +182,30 @@ describe('jetpack', () => {
     play(w, 20, JUMP);
     expect(w.player.vy).toBeLessThan(0);
   });
-  it('a jump that is under way when it is picked up stays the jump it was', () => {
+  it('picked up in the middle of a jump, it goes on from that jump without another press', () => {
     const w = world(at('power.jetpack', 1, 10)), plain = world();
     play(w, 3); play(plain, 3);
-    for (let t = 0; t < 60; t++) {
-      stepWorld(w, JUMP); stepWorld(plain, JUMP);
-      expect(w.player.y).toBe(plain.player.y);
+    let lit = 0;
+    for (let t = 1; t <= 60 && !lit; t++) {
+      const events = stepWorld(w, JUMP);
+      stepWorld(plain, JUMP);
+      if (powerEvents(events, 'use').length) lit = t; else expect(w.player.y, 'until then it is the same jump').toBe(plain.player.y);
     }
-    expect(w.player).toMatchObject({ power: JETPACK, powerLeft: FUEL });
+    expect(lit).toBeGreaterThan(0);
+    play(w, 30, JUMP); play(plain, 30, JUMP);
+    expect(w.player.y).toBeLessThan(plain.player.y - 20);
+    expect(w.player.powerLeft).toBeLessThan(FUEL);
+  });
+  it('picked up in a fall with jump held, it catches the fall at once', () => {
+    const fall = (input: InputFrame) => {
+      const w = world(at('power.jetpack', 1, 10));
+      Object.assign(w.player, { y: 60, vy: 100, grounded: false, jumpHeld: true });
+      until(w, () => w.player.power === JETPACK, input);
+      play(w, 20, input);
+      return w.player;
+    };
+    expect(fall(JUMP).vy).toBeLessThan(0);
+    expect(fall(keys({})), 'nobody holds jump: nothing starts').toMatchObject({ powerLeft: FUEL, powerOn: false });
   });
   it('goes on from a jump off a wall as well', () => {
     const w = having(JETPACK, at('block.wall', 3, 3, { rows: 10 }));
@@ -237,12 +258,13 @@ describe('jetpack', () => {
     play(w, 30, JUMP);
     expect(w.player.powerLeft, 'still held on the other side: now it climbs').toBeLessThan(FUEL);
   });
-  it('never carries anyone out of the picture', () => {
+  it('goes over the top of the picture like a jump, and comes down again', () => {
     const w = having(JETPACK);
     play(w, 25, JUMP);
-    w.player.y = 40; w.player.powerLeft = 5;
-    expect(highest(w, 120, JUMP)).toBeGreaterThan(-8);
-    expect(w.player.y).toBeLessThan(16);
+    w.player.y = 40;
+    expect(highest(w, 120, JUMP)).toBeLessThan(-60);
+    until(w, () => w.player.grounded, JUMP);
+    expect(w.player).toMatchObject({ dead: false, grounded: true });
   });
 });
 
@@ -461,23 +483,6 @@ describe('shield', () => {
   });
 });
 
-describe('save point', () => {
-  it('brings the player back after a fall, once', () => {
-    const w = having(SAVE), events: SimEvent[] = [];
-    for (let t = 0; t < 400 && !powerEvents(events, 'load').length; t++) events.push(...stepWorld(w, RIGHT));
-    expect(powerEvents(events, 'load')).toHaveLength(1);
-    expect(events.some(e => e.type === 'die')).toBe(false);
-    expect(w.player).toMatchObject({ x: TILE + 3, y: 13 * TILE - PLAYER_H, dead: false, power: 0 });
-    for (let t = 0; t < 400 && !w.player.dead; t++) stepWorld(w, RIGHT);
-    expect(w.player.dead).toBe(true);
-  });
-  it('also after a hit', () => {
-    const w = having(SAVE, at('hazard.saw', 4, 11, { cols: 2, rows: 2 })), events: SimEvent[] = [];
-    for (let t = 0; t < 100 && !powerEvents(events, 'load').length; t++) events.push(...stepWorld(w, RIGHT));
-    expect(w.player).toMatchObject({ x: TILE + 3, dead: false });
-  });
-});
-
 describe('freeze', () => {
   it('stops everything but the player for its time, then all goes on as if nothing had been', () => {
     const pieces = [at('platform.moving', 7, 11), at('hazard.sawtrack', 12, 8), at('gadget.fan', 20, 12)];
@@ -502,6 +507,44 @@ describe('freeze', () => {
     play(w, 60);
     expect(w.player.x).toBeCloseTo(x, 5);
     expect(w.player.grounded).toBe(true);
+  });
+  it('makes everything harmless that can kill, but the void', () => {
+    for (const def of PIECES.filter(d => d.role === 'hazard')) {
+      // right on top of the player, for longer than a hazard needs to go through what it does
+      const w = world(at(def.type, 1, 11));
+      give(w.player, FREEZE, 5);
+      play(w, 200);
+      expect(w.player.dead, def.type).toBe(false);
+      const { colliders, owners } = worldColliders(w);
+      expect(colliders.some((c, i) => c.kind === 'hazard' && owners[i]), def.type).toBe(false);
+    }
+    const w = having(FREEZE);
+    w.player.powerLeft = w.player.powerFull = 8;
+    for (let t = 0; t < 400 && !w.player.dead; t++) stepWorld(w, RIGHT);
+    expect(w.player.dead).toBe(true);
+    expect(w.player.power).toBe(FREEZE);
+  });
+  it('one can still stand on what one could stand on', () => {
+    const w = world(at('platform.moving', 1, 10, { cols: 3 }));
+    give(w.player, FREEZE, 5);
+    w.player.y = 9 * TILE - PLAYER_H;
+    play(w, 60);
+    expect(w.player).toMatchObject({ grounded: true, groundPiece: w.pieces[0]!.piece.id });
+  });
+  it('leaves time to get away when it ends, and when something else is picked up', () => {
+    const spikes = () => { const w = world(at('hazard.spikes', 1, 12)); give(w.player, FREEZE, 0.5); return w; };
+    const w = spikes();
+    until(w, () => !w.player.power);
+    const from = w.tick;
+    play(w, Math.round(POWER.grace * 60) - 2);
+    expect(w.player.dead).toBe(false);
+    until(w, () => w.player.dead);
+    expect(w.tick - from).toBeLessThan(POWER.grace * 60 + 3);
+    const other = spikes();
+    play(other, 5);
+    give(other.player, DASH, 3);
+    play(other, 40);
+    expect(other.player.dead).toBe(false);
   });
   it('switches off wind and pull', () => {
     const w = having(FREEZE, at('gadget.blackhole', 4, 9));

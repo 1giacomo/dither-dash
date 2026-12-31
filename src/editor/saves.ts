@@ -3,6 +3,7 @@ import { inGrid } from '../core/geometry';
 import type { Level, Piece, Rot, Tile } from '../core/types';
 import { baseAt, MAPS } from '../maps';
 import { hasPiece, pieceDef } from '../pieces';
+import { isRetired } from '../pieces/retired';
 import { clamp, fitParam, fitSize } from './edit';
 
 /** Reading levels from outside. Nothing in here trusts what it gets. */
@@ -89,7 +90,9 @@ export function readLevel(data: unknown): Parsed {
     if (!id || ids.has(id)) { fixed++; for (id = 1; ids.has(id);) id++; }
     ids.add(id);
     const origin = v.origin === 'generated' || v.origin === 'helper' ? v.origin : 'edited';
-    return { id, type: v.type, col, row, ...size, rot, params, origin };
+    // how long a power-up has been there: a note of the engine, so anything odd is left out without a word
+    const rounds = typeof v.rounds === 'number' && Number.isSafeInteger(v.rounds) && v.rounds >= 0 ? { rounds: v.rounds } : {};
+    return { id, type: v.type, col, row, ...size, rot, params, origin, ...rounds };
   }
 
   try {
@@ -109,7 +112,7 @@ export function readLevel(data: unknown): Parsed {
       seed: whole(data.seed ?? 0, '"seed"', 0, 0xffffffff),
       difficulty: clamp(difficulty, 0, 1),
       start, goal,
-      pieces: data.pieces.map(piece),
+      pieces: data.pieces.filter(p => !(isData(p) && isRetired(p.type))).map(piece),
       ...engineNotes(data),
     };
     return { level, fixed };

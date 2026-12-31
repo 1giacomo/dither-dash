@@ -25,7 +25,7 @@ export class Board {
     this.baseSpans = spansOf(this.base);
   }
 
-  nextId(): number { return this.pieces.reduce((n, p) => Math.max(n, p.id), 0) + 1; }
+  nextId(): number { return [...this.pieces, ...this.away].reduce((n, p) => Math.max(n, p.id), 0) + 1; }
   add(piece: Piece): Piece { piece.id = this.nextId(); this.pieces.push(piece); return piece; }
   /** Back to an earlier state. */
   reset(pieces: readonly Piece[]): void { this.pieces.splice(0, this.pieces.length, ...pieces); }

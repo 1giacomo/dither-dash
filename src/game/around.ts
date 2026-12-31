@@ -1,5 +1,6 @@
 import { HEIGHT, TILE, WIDTH } from '../core/constants';
 import type { MapDef, Rect, View } from '../core/types';
+import { T } from '../design/theme';
 import { drawAround } from '../maps';
 
 const picture = (w: number, h: number): CanvasRenderingContext2D => {
@@ -7,7 +8,7 @@ const picture = (w: number, h: number): CanvasRenderingContext2D => {
   canvas.width = w; canvas.height = h;
   return canvas.getContext('2d')!;
 };
-interface Still { map: MapDef; area: Rect; backdrop: HTMLCanvasElement; ground: HTMLCanvasElement }
+interface Still { map: MapDef; theme: string; area: Rect; backdrop: HTMLCanvasElement; ground: HTMLCanvasElement }
 
 /**
  * The level is as big as whole pixels allow, so there is nearly always some
@@ -49,13 +50,13 @@ export class Around {
     g.drawImage(ground, 0, 0);
   }
 
-  /** None of it ever moves, so it is painted once per map and window. */
+  /** None of it ever moves, so it is painted once per map, theme and window. */
   private stillOf(map: MapDef): Still {
     const { still, area } = this;
-    if (still?.map === map && (['x', 'y', 'w', 'h'] as const).every(k => still.area[k] === area[k])) return still;
+    if (still?.map === map && still.theme === T.id && (['x', 'y', 'w', 'h'] as const).every(k => still.area[k] === area[k])) return still;
     const backdrop = picture(area.w, area.h), ground = picture(area.w, area.h);
     map.backdrop(backdrop, area);
     drawAround(ground, map, area);
-    return this.still = { map, area, backdrop: backdrop.canvas, ground: ground.canvas };
+    return this.still = { map, theme: T.id, area, backdrop: backdrop.canvas, ground: ground.canvas };
   }
 }

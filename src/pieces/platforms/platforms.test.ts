@@ -48,7 +48,7 @@ describe('every platform and block', () => {
             if (old && (Math.abs((c.x - old.x) / STEP - c.vx) > 0.01 || Math.abs((c.y - old.y) / STEP - c.vy) > 0.01)) {
               expect.fail(`wrong speed at tick ${i}: ${what}`);
             }
-            if (c.x < reach.x - 0.01 || c.y < reach.y - 0.01 || c.x + c.w > reach.x + reach.w + 0.01 || c.y + c.h > reach.y + reach.h + 0.01) {
+            if (c.x < reach.x - 0.01 || (c.y < reach.y - 0.01 && !def.sky) || c.x + c.w > reach.x + reach.w + 0.01 || c.y + c.h > reach.y + reach.h + 0.01) {
               expect.fail(`out of reach at tick ${i}: ${what}`);
             }
           }

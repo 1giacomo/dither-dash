@@ -29,8 +29,8 @@ export function momentOf(world: World): World | null {
   trial.god = false;
   for (let t = 0; t < SAFE / STEP; t++) {
     const events = stepWorld(trial, IDLE);
-    // a shield or a save point that helps is no safe place either
-    if (trial.player.dead || !trial.player.grounded || events.some(e => e.type === 'power' && (e.what === 'hit' || e.what === 'load'))) return null;
+    // a shield that helps is no safe place either
+    if (trial.player.dead || !trial.player.grounded || events.some(e => e.type === 'power' && e.what === 'hit')) return null;
   }
   return moment;
 }
@@ -61,6 +61,7 @@ export class Practice {
   constructor(private game: Stage, private restart: () => void, private announce: (text: string) => void = () => {}) {
     game.underlay((g, view) => { if (game.from && game.mode === 'play') drawFlag(g, game.from.player, view); });
     game.overlay((g, view) => this.draw(g, view));
+    game.on('level', () => { this.word.at = -Infinity; });
     game.on('sim', events => { if (events.some(e => e.type === 'finish') && game.practising) this.say('That was practice'); });
   }
 

@@ -47,7 +47,8 @@ describe('landmarks', () => {
   });
   it('are never strewn about like the other pieces', () => {
     expect(LOOSE.filter(d => d.home)).toEqual([]);
-    expect(LOOSE.length).toBe(PIECES.length - LANDMARKS.length);
+    // and what closes the sky is only for the engine
+    expect(LOOSE.length).toBe(PIECES.length - LANDMARKS.length - PIECES.filter(d => d.sky).length);
   });
   it('come as fresh copies, so that one level cannot change the next', () => {
     const [a, b] = [landmarksOf(mapById('first-snow')), landmarksOf(mapById('first-snow'))];
