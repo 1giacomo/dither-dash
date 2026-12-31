@@ -114,7 +114,7 @@ function arcs(g: G, mid: number, base: number, high: number, wide: number, time:
     for (let i = 1; i <= steps; i++) {
       // up a little, over, and down faster and faster
       const u = i / steps, x = mid + side * wide * reach * Math.min(1, u * 1.9) ** 0.75, y = top - lift * Math.sin(Math.min(1, u * 2.6) * Math.PI) + Math.max(0, u - 0.18) ** 2 / 0.6724 * high;
-      const gap = (Math.floor(i - time * 26) + k * 3 + 400) % 9;
+      const gap = into(Math.floor(i - time * 26) + k * 3, 9);
       if (gap < (u < 0.4 ? 9 : 6)) {
         const h = Math.max(2, Math.round(y - before.y) + 1), w = big && k === 0 && u < 0.5 ? 3 : 2;
         px(g, T.outline, x - (side < 0 ? 1 : 0), Math.min(before.y, y), w + 1, h);

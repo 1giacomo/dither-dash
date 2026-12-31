@@ -379,4 +379,13 @@ describe('drawing landmarks', () => {
       }
     }
   }));
+  it('falls back in drops, also when the game has been open for a long time: the fountain', () => withTheme(mapById('sugar-rush').theme, () => {
+    const [soda] = worldOn('sugar-rush').pieces, after = (time: number) => {
+      const g = new Strict(WIDTH, HEIGHT);
+      soda!.def.draw(g as unknown as CanvasRenderingContext2D, soda!, { time, calm: false });
+      return g.drawn;
+    };
+    // its pattern comes back every nine seconds
+    for (const time of [0.5, 1, 2.5]) expect(after(time + 900)).toBe(after(time));
+  }));
 });

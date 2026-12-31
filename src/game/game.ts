@@ -10,6 +10,7 @@ import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { Around } from './around';
 import { drawWorld, type Ended } from './render';
+import { levelScale } from './size';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
 
@@ -192,10 +193,10 @@ export class Game implements GameApi {
     for (const draw of this.overlays) { this.g.save(); draw(this.g, view); this.g.restore(); }
   };
 
-  /** Biggest size at which every level pixel is a whole number of screen pixels. */
+  /** As big as the window allows: see ./size. */
   private fit(): void {
     const room = this.canvas.parentElement!, dpr = devicePixelRatio;
-    const scale = Math.max(1, Math.floor(Math.min(room.clientWidth / WIDTH, room.clientHeight / HEIGHT) * dpr));
+    const scale = levelScale(room.clientWidth, room.clientHeight, dpr);
     this.canvas.style.width = `${(WIDTH * scale) / dpr}px`;
     this.canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
     this.around.fit(scale / dpr);
