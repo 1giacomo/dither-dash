@@ -59,7 +59,7 @@ While everything is frozen, what kills is solid (`power-ups.md`). The engine kno
 3. A freeze goes shortly before it, where it does not spoil the usual way.
 4. The solver has the last word: it must win over the ice, at least half a second sooner than without. The level must be beatable without the freeze, from nothing, and past it. And without the frozen step the freeze must not be worth as much.
 
-Few levels have a place for one: one or two of 100 new ones. A level that gets harder is asked again each round as long as it has no power-up, so after six rounds it is about one in 15. New trouble does not turn the step into something else. A player who finds the shortcut may use it once. The second time it is a habit, and gets an answer.
+Few levels have a place for one: one or two of 100 new ones. A level that gets harder is asked again each round as long as it has no power-up, so after six rounds it is about one in 25. New trouble does not turn the step into something else. A player who finds the shortcut may use it once. The second time it is a habit, and gets an answer.
 
 The solver counts frozen hazards as ground and walls wherever there is a freeze. What moves is where it was at that very moment, so it also works out when to pick it up: a laser is only a bridge while it is on (`chance` in `solve.ts`).
 
