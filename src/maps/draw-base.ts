@@ -16,11 +16,17 @@ const SHADE = 0.25;
 /** Patterns are counted from here outside of the level, where x and y can be negative. All of them fit into it a whole number of times. */
 const FAR = 30240;
 
-/** Beyond the edge of the screen everything goes on. What somebody else draws is not there. */
+/** Where a machine is the ground, it lies in a hollow: so many tiles of real ground go on beside it, and all of it below. */
+const BED = 2;
+
+/** Beyond the edge of the screen everything goes on. */
 function baseAt(map: MapDef, col: number, row: number): string {
-  const r = Math.max(0, Math.min(ROWS - 1, row)), tile = tileAt(map, Math.max(0, Math.min(COLS - 1, col)), r);
-  return tile === '#' && r >= (map.drawn ?? ROWS) ? '.' : tile;
+  const c = Math.max(0, Math.min(COLS - 1, col)), r = Math.max(0, Math.min(ROWS - 1, row));
+  if (map.drawn === undefined || row < map.drawn) return tileAt(map, c, r);
+  return row >= ROWS - BED ? '#' : c === col ? tileAt(map, c, r) : '.';
 }
+/** The machine draws this part of the ground itself. */
+const isDrawn = (map: MapDef, col: number, row: number): boolean => row >= (map.drawn ?? ROWS) && row < ROWS && col >= 0 && col < COLS;
 
 /**
  * Ground, one-way platforms and void. Painted once per level into its own canvas.
@@ -70,7 +76,7 @@ function paintBase(g: CanvasRenderingContext2D, map: MapDef, { x: left, y: top, 
 
 function pixel(map: MapDef, x: number, y: number): Shade | null {
   const tile = baseAt(map, x >> 4, y >> 4);
-  if (tile === '#') return ground(map, x, y);
+  if (tile === '#') return isDrawn(map, x >> 4, y >> 4) ? null : ground(map, x, y);
   if (tile === '~') return abyss(map, x, y);
   return (tile === '=' ? plank(map, x, y) : null) ?? air(map, x, y);
 }
