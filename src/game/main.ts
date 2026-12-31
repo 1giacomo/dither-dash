@@ -9,7 +9,7 @@ import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
 import { CloseCalls } from './close';
-import { inHand } from './controls';
+import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
 import { Flow } from './flow';
 import { Game } from './game';
@@ -87,12 +87,18 @@ game.overlay((g, view) => closeCalls.draw(g, game.world, view));
 game.overlay((g, view) => { if (game.mode === 'play') drawOffscreen(g, game.world.player, game.character, view); });
 
 /** Let go at once: new pieces. Held: another map. */
-const hold = new Hold({ short: () => flow.shuffle('pieces'), long: () => flow.shuffle('map') });
+const shuffle = new Hold({ short: () => flow.shuffle('pieces'), long: () => flow.shuffle('map') });
+/** Let go at once: yes. Held: no. On a gamepad to whoever has just joined first, then to help. On the keyboard the two have a key each. */
+const answer = new Hold({ short: () => { company.card.accept() || flow.takeHelp(); }, long: () => { company.card.decline() || flow.refuseHelp(); } });
+const answerHelp = new Hold({ short: () => { flow.takeHelp(); }, long: () => { flow.refuseHelp(); } });
+const holds = [shuffle, answer, answerHelp], letGo = () => { for (const h of holds) h.cancel(); };
 game.overlay((g, view) => {
-  const { far } = hold, waits = flow.waits;
-  if (game.mode === 'play' && (far !== null || waits)) drawHold(g, far === null && waits === 'pieces' ? 'shuffling' : 'another map', far, game.world.player, view);
+  if (game.mode !== 'play') return;
+  const { waits } = flow, { player } = game.world, no = answer.far ?? answerHelp.far;
+  if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'another map', shuffle.far, player, view);
+  else if (no !== null && (flow.offers || (answer.far !== null && company.card.open))) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
 });
-game.on('mode', () => hold.cancel());
+game.on('mode', letGo);
 
 /** Out of the menu, and on with the game. */
 const begin = async () => {
@@ -115,7 +121,7 @@ const menu = new Menu($('#menu'), {
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const openMenu = () => { hold.cancel(); game.paused = true; gamepads.release(); menu.show(); };
+const openMenu = () => { letGo(); game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => {
   menu.hide();
   // nobody has played yet: back to the title
@@ -147,18 +153,19 @@ addEventListener('keydown', e => {
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') again();
-  if (e.code === 'KeyN') { shuffleKey = true; hold.begin(() => shuffleKey); }
-  if (e.code === 'KeyH') flow.takeHelp();
+  const held = e.code === 'KeyN' ? shuffle : e.code === 'KeyH' ? answerHelp : null;
+  if (held) { down.add(e.code); held.begin(() => down.has(e.code)); }
   if (e.code === 'KeyC') practice.press();
   if (e.key === 'Enter') company.card.accept();
   const pick = roster.mine()[Number(e.key) - 1];
   if (pick) playAs(pick);
 });
 
-let shuffleKey = false;
-addEventListener('keyup', e => { if (e.code === 'KeyN') shuffleKey = false; });
+/** Keys that do something else when they are held. */
+const down = new Set<string>();
+addEventListener('keyup', e => down.delete(e.code));
 // what is let go in another window is not let go here
-addEventListener('blur', () => hold.cancel());
+addEventListener('blur', () => { down.clear(); letGo(); });
 
 // Any key or click: the keyboard is back in use. Capturing, because menus keep some keys to themselves.
 addEventListener('keydown', () => usePad(null), true);
@@ -171,13 +178,11 @@ $('#stage').addEventListener('pointerdown', e => {
 });
 
 /** The buttons that are only there for the game itself. */
-const answer = (what: 'flag' | 'again' | 'yes' | 'shuffle') => {
+const play = (what: 'build' | 'again' | 'yes' | 'shuffle') => {
   if (game.mode !== 'play' || (game.paused && start.pending)) return;
-  if (what === 'flag') practice.press();
-  else if (what === 'again') again();
-  else if (what === 'shuffle') hold.begin(() => gamepads.holds('shuffle'));
-  // the newcomer first, then the help
-  else if (!company.card.accept()) flow.takeHelp();
+  if (what === 'again') again();
+  if (what === 'shuffle' || what === 'yes') (what === 'yes' ? answer : shuffle).begin(() => gamepads.holds(what));
+  // 'build' is for the edit mode, which is not there yet
 };
 
 // Gamepads send no events for their buttons, so they are asked once per picture
@@ -191,11 +196,11 @@ const askGamepads = () => {
   }
   for (const what of presses) {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
-    if (what === 'flag' || what === 'again' || what === 'yes' || what === 'shuffle') { if (!menu.open) answer(what); continue; }
+    if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle') { if (!menu.open) play(what); continue; }
     if (menu.open) { menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
   }
-  hold.look();
+  for (const h of holds) h.look();
 };
 
 start.open();

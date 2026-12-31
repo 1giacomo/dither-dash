@@ -51,6 +51,27 @@ describe('help', () => {
     expect([h.offered, said.mock.calls.length]).toEqual([false, 1]);
     said.mockRestore();
   });
+  it('goes away with a no, and comes again with the next falls', async () => {
+    const h = help(), other = level(spikes, step(7));
+    h.offer(before, 0.5, 0.45, [at(1)]); await made[0]!.done(once);
+    h.offer(before, 0.5, 0.45, [at(2)]);
+    h.refuse();
+    await made[1]!.done(twice); // it was on its way already
+    expect([h.offered, h.take(), h.refused]).toEqual([false, null, true]);
+    h.offer(before, 0.5, 0.45, [at(3)]); await made[2]!.done(other);
+    expect([h.offered, made[2]!.falls.length]).toEqual([true, 3]);
+    h.take();
+    expect(h.refused).toBe(false);
+  });
+  it('belongs to the level it was made for, also when somebody changes that', async () => {
+    const h = help();
+    h.offer(before, 0.5, 0.45, [at(1)]);
+    expect(h.suits(before)).toBe(false);
+    await made[0]!.done(once);
+    expect([h.suits(before), h.suits(structuredClone(before))]).toEqual([true, false]);
+    h.take(); await made[1]!.done(twice);
+    expect([h.suits(before), h.suits(once)]).toEqual([false, true]);
+  });
   it('for one level is no help on another', async () => {
     const h = help();
     h.offer(before, 0.5, 0.45, [at(1)]); await made[0]!.done(once);

@@ -3,6 +3,7 @@ import type { Level, SimEvent } from '../core/types';
 import { evolveAhead, evolveAsync } from '../generator';
 import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
+import { landsOn } from '../sim/swap';
 import { capsFor } from './controls';
 import { drawDark } from './dark';
 import { drawOffer, drawStatus, Effects } from './effects';
@@ -190,18 +191,29 @@ export class Flow {
   }
 
   /** The line that offers help is on the screen. */
-  get offers(): boolean { return this.help.offered && this.free; }
+  get offers(): boolean { return this.help.offered && this.help.suits(this.game.level) && this.free; }
   /** The player is on this level, and no other one is on its way. */
   private get free(): boolean {
     const { game } = this;
     return !this.pending && !game.practising && game.mode === 'play' && game.status !== 'won';
   }
-  /** Yes to help: there at once, and the level begins anew. False when there is none to have. */
+  /** No to help: the line goes away until help is due again. False when nobody has asked. */
+  refuseHelp(): boolean {
+    if (!this.offers) return false;
+    this.help.refuse();
+    this.announce('No help');
+    return true;
+  }
+  /** Yes to help: it appears right there, and the run goes on. False when there is none to have. */
   takeHelp(): boolean {
-    const { game } = this, before = game.level, helped = this.free ? this.help.take() : null;
+    const { game } = this, before = game.level, helped = this.free && this.help.suits(before) ? this.help.take() : null;
     if (!helped) return false;
-    this.turn++; // a restart may be due after a death
-    this.put(helped.level);
+    // from the start only after a fall, or where something new would appear on top of the player
+    if (game.status === 'playing' && !landsOn(game.world.player, changes(before, helped.level).added)) game.swap(helped.level);
+    else {
+      this.turn++; // a restart may be due already
+      this.put(helped.level);
+    }
     this.rounds.chose(helped.difficulty);
     if (this.twist?.kind === 'dark') this.dress(null); // the light is back on
     this.effects.arrive(changes(before, helped.level).added, game.time);

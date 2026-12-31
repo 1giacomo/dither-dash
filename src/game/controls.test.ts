@@ -23,11 +23,11 @@ describe('the controls that are shown', () => {
       expect(capsFor(name, null).length).toBeGreaterThan(0);
       for (const cap of [...capsFor(name, null), ...capsFor(name, XBOX)]) expect(capArt(cap).w).toBeGreaterThan(0);
     }
-    expect(capsFor('debug', XBOX)).toEqual([]);
+    expect(capsFor('practice', XBOX)).toEqual([]);
   });
-  it('has one button of the d-pad for one thing, and down for none', () => {
+  it('has the d-pad up for building, left for yes and no, right for shuffling, and down for nothing', () => {
     const pad = (name: ControlName) => CONTROLS[name].pad.join();
-    expect([pad('shuffle'), pad('help'), pad('answer'), pad('practice')]).toEqual(['east', 'west', 'west', 'up']);
+    expect([pad('build'), pad('help'), pad('answer'), pad('shuffle')]).toEqual(['up', 'west', 'west', 'east']);
     for (const { pad } of Object.values(CONTROLS)) expect(pad).not.toContain('down');
   });
   it('puts the jump key into the hints of the power-ups', () => {

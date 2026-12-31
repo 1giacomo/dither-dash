@@ -8,8 +8,10 @@ import { generate, pack, type Way } from '../generator';
 import { asleep } from '../characters';
 import { MAPS, mapById, worldOf } from '../maps';
 import { timeScale } from '../pieces/powers/act';
+import { swapLevel } from '../sim/swap';
 import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
+import { momentOf } from './practice';
 import { drawWorld, type Ended } from './render';
 import { Scenery } from './scenery';
 import { Screen } from './screen';
@@ -63,6 +65,8 @@ export class Game implements GameApi {
   private stale = true;
   /** A shield kept them alive. Nobody can count on going that way again. */
   private saved = false;
+  /** The level changed on the way, so nobody can go that way from the start. */
+  private swapped = false;
   /** How torn the picture is. Jumps up on death, then settles. */
   tear = 0;
   private quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -93,6 +97,19 @@ export class Game implements GameApi {
     this.restart();
     this.emit('level', level);
   }
+  /**
+   * Another version of this level, on the same map, in the middle of the run: the
+   * player, the clock and every piece that is still there go on as they were. No
+   * `level` event, because nobody has to begin anew. Until the next restart there
+   * is no `way` and no `tape`.
+   */
+  swap(level: Level): void {
+    this.level = level;
+    swapLevel(this.world, level);
+    // the practice flag stays, unless nobody could stand there any more
+    if (this.from) { swapLevel(this.from, level); this.from = momentOf(this.from); }
+    this.swapped = true;
+  }
   newLevel(o: { mapId?: string; seed?: number; difficulty?: number } = {}): Level {
     const level = generate({
       map: mapById(o.mapId ?? worldOf(this.level.mapId)),
@@ -109,7 +126,7 @@ export class Game implements GameApi {
     // whoever still holds jump from before has to press it again
     this.world.player.jumpHeld = true;
     this.ended = null;
-    this.keys = []; this.went = []; this.used.clear(); this.stale = true; this.saved = false;
+    this.keys = []; this.went = []; this.used.clear(); this.stale = true; this.saved = this.swapped = false;
     this.owed = 0;
     this.pilot = null; this.waiting = false;
     this.setStatus('playing');
@@ -117,13 +134,13 @@ export class Game implements GameApi {
   /** Nobody held anything before this moment: the very next press counts, also a jump. */
   freshKeys(): void { this.world.player.jumpHeld = this.stale = false; }
   stepOnce(): void { this.tick(); }
-  /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, or they only practiced. */
+  /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, the level changed on the way, or they only practiced. */
   get way(): Way | null {
-    return this.keys.length < MEMORY && !this.saved && !this.practising ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
+    return this.keys.length < MEMORY && !this.saved && !this.swapped && !this.practising ? { path: this.went, used: [...this.used], keys: pack(this.keys) } : null;
   }
 
-  /** The keys of this run, packed. Unlike `way`, also when a power-up saved it. null = it took too long to remember. */
-  get tape(): number[] | null { return this.keys.length < MEMORY ? pack(this.keys) : null; }
+  /** The keys of this run, packed. Unlike `way`, also when a power-up saved it. null = it took too long to remember, or the level changed on the way. */
+  get tape(): number[] | null { return this.keys.length < MEMORY && !this.swapped ? pack(this.keys) : null; }
 
   /** Where the picture ends, in px of the level. */
   get bottom(): number { return this.screen.bottom; }

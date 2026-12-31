@@ -3,7 +3,6 @@ import type { View } from '../core/types';
 import { capArt, drawCap } from '../design/caps';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
-import { capsFor } from './controls';
 
 /** Seconds until a press is a long one, and until its sign shows up: a short press should not flicker. */
 export const LONG = 0.5;
@@ -52,8 +51,8 @@ const BLOCKS = 10, BLOCK = 4;
  * A small sign over the player's head: the key, what comes when it is held, and
  * how much of that is done. `far` null: it is on its way, however long it takes.
  */
-export function drawHold(g: CanvasRenderingContext2D, text: string, far: number | null, at: { x: number; y: number }, { time, calm }: View): void {
-  const cap = capsFor('shuffle')[0]!, { w: capW, h: capH } = capArt(cap), wide = Math.max(textWidth(text), BLOCKS * BLOCK - 1);
+export function drawHold(g: CanvasRenderingContext2D, cap: string, text: string, far: number | null, at: { x: number; y: number }, { time, calm }: View): void {
+  const { w: capW, h: capH } = capArt(cap), wide = Math.max(textWidth(text), BLOCKS * BLOCK - 1);
   const w = capW + wide + 12, h = Math.max(capH, 11) + 6;
   const x = Math.round(Math.max(3, Math.min(WIDTH - w - 3, at.x + PLAYER_W / 2 - w / 2))), over = Math.round(at.y) - h - 8;
   const y = over < 3 ? Math.max(3, Math.round(at.y) + PLAYER_H + 8) : over, left = x + capW + 8, top = y + ((h - 11) >> 1);

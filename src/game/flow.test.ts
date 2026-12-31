@@ -23,11 +23,13 @@ const count = (what: string) => asked.filter(a => a.what === what).length;
 function fakeGame() {
   const listeners: Record<string, (value: unknown) => void> = {};
   const game = {
-    level: level(1), mode: 'play', status: 'playing', time: 0, character: {}, restarts: 0,
+    level: level(1), mode: 'play', status: 'playing', time: 0, character: {}, restarts: 0, swaps: 0,
+    world: { player: { x: 300, y: 50 } },
     overlay: () => {},
     on: (type: string, f: (value: unknown) => void) => { listeners[type] = f; },
     setLevel(l: Level) { game.level = l; game.status = 'playing'; listeners.level!(l); },
     restart() { game.restarts++; game.status = 'playing'; },
+    swap(l: Level) { game.level = l; game.swaps++; },
     way: null as Way | null,
     win(way: Way) { game.way = way; game.status = 'won'; listeners.sim!([{ type: 'finish', x: 400, y: 50 }] satisfies SimEvent[]); },
     die() { game.status = 'dead'; listeners.sim!([{ type: 'die', cause: 'hazard', x: 50, y: 50 }] satisfies SimEvent[]); },
@@ -243,6 +245,34 @@ describe('the next level', () => {
       expect([ids(), flow.offers, game.level.seed]).toEqual([[9, 1], false, 1]);
       expect(flow.rounds.difficulty).toBeLessThan(0.5);
       expect(flow.run.level).toBe(game.level);
+    });
+    it('appears in the middle of the run', async () => {
+      const { game, flow } = await stuck(), set = vi.spyOn(game, 'setLevel'), { restarts } = game;
+      flow.takeHelp();
+      expect([game.swaps, set.mock.calls.length, game.restarts]).toEqual([1, 0, restarts]);
+    });
+    it('begins the level anew where it would land on the player', async () => {
+      const { game, flow, ids } = await stuck(false), set = vi.spyOn(game, 'setLevel');
+      await answer('evolve', { ...once, pieces: [saw, { ...makePiece('block.single', 1, 10, 9), origin: 'helper' }] });
+      game.world.player = { x: 10 * 16 + 2, y: 9 * 16 };
+      expect([flow.takeHelp(), game.swaps, set.mock.calls.length, ids()]).toEqual([true, 0, 1, [9, 1]]);
+    });
+    it('goes away for whoever says no, until it is due again', async () => {
+      const { game, flow, ids } = await stuck();
+      expect([flow.refuseHelp(), flow.offers, flow.takeHelp(), flow.refuseHelp(), ids()]).toEqual([true, false, false, false, [9]]);
+      await falls(game, 2);
+      expect(flow.offers).toBe(false);
+      await falls(game, 1); await answer('evolve', once);
+      expect([flow.offers, flow.rounds.difficulty]).toEqual([true, 0.5]);
+      flow.refuseHelp();
+      game.win({ path: [] });
+      expect(prizeCount('stubborn')).toBe(1);
+    });
+    it('is not for a level that somebody has changed since', async () => {
+      const { game, flow } = await stuck(), mine = { ...level(1), pieces: [saw, step(5)] };
+      game.swap(mine);
+      expect([flow.offers, flow.takeHelp(), flow.refuseHelp()]).toEqual([false, false, false]);
+      expect(game.level).toBe(mine);
     });
     it('comes with more for whoever asks again, and is offered again after more falls', async () => {
       const { game, flow, ids } = await stuck();

@@ -24,9 +24,9 @@ export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
 export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l2' | 'r2' | 'l3' | 'r3';
 /** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. */
-export type PadPlay = 'dance' | 'gesture' | 'again' | 'flag' | 'yes' | 'shuffle';
-/** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody: up, left and right do something of their own, and down is free. */
-const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'flag', west: 'yes', east: 'shuffle' };
+export type PadPlay = 'dance' | 'gesture' | 'again' | 'build' | 'yes' | 'shuffle';
+/** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody: up, left and right do something of their own, and down does nothing. */
+const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'build', west: 'yes', east: 'shuffle' };
 
 /**
  * How far the stick has to go to count, and how far back until it no longer

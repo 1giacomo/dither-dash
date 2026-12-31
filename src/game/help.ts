@@ -10,12 +10,16 @@ const FALLS = 12;
 /**
  * Help comes only to whoever wants it. After some falls it is offered, in one
  * line, and by then it has been worked out: one key, and it is there. Doing
- * nothing is a no. Whoever has taken some can ask for more right away.
+ * nothing is a no, and whoever says so gets rid of the line until help is due
+ * again. Whoever has taken some can ask for more right away.
  */
 export class Help {
   private ready: Helped | null = null;
+  /** The level that `ready` belongs to. */
+  private from: Level | null = null;
   private due = false;
   private taken = 0;
+  private no = false;
   /** How much easier each help makes it. */
   private step = 0;
   private falls: readonly Vec[] = [];
@@ -36,17 +40,19 @@ export class Help {
     const turn = ++this.turn;
     this.make(level, difficulty, this.falls, waited).then(helped => {
       const { added, removed } = changes(level, helped);
-      if (turn === this.turn && added.length + removed.length) this.ready = { level: helped, difficulty };
+      if (turn === this.turn && added.length + removed.length) { this.ready = { level: helped, difficulty }; this.from = level; }
     }, error => { if (waited) console.error(error); });
   }
 
   /** The line is due: there is help, and it is time to say so. */
   get offered(): boolean { return this.due && this.ready !== null; }
   /** There was some, and nobody wanted any. */
-  get refused(): boolean { return this.offered && !this.taken; }
+  get refused(): boolean { return (this.offered || this.no) && !this.taken; }
   /** Some has been taken already. */
   get again(): boolean { return this.taken > 0; }
 
+  /** Is it about this level? Somebody may have changed it since. */
+  suits(level: Level): boolean { return this.ready !== null && this.from === level; }
   /** Yes. null = there is none, or not yet. */
   take(): Helped | null {
     const { ready } = this;
@@ -58,11 +64,19 @@ export class Help {
     return ready;
   }
 
-  /** Another level: nothing of this is about that one. */
-  clear(): void {
+  /** No: nothing more about it until help is due again. */
+  refuse(): void {
     this.turn++;
     this.ready = null;
     this.due = false;
+    this.no = true;
+  }
+
+  /** Another level: nothing of this is about that one. */
+  clear(): void {
+    this.turn++;
+    this.ready = this.from = null;
+    this.due = this.no = false;
     this.taken = this.step = 0;
     this.falls = [];
   }
