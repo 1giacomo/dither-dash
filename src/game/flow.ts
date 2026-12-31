@@ -1,30 +1,30 @@
 import { randomSeed } from '../core/rng';
-import type { Level, SimEvent, Vec } from '../core/types';
-import { evolveAhead, evolveAsync, generateAhead, generateAsync } from '../generator';
-import { MAPS, mapById, worldOf } from '../maps';
+import type { Level, SimEvent } from '../core/types';
+import { evolveAhead, evolveAsync } from '../generator';
+import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
-import { capsFor, inHand } from './controls';
+import { landsOn } from '../sim/swap';
+import { capsFor } from './controls';
 import { drawDark } from './dark';
-import { drawChoice, drawStatus, Effects } from './effects';
+import { drawOffer, drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Golden, LEVELS } from './golden';
-import { kindOf, Offer, otherKind, TOLD, type Way } from './help';
+import { Help } from './help';
 import { isPractice } from './practice';
 import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 import type { Run } from './run';
+import { Ahead, type Wish } from './ahead';
 import { twistFor, type Twist } from './twist';
 
 /** How long to look at a death, or enjoy a win or a record, before going on. */
 const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
-/** ms into a level after which the next map is prepared, and how far off its difficulty may be when it is needed. */
-const AHEAD = 1500, CLOSE_ENOUGH = 0.15;
 
 /**
  * The rounds of Infinite: as many as you can. Turns single levels into a game
- * that gets harder when you win and easier when you are stuck. How a run begins,
- * and goes on another day, is in start.ts.
+ * that gets harder when you win, and easier when you are stuck and say so. How a
+ * run begins, and goes on another day, is in start.ts.
  */
 export class Flow {
   /** Is it being played? */
@@ -37,22 +37,19 @@ export class Flow {
   readonly effects = new Effects();
   /** Now and then a golden pixel comes along. */
   readonly golden = new Golden();
-  /** null = a different map each time. */
-  mapId: string | null = null;
   /** What is odd about this level, until it is beaten. */
   private twist: Twist | null = null;
-  /** Help has come, and there is a choice. */
-  private offer: Offer | null = null;
-  /** How hard it was before the last death made it easier. */
-  private easedFrom = 0;
+  /** For whoever is stuck, if they want it. */
+  private help = new Help((level, difficulty, deaths, waited) => (waited ? evolveAsync : evolveAhead)(level, 'easier', randomSeed(), { deaths, difficulty }));
+  /** Shuffled levels and other maps, built while the player is busy with this one. */
+  private ahead = new Ahead();
   private roundStarted = 0;
   private turn = 0;
   private own = false;
   /** Resolves when the level that is being built has arrived. null = none is on its way. */
   pending: Promise<void> | null = null;
-  /** The next map, built while the player is busy with this one. It takes longer than one likes to wait. */
-  private ahead: { mapId: string | null; from: string; difficulty: number; level: Promise<Level> } | null = null;
-  private soon: ReturnType<typeof setTimeout> | undefined;
+  /** What the player has asked for, as long as it has not come. */
+  private asked: { wish: Wish; turn: number } | null = null;
 
   /** `keep` gets the run whenever there is something new to remember. */
   constructor(private game: Game, private announce: (text: string) => void = () => {}, private keep: (run: Run) => void = () => {}) {
@@ -67,7 +64,7 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offer && this.asks) drawChoice(g, this.question(this.offer));
+      if (this.offers) drawOffer(g, `[${capsFor('help')[0]}] ${this.help.again ? 'more' : 'some'} help`);
     });
     game.on('sim', events => this.happened(events));
     // debug mode or the console loaded something: whatever we were preparing is out of date
@@ -100,7 +97,7 @@ export class Flow {
   /** Another mode has the game now: nothing arrives any more, and nothing stays on the screen. */
   stop(): void {
     this.cancel();
-    clearTimeout(this.soon);
+    this.ahead.clear();
     this.active = this.demo = false;
     this.effects.clear();
     this.dress(null);
@@ -130,12 +127,12 @@ export class Flow {
       if (e.type === 'die') {
         this.dropGolden();
         const { difficulty } = this.rounds, next = this.rounds.died({ x: e.x, y: e.y }, edited);
-        this.easedFrom = difficulty;
-        if (this.offer?.now.kind === 'none') { // no means no
-          this.rounds.chose(difficulty);
-          next.level = 'same';
+        if (next.level === 'easier') {
+          const deaths = [...this.rounds.deathSpots];
+          this.rounds.chose(difficulty); // nothing gets easier before somebody says yes
+          this.help.offer(this.game.level, difficulty, next.difficulty, deaths);
         }
-        void this.after(AFTER_DEATH, () => next.level === 'easier' ? this.change('easier', next.difficulty) : null, 'easier');
+        void this.after(AFTER_DEATH, () => null);
       }
       if (e.type === 'finish') {
         const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
@@ -147,7 +144,7 @@ export class Flow {
           news.unshift(all > 1 ? `${all} golden pixels` : 'The golden pixel is yours');
         }
         if (!edited && this.twist?.kind === 'broken') winPrize('broken');
-        const alone = !edited && this.offer?.now.kind === 'none';
+        const alone = !edited && this.help.refused;
         if (alone) winPrize('stubborn');
         if (news.length) this.effects.celebrate(this.game.time);
         this.say(edited ? 'It can be beaten' : news.join(', ') || (alone ? 'Made it without help' : 'Made it'));
@@ -157,7 +154,7 @@ export class Flow {
           if (next.level === 'same') return null;
           if (lesson) return Promise.resolve(this.nextLesson());
           return next.level === 'new' ? this.fresh(next.difficulty) : this.harder(next);
-        }, 'harder', next.why);
+        }, next.why);
       }
     }
   }
@@ -172,135 +169,106 @@ export class Flow {
   /** The next lesson, or the first level of the real game. Both are there at once. */
   private nextLesson(): Level {
     const move = this.lessons.shift();
-    return (move && lessonLevels()[LESSONS.findIndex(l => l.move === move)]) || readyLevels(this.mapId)[0]!;
+    return (move && lessonLevels()[LESSONS.findIndex(l => l.move === move)]) || readyLevels()[0]!;
   }
 
   /** Work out the next level while the player watches, then show it. null = the same one again. */
-  private async after(ms: number, prepare: () => Promise<Level> | null, direction: 'harder' | 'easier' = 'harder', why?: Next['why']): Promise<void> {
-    const turn = ++this.turn, making = prepare(), done = this.arrive(turn, ms, making, direction, why);
+  private async after(ms: number, prepare: () => Promise<Level> | null, why?: Next['why']): Promise<void> {
+    const turn = ++this.turn, making = prepare(), done = this.arrive(turn, ms, making, why);
     this.pending = making && done;
     await done;
     if (turn === this.turn) this.pending = null;
   }
-  private async arrive(turn: number, ms: number, making: Promise<Level> | null, direction: 'harder' | 'easier', why?: Next['why']): Promise<void> {
-    const pause = new Promise(done => setTimeout(done, ms));
-    const before = this.game.level, deaths = [...this.rounds.deathSpots], was = { difficulty: this.easedFrom, twist: this.twist };
+  private async arrive(turn: number, ms: number, making: Promise<Level> | null, why?: Next['why']): Promise<void> {
+    const pause = new Promise(done => setTimeout(done, ms)), before = this.game.level;
     // without a next level, the same one again is better than being stuck
     const level = await making?.catch(error => { console.error(error); return null; });
     await pause;
     if (turn !== this.turn) return;
     if (!level) return this.game.restart();
-    this.show(level, before, direction, why);
-    if (direction === 'easier') this.choice(before, level, deaths, was);
+    this.show(level, before, why);
     this.lookAhead();
   }
 
-  /** The help is there. Get another kind ready, for whoever wants that, or none. */
-  private choice(before: Level, level: Level, deaths: readonly Vec[], was: Pick<Way, 'difficulty' | 'twist'>): void {
-    const kind = kindOf(before, level), { difficulty } = this.rounds, { twist } = this;
-    if (!kind || lessonOf(level.mapId)) return; // lessons get by without words
-    const offer = this.offer = new Offer({ kind: 'help', level, difficulty, twist }, { kind: 'none', level: before, ...was });
-    evolveAhead(before, 'easier', randomSeed(), { deaths, difficulty, help: otherKind(kind) })
-      .then(other => offer.add({ kind: 'other', level: other, difficulty, twist }), () => {}); // then there is one less to choose from
-  }
-  /** Is the choice on the screen right now? Only then does the d-pad answer it: later, down is another level. */
-  get asks(): boolean {
+  /** The line that offers help is on the screen. */
+  get offers(): boolean { return this.help.offered && this.help.suits(this.game.level) && this.free; }
+  /** The player is on this level, and no other one is on its way. */
+  private get free(): boolean {
     const { game } = this;
-    return !!this.offer && !this.pending && !game.practising && !game.paused && game.mode === 'play' && game.status === 'playing' && game.world.time < TOLD;
+    return !this.pending && !game.practising && game.mode === 'play' && game.status !== 'won';
   }
-  /** One key goes through what there is. A gamepad has a button for each answer. */
-  private question(offer: Offer): string {
-    if (inHand.pad === null) return `[${capsFor('help')[0]}] ${offer.question}`;
-    const [yes, no] = capsFor('answer'), other = offer.has('other') ? `  [${capsFor('next')[0]}] other help` : '';
-    return `[${yes}] ${offer.now.kind === 'none' ? 'help after all' : 'thanks'}  [${no}] no help${other}`;
-  }
-  /** The d-pad while that is on the screen. False: it was not about this. */
-  answer(what: 'yes' | 'no' | 'other'): boolean {
-    const { offer } = this;
-    if (!offer || !this.asks) return false;
-    if (what === 'yes' && offer.now.kind !== 'none') this.offer = null; // it stays as it is
-    else if (what === 'other' && !offer.has('other')) return true; // a moment too early, and nobody wants to lose the level for that
-    else this.choose(what === 'yes' ? 'help' : what === 'no' ? 'none' : offer.now.kind === 'other' ? 'help' : 'other');
+  /** No to help: the line goes away until help is due again. False when nobody has asked. */
+  refuseHelp(): boolean {
+    if (!this.offers) return false;
+    this.help.refuse();
+    this.announce('No help');
     return true;
   }
-  /** Other help, or none, or this one after all. From the start, with no more to it than one key. */
-  choose(kind?: Way['kind']): void {
-    const { offer, game } = this;
-    if (!offer || this.pending || game.mode !== 'play' || game.status === 'won') return;
-    const way = kind ? offer.pick(kind) : offer.turn(), { without } = offer;
-    if (!way) return;
-    this.turn++; // a restart may be due after a death
-    this.own = true;
-    game.setLevel(way.level);
-    this.own = false;
-    this.rounds.chose(way.difficulty);
-    this.dress(way.twist);
-    this.effects.arrive(changes(without, way.level).added, game.time);
-    this.say(way.kind === 'none' ? 'Without help' : describeChange(without, way.level, 'easier'));
+  /** Yes to help: it appears right there, and the run goes on. False when there is none to have. */
+  takeHelp(): boolean {
+    const { game } = this, before = game.level, helped = this.free && this.help.suits(before) ? this.help.take() : null;
+    if (!helped) return false;
+    // from the start only after a fall, or where something new would appear on top of the player
+    if (game.status === 'playing' && !landsOn(game.world.player, changes(before, helped.level).added)) game.swap(helped.level);
+    else {
+      this.turn++; // a restart may be due already
+      this.put(helped.level);
+    }
+    this.rounds.chose(helped.difficulty);
+    if (this.twist?.kind === 'dark') this.dress(null); // the light is back on
+    this.effects.arrive(changes(before, helped.level).added, game.time);
+    this.say(describeChange(before, helped.level, 'easier'));
     this.remember();
+    return true;
   }
 
-  private change(direction: 'harder' | 'easier', difficulty: number, { close, went, sky }: Partial<Next> = {}): Promise<Level> {
-    return evolveAsync(this.game.level, direction, randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(went ? { went } : {}), ...(close ? { close, sky: !!sky } : {}) });
-  }
   /** One step further. When the engine finds nothing more to do here, not even at a second try, this level is used up. */
-  private async harder(next: Next): Promise<Level> {
+  private async harder({ difficulty, close, went, sky }: Next): Promise<Level> {
     const before = this.game.level;
     const other = (l: Level) => { const { added, removed } = changes(before, l); return l.seed !== before.seed || added.length + removed.length > 0; };
     for (let i = 0; i < 2; i++) {
-      const level = await this.change('harder', next.difficulty, next);
+      const level = await evolveAsync(before, 'harder', randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(went ? { went } : {}), ...(close ? { close, sky: !!sky } : {}) });
       if (other(level) || this.game.level !== before) return level;
     }
     this.rounds.skipped();
-    return this.fresh(next.difficulty);
+    return this.fresh(difficulty);
   }
-  private fresh(difficulty: number): Promise<Level> {
-    const { ahead } = this;
-    this.ahead = null;
-    const fits = ahead && ahead.mapId === this.mapId && ahead.from === this.game.level.mapId && Math.abs(ahead.difficulty - difficulty) <= CLOSE_ENOUGH;
-    return fits ? ahead.level.catch(() => this.build(difficulty)) : this.build(difficulty);
-  }
-  private build(difficulty: number, make = generateAsync): Promise<Level> {
-    const others = MAPS.filter(m => m.id !== worldOf(this.game.level.mapId));
-    const map = this.mapId ? mapById(this.mapId) : others[Math.floor(Math.random() * others.length)] ?? MAPS[0]!;
-    return make({ map, seed: randomSeed(), difficulty });
-  }
-  /** Not at once: right after a change the player may still want something else. */
+  /** Another map. */
+  private fresh(difficulty: number): Promise<Level> { return this.ahead.take('map', worldOf(this.game.level.mapId), difficulty); }
+  /** Whatever the player may want next is built meanwhile. Not in lessons: what comes after those is there already. */
   private lookAhead(): void {
-    clearTimeout(this.soon);
-    this.soon = setTimeout(() => {
-      // it will be needed after a win or two
-      const difficulty = Math.min(1, this.rounds.difficulty + 0.1), from = this.game.level.mapId, { mapId, ahead } = this;
-      if (!this.active || this.pending || this.game.mode !== 'play') return;
-      if (ahead && ahead.mapId === mapId && ahead.from === from && Math.abs(ahead.difficulty - difficulty) <= CLOSE_ENOUGH) return;
-      const level = this.build(difficulty, generateAhead);
-      level.catch(() => {}); // whoever uses it deals with that
-      this.ahead = { mapId, from, difficulty, level };
-    }, AHEAD);
+    const { mapId } = this.game.level;
+    if (!lessonOf(mapId)) this.ahead.fill(worldOf(mapId), this.rounds.difficulty);
   }
 
-  private show(level: Level, before: Level, direction: 'harder' | 'easier', why?: Next['why']): void {
+  /** A level of our own: nobody has to clean up after it. */
+  private put(level: Level): void {
     this.own = true;
     this.game.setLevel(level);
     this.own = false;
+  }
+  private show(level: Level, before: Level, why?: Next['why']): void {
+    this.put(level);
     this.rounds.changed();
-    this.offer = null;
+    this.help.clear();
     const lesson = !!lessonOf(level.mapId);
     this.golden.arrive(level, this.rounds.round, !lesson);
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
-    if (direction === 'harder') this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
-    else if (this.twist?.kind === 'dark') this.dress(null); // help: the light is back on
+    this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
     const now = this.game.time;
     if (same) {
       this.effects.arrive(added, now);
-      this.say(describeChange(before, level, direction, why));
+      this.say(describeChange(before, level, 'harder', why));
     } else {
-      this.effects.wipe(now);
-      // lessons get by without words
-      if (lesson) this.effects.hush(); else this.say(mapById(level.mapId).name);
+      const shuffled = worldOf(level.mapId) === worldOf(before.mapId);
+      // the map stays, and only what stands in it jumps to other places. Everything else builds up out of the dark
+      if (level.mapId === before.mapId) { this.effects.clear(); this.game.tear = 1; } else this.effects.wipe(now);
+      // lessons get by without words, and whoever shuffles sees what has happened
+      if (lesson || shuffled) this.effects.hush(); else this.say(mapById(level.mapId).name);
+      if (shuffled) this.announce('Shuffled');
     }
-    if (direction === 'harder' && this.twist) {
+    if (this.twist) {
       if (this.twist.kind === 'broken') this.game.tear = 1;
       this.say(this.twist.kind === 'broken' ? 'Something is wrong' : 'Lights out');
     }
@@ -312,15 +280,21 @@ export class Flow {
     this.announce(text);
   }
 
-  /** Another scenario, now. It does not count as a round. Whoever skips a lesson knows how to play. */
-  async skip(): Promise<void> {
-    this.rounds.skipped();
+  /** What the player has asked for and is still waiting for. */
+  get waits(): Wish | null { return this.pending && this.asked?.turn === this.turn ? this.asked.wish : null; }
+  /** New pieces in the same map, or another map. Neither is a round. Whoever wants that in a lesson knows how to play. */
+  shuffle(wish: Wish): void {
+    const { game, rounds } = this;
+    if (!this.active || this.waits === wish) return;
+    const lesson = !!lessonOf(game.level.mapId);
+    rounds.skipped();
     this.dropGolden();
     this.lessons = [];
-    this.roundStarted = this.game.time;
-    await this.after(0, () => this.fresh(this.rounds.difficulty));
+    this.roundStarted = game.time;
+    void this.after(0, () => lesson ? Promise.resolve(readyLevels()[0]!) : this.ahead.take(wish, worldOf(game.level.mapId), rounds.difficulty));
+    this.asked = { wish, turn: this.turn };
   }
-  /** From the start, now. A level that is on its way still comes: after a death it may be the help the player is due. */
+  /** From the start, now. A level that is on its way still comes. */
   restart(): void {
     if (this.pending && this.game.status !== 'playing') return;
     if (!this.pending) this.turn++;
@@ -331,6 +305,6 @@ export class Flow {
   private cancel(): void {
     this.turn++;
     this.pending = null;
-    this.offer = null;
+    this.help.clear();
   }
 }

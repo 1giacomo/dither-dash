@@ -4,10 +4,10 @@ body { height: 100dvh; overflow: hidden; }
 #stage canvas:focus-visible { outline: 0; }
 #editor { position: fixed; inset: 0 0 auto auto; }
 
-/* The pause menu: everything stands on the veil over the game, see veil() in menu.ts. */
+/* The pause menu: everything stands on the veil over the game, see VEIL in menu.ts. */
 .menu {
   position: fixed; inset: 0; overflow: auto; image-rendering: pixelated;
-  display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; padding: 12px 0 16px; --cap: 2;
+  display: grid; grid-template: auto minmax(min-content, 1fr) / minmax(0, 1fr); gap: 8px; padding: 12px 0 24px; --cap: 2;
 }
 /* words that can be read in front of anything */
 .pixel-words { background: var(--night); padding: 6px 8px; }
@@ -15,22 +15,13 @@ body { height: 100dvh; overflow: hidden; }
 .menu header { display: flex; align-items: center; gap: 8px; padding: 0 16px; }
 .menu header h1 { margin-right: auto; }
 .menu .button[aria-expanded=true] { border-color: var(--gold); color: var(--gold); }
-.menu .rows, .menu section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.menu .rows { gap: 14px; }
+.menu section { display: grid; grid-template-columns: minmax(0, 1fr); place-content: center stretch; justify-items: center; gap: 12px; }
 .menu .leaf { display: flex; justify-content: center; align-items: center; gap: 4px; }
 .menu .step { min-width: 44px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.menu [data-slot=characters] { margin: 0 auto; }
-.menu .world { position: relative; }
-.menu [data-do=go] { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; min-height: 44px; }
-.menu .modes { display: flex; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
-.menu .modes .button { min-height: 44px; padding: 0 20px; }
-/* nothing shines through, not even what can't be pressed */
-.menu .modes .button:disabled { opacity: 1; color: var(--field); }
-.menu .modes small { color: var(--dim); }
-.menu .modes .button:disabled small { color: inherit; }
-.menu .modes .primary small { color: inherit; font-weight: 400; }
+.menu [data-slot=characters] { width: 100%; }
+.menu [data-do=play] { min-height: 52px; padding: 0 32px; font-size: 15px; }
 .menu .keys {
-  width: min(100% - 32px, 1100px); margin: 8px auto; padding: 24px; background: var(--night); border: 1px solid var(--line);
+  align-self: center; width: min(100% - 32px, 1100px); margin: 8px auto; padding: 24px; background: var(--night); border: 1px solid var(--line);
   display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: end; --cap: 3;
 }
 .menu .keys div { display: grid; gap: 6px; }

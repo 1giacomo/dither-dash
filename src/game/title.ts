@@ -154,7 +154,7 @@ export class Title {
     drawLogo(g, this.top);
     let y = this.top + 5 * SCALE + 16;
     const { asking } = this, any = inHand.pad === null ? 'key' : 'button', back = shown.kind === 'back' ? shown : null;
-    const again = `[${capsFor('next')[0]}]`, menu = `[${capsFor('menu')[0]}]`;
+    const again = `[${capsFor('shuffle')[0]}]`, menu = `[${capsFor('menu')[0]}]`;
     if (back) { rimmed(g, asking ? 'Start over?' : `Round ${back.round}`, WIDTH / 2, y, COLOR.ink, 2); y += 18; }
     if (!asking) {
       if (calm || time * 1.1 % 1 < 0.75) rimmed(g, `press any ${any}`, WIDTH / 2, y, COLOR.gold, 2);

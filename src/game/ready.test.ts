@@ -78,12 +78,11 @@ describe('levels that are ready', () => {
     expect(keys.some(k => k.jump), AGAIN).toBe(false);
     expect(keys.filter(k => k.run && k.right).length, AGAIN).toBeGreaterThan(keys.length * 0.9);
   });
-  it('come in a new order, the wanted map first', () => {
-    const wanted = READY.levels.at(-1)!.mapId;
+  it('come in a new order, and all of them', () => {
     let n = 0;
-    const list = readyLevels(wanted, () => (n = (n * 7 + 0.31) % 1));
-    expect(list[0]!.mapId).toBe(wanted);
-    expect(list).toHaveLength(READY.levels.length);
+    const list = readyLevels(() => (n = (n * 7 + 0.31) % 1));
+    expect(list).not.toEqual(READY.levels);
+    expect(new Set(list)).toEqual(new Set(READY.levels));
   });
   it('do not count when they cannot be beaten, or when something in them is gone', () => {
     const level = READY.levels[0]!;
