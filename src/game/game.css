@@ -20,13 +20,10 @@ body { height: 100dvh; overflow: hidden; }
 .menu .step { min-width: 44px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .menu [data-slot=characters] { width: 100%; }
 .menu [data-do=play] { min-height: 52px; padding: 0 32px; font-size: 15px; }
-.menu .keys {
-  align-self: center; width: min(100% - 32px, 1100px); margin: 8px auto; padding: 24px; background: var(--night); border: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: end; --cap: 3;
-}
-.menu .keys div { display: grid; gap: 6px; }
-.menu .keys dt { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.menu .keys dd { margin: 0; color: var(--dim); }
+.menu .mode { min-height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.menu .mode .pixel-words, .menu .mode.pixel-words { border-bottom: 3px solid transparent; }
+.menu .mode[aria-pressed=true] { border-bottom: 3px solid var(--gold); }
+.menu canvas.controls { display: block; height: auto; image-rendering: pixelated; background: var(--night); outline: 12px solid var(--night); margin: 12px; }
 /* the game behind it must not make the page wider than a small screen */
 body:has(.menu:not([hidden])) #stage { overflow: hidden; }
 /* the focus is where the gamepad is, also in browsers that only show it after a key press */
@@ -34,5 +31,4 @@ body:has(.menu:not([hidden])) #stage { overflow: hidden; }
 /* beside the big one's ears there is room */
 @media (min-width: 900px) {
   .menu header { margin-bottom: -44px; z-index: 1; }
-  .menu .keys { margin-top: 48px; }
 }

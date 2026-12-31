@@ -39,29 +39,31 @@ These rules still hold for everything that is played:
 - The next map of a run comes from there, too. It is never the one that was just left.
 - In a lesson, both ways end the lessons.
 
-**Help** (`help.ts`) comes only to whoever wants it. After four falls, and after every three more, one line below the round offers it. The level stays as it is, and as hard as it is.
+**Help** (`help.ts`) comes only to whoever wants it. After four falls, and after every three more, the d-pad's sign below the round offers it, and its line for help stays. The level stays as it is, and as hard as it is.
 
-- H, or left on the d-pad, takes it: something to stand on, or less that hurts, or now and then a power-up. It was worked out before the line came up, so it is there at once, right in the level, and the run goes on (`game.swap`). Only after a fall, or where it would land on the player, does the level begin again.
+- H, or left on the d-pad, takes it: something to stand on, or less that hurts, or now and then a power-up. It was worked out before the line came up, so it is there at once, right in the level, and the run goes on (`game.swap`). It never begins the level anew: where it would land on the player, it waits until they have stepped aside.
 - Held for half a second, the same key is a no: the line goes away until help is due again. The same small sign fills as for shuffling.
 - Doing nothing is a no as well. The line stays as long as the level does, and never gets in the way. When it comes again, the help fits the newest falls.
 - Whoever has taken some can press again for more, also before the line comes back.
 - Not while practicing. In lessons it is the same.
 
-**Changing the level** (`src/build`) goes on in the middle of a run. Everything stands still, and a panel comes up from the bottom. Up again, B or Esc closes it, and the run goes on from there with the first movement (`game.swap`).
+**Changing the level** (`src/build`) goes on in the middle of a run. Everything stands still, and a panel comes up from the bottom. B, Tab or Esc closes it, and the run goes on from there with the first movement (`game.swap`).
 
 1. **First the engine's ideas** (`ideas.ts`): up to three, worked out right then for where the player falls. The engine may use any piece. What is new or gone is shown in the level itself. Taking one makes the run a bit easier (`IDEA` in `flow.ts`).
-2. **Then "Build it yourself"** (`hand.ts`), with the pieces one has won (`stock.mine()`): the last card, the right stick, or a click into the level leads there. One can throw away any piece but the machine of the map. Only pieces one has can be moved.
+2. **Then "Build it yourself"** (`hand.ts`), with the pieces one has won (`stock.mine()`): the last card, up, or a click into the level leads there. One can throw away any piece but the machine of the map. Only pieces one has can be moved.
 
 | | Gamepad | Keyboard | Mouse |
 |---|---|---|---|
-| Where | right stick | WASD, arrows | move |
-| Which idea | left stick or D-pad | ← → | point at it |
-| Which piece | left stick or D-pad | Q E | wheel, or a click on it |
-| Place it, or pick one up | A or RT | Space, Enter | click, drag |
-| Turn | LB RB | R | |
-| Throw away | X or LT | X, Backspace | right click |
+| Move the piece | left stick, or D-pad tile by tile | WASD, arrows | move |
+| Another piece | LB RB, or LT RT | Q E | wheel, or a click on it |
+| Place it, or pick one up | A | Space, Enter | click, drag |
+| Delete | X | X, Backspace | right click |
+| Turn | right stick to a side | R | |
 | Undo | Y | Z | |
+| Done | B | Tab, Esc | |
+| Among the ideas | stick or D-pad: which one, A: take it, up: build it yourself | the same with arrows and Enter | point, click |
 
+- **Hints stand only on the block** (`commands` in `draw.ts`), where the eyes are: move and delete at a piece that is there, turn at one that can. Moving and placing explain themselves. The panel says nothing about buttons; "Controls" in the menu shows all of them.
 - **What is not placed yet looks provisional** (`draft.ts`): every second pixel is missing, a band of light runs over it, and gold and dark stripes run around it. Red with a cross means it doesn't fit there.
 - A changed level counts like any other: a win is a round, and the engine goes on with what is there. How it can be beaten is worked out meanwhile. Whoever wins first has proven it.
 - Not in lessons, not after a win, and not while another level is on its way. After a fall, the level begins again first.
@@ -91,14 +93,16 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | H, held | D-pad left, held | no: the offer goes away until help is due again |
 | Esc | Start | menu |
 | Tab | D-pad up | change the level, and go on from here. See below |
-| F | right stick up | dance |
+| F | right stick up | dance. An easter egg, like the gestures: the menu does not show it |
 | G | right stick, any other way | a small gesture, another one each time |
-| C | | practice flag: put it down, move it, or take it away when standing at it |
+| C | D-pad down | practice flag: put it down, move it, or take it away when standing at it |
 | Enter | D-pad left. Held: no | play as whoever has just joined, while the card is there. It goes by itself |
 | M | | sound off (kept free for the sounds) |
-| Q E or ← →, in the menu | LT RT, or left and right | character before, character after |
+| Q E or ← →, in the menu | LT RT, or left and right | character before, character after. In "Controls": Run or Build |
 
-The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down does nothing.
+The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down is the practice flag.
+
+**What the d-pad does** (`commands.ts`) stands below the round for four seconds whenever something about it has changed: another level, help is there, the flag is down or gone, or somebody has changed from the keyboard to a gamepad. What the change was about is golden. It moves to the right when the player is right there. Not in lessons, they have signs of their own.
 
 ## Meeting somebody new
 

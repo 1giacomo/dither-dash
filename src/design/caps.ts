@@ -241,9 +241,10 @@ export function capWord(name: string): string {
   return pad ? padWord(...pad) : KEY_WORDS[name] ?? name;
 }
 
-/** Draw a cap in level pixels. (x, y) is its top left corner, rim included. Returns its width. */
-export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y: number, pressed = false): number {
-  const { w, h, cells } = capArt(name, pressed), paints = ['', pressed ? COLOR.gold : COLOR.ink, COLOR.dim, COLOR.night, COLOR.line];
+/** Draw a cap in level pixels. (x, y) is its top left corner, rim included. 'quiet': it is only there because it is there in reality. Returns its width. */
+export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y: number, how: boolean | 'quiet' = false): number {
+  const { w, h, cells } = capArt(name, how === true);
+  const paints = how === 'quiet' ? ['', COLOR.panel, COLOR.night, COLOR.line, COLOR.night] : ['', how ? COLOR.gold : COLOR.ink, COLOR.dim, COLOR.night, COLOR.line];
   x = Math.round(x); y = Math.round(y);
   for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
     const value = cells[row * w + col]!;
@@ -255,6 +256,36 @@ export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y:
     col += run - 1;
   }
   return w;
+}
+
+// ── A big cross ───────────────────────────────────────────────────────────
+
+export type Arm = 'up' | 'down' | 'west' | 'east';
+/** Face of the big cross, and how wide an arm is. */
+const BIG = 21, ARM = 7;
+/** How much room `drawCross` needs. */
+export const CROSS_SIZE = { w: BIG + 2, h: BIG + 2 + DEEP } as const;
+const ARROWS: readonly (readonly [Arm, string, number, number])[] = [['up', '↑', 8, 2], ['down', '↓', 8, 16], ['west', '←', 2, 8], ['east', '→', 16, 8]];
+
+/** The d-pad on its own, big enough for four words around it. `gold`: the arms that matter right now. `quiet`: nobody needs it. */
+export function drawCross(g: CanvasRenderingContext2D, x: number, y: number, gold: readonly Arm[] = [], quiet = false): void {
+  const at = (BIG - ARM) / 2, plus = (dx: number, dy: number, more: number, color: string) => {
+    g.fillStyle = color;
+    g.fillRect(x + 1 + at + dx - more, y + 1 + dy - more, ARM + more * 2, BIG + more * 2);
+    g.fillRect(x + 1 + dx - more, y + 1 + at + dy - more, BIG + more * 2, ARM + more * 2);
+  };
+  const rim = quiet ? COLOR.line : COLOR.night;
+  plus(0, 0, 1, rim); plus(0, DEEP, 1, rim);
+  plus(0, DEEP, 0, quiet ? COLOR.night : COLOR.dim);
+  plus(0, 0, 0, quiet ? COLOR.panel : COLOR.ink);
+  for (const [arm, sign, sx, sy] of ARROWS) {
+    if (gold.includes(arm)) {
+      g.fillStyle = COLOR.gold;
+      g.fillRect(x + 1 + (arm === 'east' ? at + ARM : arm === 'west' ? 0 : at), y + 1 + (arm === 'down' ? at + ARM : arm === 'up' ? 0 : at), ...((arm === 'up' || arm === 'down' ? [ARM, at] : [at, ARM]) as [number, number]));
+    }
+    g.fillStyle = quiet ? COLOR.line : COLOR.night;
+    SYMBOLS[sign]!.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') g.fillRect(x + 1 + sx + i, y + 1 + sy + j, 1, 1); });
+  }
 }
 
 /** 'Hold [Space] in the air' → words and caps in turn. */

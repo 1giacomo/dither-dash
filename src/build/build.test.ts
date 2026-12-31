@@ -4,6 +4,7 @@ import { inHand } from '../game/controls';
 import { makePiece, PIECES } from '../pieces';
 import { createWorld } from '../sim/world';
 import type { BuildPad } from '../motion/gamepad';
+import { commands } from './draw';
 import { Build } from './build';
 import { Hand } from './hand';
 import { Ideas, words } from './ideas';
@@ -195,7 +196,7 @@ describe('ideas', () => {
 describe('building in the middle of a run', () => {
   beforeEach(() => { inHand.pad = null; });
   const IDEA = level([lift, tramp]), IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
-  const pad = (...pressed: BuildPad['pressed'][number][]): BuildPad => ({ pressed, ways: [], right: { x: 0, y: 0 } });
+  const pad = (...pressed: BuildPad['pressed'][number][]): BuildPad => ({ pressed, ways: [], cross: false, stick: { x: 0, y: 0 }, turn: 0 });
   async function start(ready = true) {
     const game = site(), done = vi.fn();
     const build = new Build(game, { shelf: () => FIRST, idea: async (_, kind) => (kind === 'less' ? IDEA : null), falls: () => [], begin: () => ready, onDone: done, announce: () => {} });
@@ -236,31 +237,72 @@ describe('building in the middle of a run', () => {
     await vi.waitFor(() => expect(build.ideas.busy).toBe(false));
     expect(build.ideas.list).toHaveLength(0);
   });
-  it('the right stick leads straight to building, and says where. The other one says what', async () => {
-    const { game, build } = await start();
+  /** With a gamepad, and past the ideas. */
+  async function byHand() {
+    const all = await start(), { build } = all;
     inHand.pad = 'Xbox';
-    build.pad({ ...pad(), right: { x: 1, y: -1 } }, 0.016);
-    const from = { ...build.hand.at };
-    build.pad({ ...pad(), right: { x: 1, y: -1 } }, 0.1);
-    expect(build.hand.at.x).toBeGreaterThan(from.x);
-    expect(build.hand.at.y).toBeLessThan(from.y);
+    build.pad(pad(), 0.016);
+    build.pad({ ...pad(), ways: ['up'], cross: true }, 0.016);
     expect(build.hand.type).toBe('gadget.trampoline');
-    const at = { ...build.hand.at };
-    build.pad({ ...pad(), ways: ['right'] }, 0.016);
-    expect(build.hand.type).toBe('block.single');
+    build.pad(pad(), 0.016);
+    return all;
+  }
+  it('up leads from the ideas into the level, and the way up does not move the piece yet', async () => {
+    const { build } = await start();
+    inHand.pad = 'Xbox';
+    build.pad(pad(), 0.016);
+    build.pad({ ...pad(), ways: ['up'], cross: true }, 0.016);
+    const at = { ...build.hand.at }, { row } = build.hand.piece;
+    for (let i = 0; i < 5; i++) build.pad({ ...pad(), ways: ['up'], cross: true }, 0.016);
     expect(build.hand.at).toEqual(at);
-    const n = game.level.pieces.length;
-    build.pad(pad('bottom', 'ok'), 0.016);
-    expect(game.level.pieces).toHaveLength(n + 1);
-    build.pad(pad('top'), 0.016);
-    expect(game.level.pieces).toHaveLength(n);
+    build.pad(pad(), 0.016);
+    build.pad({ ...pad(), ways: ['up'], cross: true }, 0.016);
+    expect(build.hand.piece.row).toBe(row - 1);
   });
-  it('up on the cross and the back button both go on', async () => {
-    for (const b of ['up', 'back', 'start'] as const) {
+  it('the left stick moves the piece anywhere, the cross moves it by one tile', async () => {
+    const { build } = await byHand(), from = { ...build.hand.at };
+    build.pad({ ...pad(), stick: { x: 1, y: -1 }, ways: ['right'] }, 0.1);
+    expect([build.hand.at.x > from.x, build.hand.at.y < from.y]).toEqual([true, true]);
+    build.pad(pad(), 0.016);
+    // whatever its size, and wherever in a tile the stick has left it
+    for (const next of ['r1', 'l1'] as const) for (let x = 200; x < 216; x += 3) {
+      build.pad(pad(next), 0.016);
+      build.hand.point({ x, y: x });
+      const { piece } = build.hand;
+      for (const [way, col, row] of [['left', -1, 0], ['down', 0, 1], ['right', 1, 0], ['up', 0, -1]] as const) {
+        const { piece: { col: c, row: r } } = build.hand;
+        build.pad({ ...pad(), ways: [way], cross: true }, 0.016);
+        expect([build.hand.piece.col, build.hand.piece.row], `${piece.type} ${x} ${way}`).toEqual([c + col, r + row]);
+      }
+    }
+  });
+  it('all four shoulder buttons change the piece, and leave it where it is', async () => {
+    const { build } = await byHand(), at = { ...build.hand.at };
+    const seen = (['r1', 'l1', 'r2', 'l2'] as const).map(b => { build.pad(pad(b), 0.016); return build.hand.type; });
+    expect(seen).toEqual(['block.single', 'gadget.trampoline', 'block.single', 'gadget.trampoline']);
+    expect(build.hand.at).toEqual(at);
+  });
+  it('places, deletes and takes back with one button each', async () => {
+    const { game, build } = await byHand(), n = game.level.pieces.length;
+    build.pad(pad('r1'), 0.016);
+    build.pad(pad('bottom', 'ok'), 0.016); expect(game.level.pieces).toHaveLength(n + 1);
+    build.pad(pad('left'), 0.016); expect(game.level.pieces).toHaveLength(n);
+    build.pad(pad('top'), 0.016); expect(game.level.pieces).toHaveLength(n + 1);
+    build.pad(pad('top'), 0.016); expect(game.level.pieces).toHaveLength(n);
+  });
+  it('the back button and start go on', async () => {
+    for (const b of ['back', 'start'] as const) {
       const { build } = await start();
       build.pad(pad(b), 0.016);
       expect(build.open).toBe(false);
     }
+  });
+  it('only the block says what can be done with it, and never how to place or move', async () => {
+    const { build } = await byHand();
+    expect(commands(build.hand, 'Xbox')).toBe('');
+    build.pad(pad('r1'), 0.016); build.pad(pad('bottom', 'ok'), 0.016);
+    expect(commands(build.hand, 'Xbox')).toBe('[xbox bottom] move [xbox left] delete');
+    expect(commands(build.hand, null)).toBe('[Click] move [X] delete');
   });
   it('works with the keyboard alone', async () => {
     const { game, build } = await start();

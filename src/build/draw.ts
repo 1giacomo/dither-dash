@@ -1,12 +1,12 @@
 import { WIDTH } from '../core/constants';
 import { pieceRect } from '../core/geometry';
 import type { Level, Rect, View } from '../core/types';
-import { capTextSize, drawCapText, type PadPart } from '../design/caps';
+import { capTextSize, drawCapText } from '../design/caps';
 import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
 import { T } from '../design/theme';
-import { padCap } from '../game/controls';
+import { padCap, type PadPlace } from '../game/controls';
 import { pieceDef } from '../pieces';
 import { Alone, drawDraft, drawIcon } from './draft';
 import type { Hand } from './hand';
@@ -47,8 +47,8 @@ function plate(g: G, x: number, y: number, w: number, h: number, line: string = 
   g.fillStyle = COLOR.night; g.fillRect(x + 1, y + 1, w - 2, h - 2);
 }
 
-/** '{bottom} place' with the button of the gamepad in hand. */
-const forPad = (text: string, pad: string): string => text.replace(/\{(.+?)\}/g, (_, part: PadPart) => `[${padCap(part, pad)}]`);
+/** '{ok} place' with the button of the gamepad in hand. */
+const forPad = (text: string, pad: string): string => text.replace(/\{(.+?)\}/g, (_, part: PadPlace) => `[${padCap(part, pad)}]`);
 /** What to press, once for each device. */
 const say = (pad: string | null, buttons: string, keys: string): string => (pad === null ? keys : forPad(buttons, pad));
 
@@ -93,16 +93,22 @@ function panel(g: G, { top, bottom }: Look): void {
 
 const draft = new Alone();
 
-/** What the hand is about to do: the piece that is not there yet, or the one it points at. */
+/** What can be done with the piece under the hand, or in it. Moving and placing explain themselves, so they are not there for a piece in the hand. */
+export function commands(hand: Hand, pad: string | null): string {
+  const { under, carries, canTurn } = hand, away = say(pad, '{left} delete', '[X] delete');
+  if (under) {
+    const allowed = hand.allowed(under);
+    return allowed === 'fixed' ? 'Part of this map' : allowed === 'move' ? `${say(pad, '{ok} move', '[Click] move')} ${away}` : away;
+  }
+  return [canTurn && say(pad, '{right stick} turn', '[R] turn'), carries && away].filter(Boolean).join(' ');
+}
+
+/** What the hand is about to do: the piece that is not there yet, or the one it points at. What to press stands right there, where the eyes are. */
 export function drawHand(g: G, hand: Hand, look: Look): void {
   const { pad, view, level } = look, { under } = hand, x = Math.round(Math.sin(look.shake * 20) * look.shake * 3);
   if (under) {
-    const allowed = hand.allowed(under), r = pieceRect(under), breathe = view.calm ? 0 : Math.round(Math.abs(Math.sin(view.time * 4.5)) * 2);
-    corners(g, { ...r, x: r.x + x }, 2 + breathe, allowed === 'fixed' ? COLOR.dim : COLOR.gold);
-    const away = say(pad, '{left} throw away', '[X] throw away');
-    const text = allowed === 'fixed' ? 'Part of this map' : allowed === 'move' ? `${say(pad, '{bottom} move', '[Click] move')} ${away}` : away;
-    const { h } = capTextSize(text), above = r.y - h - 13;
-    sign(g, text, r.x + r.w / 2, above > 2 ? above : r.y + r.h + 7);
+    const r = pieceRect(under), breathe = view.calm ? 0 : Math.round(Math.abs(Math.sin(view.time * 4.5)) * 2);
+    corners(g, { ...r, x: r.x + x }, 2 + breathe, hand.allowed(under) === 'fixed' ? COLOR.dim : COLOR.gold);
   } else {
     const { piece, fits } = hand;
     g.save();
@@ -111,6 +117,8 @@ export function drawHand(g: G, hand: Hand, look: Look): void {
     if (!fits) cross(g, pieceRect(piece));
     g.restore();
   }
+  const text = commands(hand, pad), r = pieceRect(under ?? hand.piece), above = r.y - capTextSize(text).h - 13;
+  sign(g, text, r.x + r.w / 2, above > 2 ? above : r.y + r.h + 7);
   // with a mouse there is an arrow already
   if (pad === null && !under) return;
   const cx = Math.round(hand.at.x), cy = Math.round(hand.at.y);
@@ -125,8 +133,8 @@ let slide = 0, frameAt = 0;
 export function drawShelf(g: G, hand: Hand, shelf: readonly string[], look: Look): Spot[] {
   const { top, view, dt, pad, level } = look, n = shelf.length, mid = WIDTH / 2, spots: Spot[] = [];
   panel(g, look);
-  if (hand.carries) {
-    sign(g, say(pad, '{left} throw away', 'Drop it here to throw it away'), mid, top + 20);
+  if (hand.carries && pad === null) {
+    sign(g, 'Drop it here to delete it', mid, top + 20);
   } else {
     // a few stand still and the frame goes from one to the next, many move along behind it
     const ease = view.calm ? 1 : Math.min(1, dt * 18), still = n <= ROW, goal = still ? (n - 1) / 2 : hand.index;
@@ -137,15 +145,10 @@ export function drawShelf(g: G, hand: Hand, shelf: readonly string[], look: Look
       if (Math.abs(index - slide) > ROW / 2 + 0.5) return;
       spots.push({ x: x - CELL / 2, w: CELL, index });
     });
-    plate(g, Math.round(mid + (frameAt - slide) * CELL) - 32, top + 4, 64, 34, COLOR.gold);
+    if (!hand.carries) plate(g, Math.round(mid + (frameAt - slide) * CELL) - 32, top + 4, 64, 34, COLOR.gold);
     for (const { x, w, index } of spots) drawIcon(g, level, shelf[index]!, x + w / 2, top + 21, 50, 28, view, dt);
     drawText(g, pieceDef(hand.type).name, mid, top + 43, COLOR.ink, 2, 'center');
   }
-  const turn = hand.canTurn ? say(pad, ' {r1} turn', ' [R] turn') : '', undo = hand.canUndo ? say(pad, '{top} undo ', '[Z] undo ') : '';
-  sign(g, hand.carries ? turn.trim() : say(pad, '{stick} piece', '[Q][E] piece') + turn, 4, top + 13, COLOR.dim, 'left');
-  if (pad !== null) sign(g, forPad('{right stick} where', pad), 4, top + 34, COLOR.dim, 'left');
-  sign(g, undo + say(pad, '{bottom} place', '[Click] place'), WIDTH - 4, top + 13, COLOR.dim, 'right');
-  sign(g, say(pad, '{right} go on', '[Tab] go on'), WIDTH - 4, top + 34, COLOR.dim, 'right');
   return spots;
 }
 
@@ -170,7 +173,7 @@ export function drawIdea(g: G, { idea }: Ideas, { view, dt }: Look): void {
 
 /** The ideas as cards, and "build it yourself" after them. Returns what can be clicked. */
 export function drawIdeas(g: G, ideas: Ideas, look: Look): Spot[] {
-  const { top, view, dt, pad, level } = look, waiting = ideas.busy, n = ideas.list.length + 1 + +waiting, spots: Spot[] = [];
+  const { top, view, dt, level } = look, waiting = ideas.busy, n = ideas.list.length + 1 + +waiting, spots: Spot[] = [];
   panel(g, look);
   let x = Math.round((WIDTH - n * CARD.w - (n - 1) * CARD.gap) / 2);
   for (let i = 0; i < n; i++, x += CARD.w + CARD.gap) {
@@ -195,8 +198,6 @@ export function drawIdeas(g: G, ideas: Ideas, look: Look): Spot[] {
     drawText(g, what, mid, y + 38, COLOR.dim, 1, 'center');
     drawText(g, fitted(name, CARD.w - 8), mid, y + 47, color, 1, 'center');
   }
-  sign(g, say(pad, '{bottom} take it', '[Space] take it'), 4, top + 30, COLOR.dim, 'left');
-  sign(g, say(pad, '{right} no', '[Tab] no'), WIDTH - 4, top + 30, COLOR.dim, 'right');
   return spots;
 }
 

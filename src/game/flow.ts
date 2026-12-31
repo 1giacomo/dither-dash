@@ -4,12 +4,11 @@ import { evolveAhead, evolveAsync, pack, solveAhead } from '../generator';
 import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { landsOn } from '../sim/swap';
-import { capsFor } from './controls';
 import { drawDark } from './dark';
-import { drawOffer, drawStatus, Effects } from './effects';
+import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Golden, LEVELS } from './golden';
-import { Help } from './help';
+import { Help, type Helped } from './help';
 import { isPractice } from './practice';
 import { prizeCount, winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
@@ -50,6 +49,8 @@ export class Flow {
   private own = false;
   /** Resolves when the level that is being built has arrived. null = none is on its way. */
   pending: Promise<void> | null = null;
+  /** Help that somebody said yes to while they stood right where it belongs. */
+  private coming: { before: Level; helped: Helped } | null = null;
   /** What the player has asked for, as long as it has not come. */
   private asked: { wish: Wish; turn: number } | null = null;
 
@@ -66,9 +67,9 @@ export class Flow {
       this.effects.draw(g, view);
       if (!playing) return;
       this.golden.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
-      if (this.offers && !game.paused) drawOffer(g, `[${capsFor('help')[0]}] ${this.help.again ? 'more' : 'some'} help [${capsFor('build')[0]}] change it`);
     });
     game.on('sim', events => this.happened(events));
+    game.on('tick', () => this.bringHelp());
     // debug mode or the console loaded something: whatever we were preparing is out of date
     game.on('level', () => {
       if (this.own || (!this.active && !this.demo)) return;
@@ -211,8 +212,22 @@ export class Flow {
   takeHelp(): boolean {
     const { game } = this, before = game.level, helped = this.free && this.help.suits(before) ? this.help.take() : null;
     if (!helped) return false;
-    // from the start only after a fall, or where something new would appear on top of the player
-    if (game.status === 'playing' && !landsOn(game.world.player, changes(before, helped.level).added)) game.swap(helped.level);
+    if (this.inTheWay(helped.level)) {
+      // never begin anew for that: it comes as soon as there is room
+      this.coming = { before, helped };
+      this.say('Step aside for help');
+    } else this.placeHelp(before, helped);
+    return true;
+  }
+  /** Something new would appear on top of the player. */
+  private inTheWay(level: Level): boolean {
+    const { game } = this;
+    return game.status === 'playing' && landsOn(game.world.player, changes(game.level, level).added);
+  }
+  private placeHelp(before: Level, helped: Helped): void {
+    const { game } = this;
+    this.coming = null;
+    if (game.status === 'playing') game.swap(helped.level);
     else {
       this.turn++; // a restart may be due already
       this.put(helped.level);
@@ -222,7 +237,13 @@ export class Flow {
     this.effects.arrive(changes(before, helped.level).added, game.time);
     this.say(describeChange(before, helped.level, 'easier'));
     this.remember();
-    return true;
+  }
+  /** Help that was taken waits until the player is out of its way. */
+  private bringHelp(): void {
+    const { coming, game } = this;
+    if (!coming) return;
+    if (game.level !== coming.before || game.status === 'won') this.coming = null;
+    else if (!this.inTheWay(coming.helped.level)) this.placeHelp(coming.before, coming.helped);
   }
 
   /** May the level be changed right now? After a fall it begins again first. Lessons stay as they are. */

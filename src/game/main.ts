@@ -10,6 +10,7 @@ import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
 import { CloseCalls } from './close';
+import { Commands } from './commands';
 import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
 import { Flow } from './flow';
@@ -97,10 +98,17 @@ const holds = [shuffle, answer, answerHelp], letGo = () => { for (const h of hol
 game.overlay((g, view) => {
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far ?? answerHelp.far;
-  if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'another map', shuffle.far, player, view);
+  if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
   else if (no !== null && (flow.offers || (answer.far !== null && company.card.open))) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
 });
 game.on('mode', letGo);
+/** What the d-pad does, whenever that changes. */
+const commands = new Commands();
+game.overlay((g, view) => {
+  const playing = game.mode === 'play' && !title.on && !menu.open && !build.open;
+  if (!build.open) commands.look(playing ? { level: game.level, offers: flow.offers, flag: !!game.from, pad: inHand.pad, player: game.world.player } : null, view.time);
+  if (playing) commands.draw(g, view);
+});
 
 /** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */
 const build = new Build(game, {
@@ -211,11 +219,12 @@ stage.addEventListener('pointerdown', e => {
 });
 
 /** The buttons that are only there for the game itself. */
-const play = (what: 'build' | 'again' | 'yes' | 'shuffle') => {
+const play = (what: 'build' | 'again' | 'yes' | 'shuffle' | 'flag') => {
   if (game.mode !== 'play' || (game.paused && start.pending)) return;
   if (what === 'again') again();
   if (what === 'shuffle' || what === 'yes') (what === 'yes' ? answer : shuffle).begin(() => gamepads.holds(what));
   if (what === 'build') build.show();
+  if (what === 'flag') practice.press();
 };
 
 // Gamepads send no events for their buttons, so they are asked once per picture
@@ -234,7 +243,7 @@ const askGamepads = (now = 0) => {
   }
   for (const what of presses) {
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
-    if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle') { if (!menu.open) play(what); continue; }
+    if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle' || what === 'flag') { if (!menu.open) play(what); continue; }
     if (menu.open) { menu.press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
   }

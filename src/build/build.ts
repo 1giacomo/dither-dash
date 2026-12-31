@@ -2,9 +2,9 @@ import { PLAYER_H } from '../core/constants';
 import type { InputFrame, Level, Piece, Vec, View } from '../core/types';
 import { drawGrid } from '../editor/overlay';
 import { COLOR } from '../design/palette';
-import { capsFor, inHand } from '../game/controls';
+import { inHand } from '../game/controls';
 import { changes } from '../game/rounds';
-import type { BuildPad } from '../motion/gamepad';
+import type { BuildPad, Direction } from '../motion/gamepad';
 import { landsOn } from '../sim/swap';
 import { drawHand, drawIdea, drawIdeas, drawShelf, HIGH, sign, spotAt, type Look, type Spot } from './draw';
 import { Hand } from './hand';
@@ -44,6 +44,7 @@ const NOTCH = 40;
 /** A mouse that has moved this far with the button down has dragged something. */
 const DRAG = 10;
 
+const WAYS: Record<Direction, readonly [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const STEPS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 };
@@ -70,6 +71,8 @@ export class Build {
   private spots: Spot[] = [];
   private mouse: Vec | null = null;
   private drag: Vec | null = null;
+  /** The stick or the cross is still held from before: that is not meant for building. */
+  private firm = false;
   private wheeled = 0;
   private drawn = 0;
 
@@ -103,6 +106,7 @@ export class Build {
   }
   private enter(stage: Stage): void {
     this.stage = this.last = stage;
+    this.firm = true;
     this.drag = null;
     if (stage !== 'hand') return;
     this.ideas.forget();
@@ -158,6 +162,7 @@ export class Build {
     const step = STEPS[code], enter = code === 'Space' || code === 'Enter';
     if (this.stage === 'ideas') {
       if (step?.[0]) this.ideas.pick(step[0]);
+      else if (step && step[1] < 0 && !repeat) this.enter('hand');
       else if (enter && !repeat) this.take();
       return true;
     }
@@ -175,26 +180,27 @@ export class Build {
 
   // ── Gamepad ─────────────────────────────────────────────────────────────
   /** The right stick says where, the left one or the cross says which piece. */
-  pad({ pressed, ways, right }: BuildPad, dt: number): void {
+  pad({ pressed, ways, cross, stick, turn }: BuildPad, dt: number): void {
     if (!this.open) return;
-    if (pressed.includes('up') || pressed.includes('back') || pressed.includes('start')) { this.close(); return; }
-    const side = ways.filter(w => w === 'right').length - ways.filter(w => w === 'left').length;
+    if (pressed.includes('back') || pressed.includes('start')) { this.close(); return; }
+    // whoever was just running, or came here with the cross, has to let go first
+    if (this.firm) { this.firm = cross || !!stick.x || !!stick.y; ways = []; stick = { x: 0, y: 0 }; }
+    const side = (list: readonly string[], less: readonly string[], more: readonly string[]) => list.filter(p => more.includes(p)).length - list.filter(p => less.includes(p)).length;
+    const other = side(pressed, ['l1', 'l2'], ['r1', 'r2']);
     if (this.stage === 'ideas') {
-      if (side) this.ideas.pick(side);
-      if (pressed.includes('ok')) this.take();
-      // whoever begins to move a piece wants to build
-      else if (right.x || right.y) this.enter('hand');
+      const by = other + side(ways, ['left'], ['right']);
+      if (by) this.ideas.pick(by);
+      if (pressed.includes('ok')) this.take(); else if (ways.includes('up')) this.enter('hand');
       return;
     }
     const { hand } = this;
-    if (side) hand.pick(side);
-    if (right.x || right.y) hand.point({ x: hand.at.x + right.x * FAST * dt, y: hand.at.y + right.y * FAST * dt });
-    if (pressed.includes('r1')) hand.turn(1);
-    if (pressed.includes('l1')) hand.turn(-1);
+    if (other) hand.pick(other);
+    // the cross goes from tile to tile, the stick anywhere
+    if (cross) for (const way of ways) hand.step(...WAYS[way]);
+    else if (stick.x || stick.y) hand.point({ x: hand.at.x + stick.x * FAST * dt, y: hand.at.y + stick.y * FAST * dt });
+    if (turn) hand.turn(turn);
     if (pressed.includes('top')) hand.undo();
-    // the triggers do the same, so that the thumb can stay on the stick
-    if (pressed.includes('ok') || pressed.includes('r2')) this.act();
-    else if (pressed.includes('left') || pressed.includes('l2')) this.away();
+    if (pressed.includes('ok')) this.act(); else if (pressed.includes('left')) this.away();
   }
 
   // ── Mouse ───────────────────────────────────────────────────────────────
@@ -264,6 +270,6 @@ export class Build {
   }
   private drawGoOn(g: CanvasRenderingContext2D): void {
     const { x, y } = this.game.world.player, over = y - 34;
-    sign(g, `[${capsFor('move')[0]}] go on`, x + 5, over < 4 ? y + PLAYER_H + 8 : over, COLOR.ink);
+    sign(g, 'Go on', x + 5, over < 4 ? y + PLAYER_H + 8 : over, COLOR.ink);
   }
 }

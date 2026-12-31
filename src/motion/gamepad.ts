@@ -20,13 +20,15 @@ const JUMP: readonly Button[] = ['bottom'];
 /** Next to jump, so one thumb does both, and at the back for everybody else. */
 const RUN: readonly Button[] = ['left', 'right', 'l1', 'r1', 'l2', 'r2'];
 
+const CROSS: readonly Button[] = ['up', 'down', 'west', 'east'];
+
 export type Direction = 'left' | 'right' | 'up' | 'down';
 /** Something for menus: a direction, or a button that was just pressed. */
 export type PadPress = Direction | 'ok' | 'back' | 'start' | 'select' | 'l2' | 'r2' | 'l3' | 'r3';
 /** Only while playing. The right stick moves nobody: up = dance, any other way = the next small gesture. */
-export type PadPlay = 'dance' | 'gesture' | 'again' | 'build' | 'yes' | 'shuffle';
-/** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody: up, left and right do something of their own, and down does nothing. */
-const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'build', west: 'yes', east: 'shuffle' };
+export type PadPlay = 'dance' | 'gesture' | 'again' | 'build' | 'yes' | 'shuffle' | 'flag';
+/** One thumb does everything while playing: jump, rush, and from the start again on top. The d-pad moves nobody: each way does something of its own. */
+const PLAY: Partial<Record<Button, PadPlay>> = { top: 'again', up: 'build', west: 'yes', east: 'shuffle', down: 'flag' };
 
 /** What the edit mode asks for: buttons by where they are, and both sticks. */
 export interface BuildPad {
@@ -34,10 +36,14 @@ export interface BuildPad {
   pressed: readonly (Button | 'ok' | 'back')[];
   /** The left stick or the cross, again and again while it is held. */
   ways: readonly Direction[];
-  /** The right stick, −1 … 1: slow and exact near the middle, fast at the edge. */
-  right: { x: number; y: number };
+  /** Is it the cross? It goes step by step. */
+  cross: boolean;
+  /** The left stick's way, −1 … 1: slow and exact near the middle, fast at the edge. */
+  stick: { x: number; y: number };
+  /** The right stick was pushed to one side just now: −1 or 1. */
+  turn: -1 | 0 | 1;
 }
-/** The part of the right stick's way that does nothing, and how much slower it is near the middle. */
+/** The part of a stick's way that does nothing while building, and how much slower it is near the middle. */
 const DEAD = 0.2, FINE = 1.8;
 
 /**
@@ -73,8 +79,10 @@ class Pad {
   aim: Direction | null = null;
   /** The right stick was near the middle since the last time it counted. */
   private ready = false;
-  /** Where the right stick is. */
-  right = { x: 0, y: 0 };
+  /** Where the left stick is, for building. */
+  push = { x: 0, y: 0 };
+  /** The right stick was pushed to this side, and nobody has asked yet. */
+  turn: -1 | 0 | 1 = 0;
 
   constructor(state: PadState) {
     // Unknown devices may have buttons that are always on. On real gamepads the very first press should count.
@@ -93,6 +101,7 @@ class Pad {
       if (Math.abs(v) < OFF) this.rested[i] = true;
       return this.rested[i] ? v : 0;
     }) as [number, number];
+    this.push = eased(x, y);
     const stick = Math.abs(x) > (Math.sign(x) === this.stick ? OFF : ON) ? Math.sign(x) : 0;
     this.stick = stick;
     this.low = this.low ? y > DOWN_OFF && y > 0.8 * Math.abs(x) : y > DOWN_ON && y > Math.abs(x);
@@ -107,11 +116,10 @@ class Pad {
   flick(state: PadState): PadPlay | null {
     if (state.mapping !== 'standard') return null;
     const [x, y] = [state.axes[2] ?? 0, state.axes[3] ?? 0], far = Math.hypot(x, y);
-    const push = far < DEAD ? 0 : ((Math.min(1, far) - DEAD) / (1 - DEAD)) ** FINE / far;
-    this.right = { x: x * push, y: y * push };
     if (far < FLICK_OFF) this.ready = true;
     if (!this.ready || far < FLICK_ON) return null;
     this.ready = false;
+    this.turn = Math.abs(x) > Math.abs(y) ? (x < 0 ? -1 : 1) : 0;
     return y < 0 && -y > Math.abs(x) ? 'dance' : 'gesture';
   }
 
@@ -121,11 +129,18 @@ class Pad {
     this.held.clear();
     this.stick = 0; this.low = false; this.aim = null;
     this.ready = false;
-    this.right = { x: 0, y: 0 };
+    this.push = { x: 0, y: 0 };
+    this.turn = 0;
   }
 
   has(any: readonly Button[]): boolean { return any.some(b => this.held.has(b)); }
   get busy(): boolean { return this.held.size > 0 || this.stick !== 0 || this.low || this.aim !== null; }
+}
+
+/** A stick's way without the part near the middle, and slower there. */
+function eased(x: number, y: number): { x: number; y: number } {
+  const far = Math.hypot(x, y), push = far < DEAD ? 0 : ((Math.min(1, far) - DEAD) / (1 - DEAD)) ** FINE / far;
+  return { x: x * push, y: y * push };
 }
 
 const isOn = (state: PadState, b: Button): boolean => {
@@ -201,8 +216,9 @@ export class Gamepads {
   /** Instead of `pressed`, while somebody builds. */
   building(): BuildPad {
     this.look();
-    const pressed = this.parts, ways = this.pressed().filter(p => p === 'left' || p === 'right' || p === 'up' || p === 'down');
-    return { pressed, ways, right: this.active?.right ?? { x: 0, y: 0 } };
+    const pressed = this.parts, ways = this.pressed().filter(p => p === 'left' || p === 'right' || p === 'up' || p === 'down'), pad = this.active, turn = pad?.turn ?? 0;
+    if (pad) pad.turn = 0;
+    return { pressed, ways, cross: !!pad?.has(CROSS), stick: pad?.push ?? { x: 0, y: 0 }, turn };
   }
 
   /** Is the button for this still down? For what depends on how long it is held. */

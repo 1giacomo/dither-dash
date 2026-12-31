@@ -31,6 +31,7 @@ function fakeGame() {
     setLevel(l: Level) { game.level = l; game.status = 'playing'; listeners.level!(l); },
     restart() { game.restarts++; game.status = 'playing'; },
     swap(l: Level) { game.level = l; game.swaps++; },
+    tick() { listeners.tick!(game.world); },
     paused: false,
     way: null as Way | null,
     tape: null as number[] | null,
@@ -254,11 +255,26 @@ describe('the next level', () => {
       flow.takeHelp();
       expect([game.swaps, set.mock.calls.length, game.restarts]).toEqual([1, 0, restarts]);
     });
-    it('begins the level anew where it would land on the player', async () => {
-      const { game, flow, ids } = await stuck(false), set = vi.spyOn(game, 'setLevel');
+    it('waits until the player is out of its way, and never begins anew for that', async () => {
+      const { game, flow, ids } = await stuck(false), set = vi.spyOn(game, 'setLevel'), { restarts } = game;
       await answer('evolve', { ...once, pieces: [saw, { ...makePiece('block.single', 1, 10, 9), origin: 'helper' }] });
       game.world.player = { x: 10 * 16 + 2, y: 9 * 16 };
-      expect([flow.takeHelp(), game.swaps, set.mock.calls.length, ids()]).toEqual([true, 0, 1, [9, 1]]);
+      expect([flow.takeHelp(), ids(), flow.offers]).toEqual([true, [9], false]);
+      game.tick(); expect(ids()).toEqual([9]);
+      game.world.player = { x: 14 * 16, y: 9 * 16 };
+      game.tick(); expect(ids()).toEqual([9, 1]);
+      game.tick();
+      expect([game.swaps, set.mock.calls.length, game.restarts]).toEqual([1, 0, restarts]);
+    });
+    it('does not come any more once there is another level', async () => {
+      const { game, flow } = await stuck(false), mine = { ...level(1), pieces: [saw, step(5)] };
+      await answer('evolve', { ...once, pieces: [saw, { ...makePiece('block.single', 1, 10, 9), origin: 'helper' }] });
+      game.world.player = { x: 10 * 16 + 2, y: 9 * 16 };
+      flow.takeHelp();
+      game.swap(mine);
+      game.world.player = { x: 14 * 16, y: 9 * 16 };
+      game.tick(); game.tick();
+      expect(game.level).toBe(mine);
     });
     it('goes away for whoever says no, until it is due again', async () => {
       const { game, flow, ids } = await stuck();

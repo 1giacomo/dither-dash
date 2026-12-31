@@ -40,9 +40,10 @@ export class Hand {
 
   // ── Where ───────────────────────────────────────────────────────────────
   point({ x, y }: Vec): void { this.at = { x: clamp(x, 2, WIDTH - 2), y: clamp(y, 2, HEIGHT - 2) }; }
-  /** Whole tiles, for the keyboard. */
+  /** Whole tiles, for the keyboard and the cross. Counted from where the piece is, as the hand may be anywhere in a tile. */
   step(cols: number, rows: number): void {
-    this.point({ x: (Math.floor(this.at.x / TILE) + cols + 0.5) * TILE, y: (Math.floor(this.at.y / TILE) + rows + 0.5) * TILE });
+    const { at, under, piece } = this, tile = (from: number, size: number, hand: number) => (under ? Math.floor(hand / TILE) : from + Math.ceil(size / 2) - 1);
+    this.point({ x: (tile(piece.col, piece.cols, at.x) + cols + 0.5) * TILE, y: (tile(piece.row, piece.rows, at.y) + rows + 0.5) * TILE });
   }
 
   // ── What ────────────────────────────────────────────────────────────────

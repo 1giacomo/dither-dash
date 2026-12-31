@@ -119,7 +119,7 @@ describe('the buttons that answer', () => {
       hold(); pads.pressed();
     }
   });
-  it('do nothing for down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toEqual(['down']); });
+  it('put the practice flag down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toContain('flag'); expect(pads.pressed()).not.toContain('flag'); });
   it('can be asked whether they are still held', () => {
     expect(pads.holds('shuffle')).toBe(false);
     hold(RIGHT); pads.pressed();
@@ -255,13 +255,23 @@ describe('building with a gamepad', () => {
     pad.stick(0); next();
     hold(LEFT); expect(times(10)).toEqual(['left']);
   });
-  it('the right stick says how far, and rests in the middle', () => {
-    pad.right(0.1, -0.1); expect(next().right).toEqual({ x: 0, y: 0 });
-    pad.right(0, -1); expect(next().right.y).toBeCloseTo(-1);
-    pad.right(0.5, 0);
-    const { x } = next().right;
-    expect(x).toBeGreaterThan(0.05);
-    expect(x).toBeLessThan(0.3);
+  it('tells the cross, which goes step by step, from the stick, which goes anywhere', () => {
+    pad.stick(0.1, -0.1); expect(next()).toMatchObject({ stick: { x: 0, y: 0 }, cross: false });
+    pad.stick(0, -1); expect(next().stick.y).toBeCloseTo(-1);
+    pad.stick(0.5, 0);
+    const { stick: { x }, cross } = next();
+    expect([x > 0.05, x < 0.3, cross]).toEqual([true, true, false]);
+    pad.stick(0); next();
+    hold(LEFT); expect(next()).toMatchObject({ ways: ['left'], cross: true, stick: { x: 0, y: 0 } });
+  });
+  it('the right stick turns once for every push to the side', () => {
+    const turns = () => Array.from({ length: 12 }, () => next().turn).filter(Boolean);
+    next();
+    pad.right(1, 0); expect(turns()).toEqual([1]);
+    pad.right(0, 0); expect(turns()).toEqual([]);
+    pad.right(-1, 0.2); expect(turns()).toEqual([-1]);
+    pad.right(0, 0); next();
+    pad.right(0, 1); expect(turns()).toEqual([]);
   });
   it('what was pressed before building does not count', () => {
     hold(A); now += 16; pads.read(); pads.release();
