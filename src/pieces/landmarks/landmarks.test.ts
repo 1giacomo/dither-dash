@@ -110,16 +110,6 @@ describe('a passenger', () => {
     expect(stayed).toBe(true);
     expect(left + right).toBeGreaterThan(4 * 16);
   });
-  it('is saved by a new cake that comes up below them', () => {
-    const w = worldOn('sugar-rush');
-    for (let i = 0; i < 900 && parts(w).length; i++) stepWorld(w, IDLE);
-    expect(parts(w)).toEqual([]); // all eaten
-    for (let i = 0; i < 200 && !parts(w).length; i++) stepWorld(w, IDLE);
-    Object.assign(w.player, { x: 15 * 16, y: 11 * 16, vx: 0, vy: 0 });
-    run(w, 1);
-    expect(w.player.dead).toBe(false);
-    expect(w.player.groundPiece).toBe(w.pieces[0]!.piece.id);
-  });
 });
 
 describe('machines that wait for somebody', () => {
@@ -167,53 +157,39 @@ describe('machines that wait for somebody', () => {
   });
 });
 
-describe('the fork', () => {
-  it('eats the cake from the side where one starts, slice by slice', () => {
-    const w = worldOn('sugar-rush'), whole = parts(w).length, order: number[] = [];
-    let before = parts(w).map(c => c.part);
-    for (let i = 0; i < 900 && parts(w).length; i++) {
-      stepWorld(w, IDLE);
-      const now = parts(w).map(c => c.part);
-      order.push(...before.filter(p => !now.includes(p)));
-      before = now;
-    }
-    expect(order).toEqual(Array.from({ length: whole }, (_, i) => i));
-    const [first, last] = [parts(worldOn('sugar-rush'))[0]!, parts(worldOn('sugar-rush')).at(-1)!];
-    expect(first.x).toBeGreaterThan(last.x);
-  });
-});
-
 describe('the soda fountain', () => {
-  const SODA = 1, HOLD = { ...IDLE, left: true };
-  const ready = () => { const w = worldOn('sugar-rush'); return { w, can: parts(w, SODA)[0]!, high: w.pieces[SODA]!.piece.params.high! * 16 }; };
+  const SODA = 0, HOLD = { ...IDLE, left: true };
+  const ready = () => { const w = worldOn('sugar-rush'); return { w, bowl: parts(w, SODA)[0]!, high: w.pieces[SODA]!.piece.params.high! * 16 }; };
+  /** px it throws one on, from the end of the stream. */
+  const THROW = worldOn('sugar-rush').pieces[SODA]!.piece.params.throw! * 16;
   const pushes = (w: World) => !!w.pieces[SODA]!.def.force!(w.pieces[SODA]!, w.player, w);
   /** Falls into the stream at this height as soon as it is all the way up. Returns how far above its end the feet get. */
   function fall(up: number, side = 0, input = IDLE) {
-    const { w, can, high } = ready(), x = can.x + can.w / 2 - PLAYER_W / 2, hang = () => Object.assign(w.player, { x: x + side, y: can.y - high - PLAYER_H + 1, vx: 0, vy: 0 });
+    const { w, bowl, high } = ready(), x = bowl.x + bowl.w / 2 - PLAYER_W / 2, hang = () => Object.assign(w.player, { x: x + side, y: bowl.y - high - PLAYER_H + 1, vx: 0, vy: 0 });
     for (hang(); !pushes(w); hang()) stepWorld(w, IDLE);
-    Object.assign(w.player, { x: x + side, y: can.y - up - PLAYER_H, vx: 0, vy: 200 });
+    Object.assign(w.player, { x: x + side, y: bowl.y - up - PLAYER_H, vx: 0, vy: 200 });
     let top = Infinity;
-    for (let i = 0; i < 90 && !w.player.dead; i++) { stepWorld(w, input); top = Math.min(top, w.player.y + PLAYER_H); if (w.player.vy > 0 && top < can.y - high) break; }
-    return { over: can.y - high - top, drift: w.player.x - x - side };
+    for (let i = 0; i < 90 && !w.player.dead; i++) { stepWorld(w, input); top = Math.min(top, w.player.y + PLAYER_H); if (w.player.vy > 0 && top < bowl.y - high) break; }
+    return { over: bowl.y - high - top, drift: w.player.x - x - side };
   }
   it('throws up whoever touches the stream, no matter where, and further than its end', () => {
-    for (const up of [8, 40, 80, 120]) expect(fall(up).over, `${up} px above the can`).toBeGreaterThan(4 * 16);
-    for (const side of [-16, 16]) expect(fall(60, side).over, `${side} px beside the middle`).toBeGreaterThan(4 * 16);
+    for (const up of [8, 40, 70, 100]) expect(fall(up).over, `${up} px above the bowl`).toBeGreaterThan(THROW - 4);
+    for (const side of [-16, 16]) expect(fall(60, side).over, `${side} px beside the middle`).toBeGreaterThan(THROW - 4);
   });
   it('leaves steering to the player', () => {
     expect(fall(60).drift).toBe(0);
     expect(fall(60, 0, HOLD).drift).toBeLessThan(-2 * 16);
   });
   it('pushes exactly where it is drawn, and only while it runs', () => {
-    const { w, can, high } = ready(), mid = can.x + can.w / 2;
+    const { w, bowl, high } = ready(), mid = bowl.x + bowl.w / 2;
     let quiet = 0, wet = 0;
     for (let i = 0; i < 600; i++) {
       stepWorld(w, IDLE);
-      Object.assign(w.player, { x: mid - PLAYER_W / 2, y: can.y - PLAYER_H, vx: 0, vy: 0 });
+      Object.assign(w.player, { x: mid - PLAYER_W / 2, y: bowl.y - PLAYER_H, vx: 0, vy: 0 });
       if (pushes(w)) wet++; else quiet++;
-      w.player.y = can.y - high - PLAYER_H - 1;
+      w.player.y = bowl.y - high - PLAYER_H - 1;
       expect(pushes(w)).toBe(false);
-      w.player.y = can.y - 40;
+      w.player.y = bowl.y - 40;
       w.player.x = mid - 12 - PLAYER_W;
       expect(pushes(w)).toBe(false);
       w.player.x = mid + 12;
@@ -222,12 +198,13 @@ describe('the soda fountain', () => {
     expect(quiet).toBeGreaterThan(200);
     expect(wet).toBeGreaterThan(200);
   });
-  it('lifts off whoever waits on the can', () => {
-    const { w, can, high } = ready();
-    Object.assign(w.player, { x: can.x + can.w / 2 - PLAYER_W / 2, y: can.y - PLAYER_H, vx: 0, vy: 0 });
+  it('lifts off whoever waits in the bowl, and catches them again', () => {
+    const { w, bowl, high } = ready();
+    Object.assign(w.player, { x: bowl.x + bowl.w / 2 - PLAYER_W / 2, y: bowl.y - PLAYER_H, vx: 0, vy: 0 });
     let top = Infinity;
-    for (let i = 0; i < 300; i++) { stepWorld(w, IDLE); top = Math.min(top, w.player.y + PLAYER_H); }
-    expect(can.y - high - top).toBeGreaterThan(4 * 16);
+    for (let i = 0; i < 1200; i++) { stepWorld(w, IDLE); top = Math.min(top, w.player.y + PLAYER_H); }
+    expect(w.player.dead).toBe(false);
+    expect(bowl.y - high - top).toBeGreaterThan(THROW);
   });
 });
 

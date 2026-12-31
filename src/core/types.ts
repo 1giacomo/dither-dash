@@ -225,6 +225,8 @@ export interface MapDef {
   landmarks?: readonly Landmark[];
   /** Its colors and material. */
   theme: Theme;
+  /** From this row down, the map's machine draws the solid ground itself. */
+  drawn?: number;
   /**
    * Painted once into a canvas behind everything. `area` is the part it shows, in
    * px of the level: without it just the level, else also what goes on around it.

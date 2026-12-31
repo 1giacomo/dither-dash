@@ -16,9 +16,11 @@ const SHADE = 0.25;
 /** Patterns are counted from here outside of the level, where x and y can be negative. All of them fit into it a whole number of times. */
 const FAR = 30240;
 
-/** Beyond the edge of the screen everything goes on. */
-const baseAt = (map: MapDef, col: number, row: number): string =>
-  tileAt(map, Math.max(0, Math.min(COLS - 1, col)), Math.max(0, Math.min(ROWS - 1, row)));
+/** Beyond the edge of the screen everything goes on. What somebody else draws is not there. */
+function baseAt(map: MapDef, col: number, row: number): string {
+  const r = Math.max(0, Math.min(ROWS - 1, row)), tile = tileAt(map, Math.max(0, Math.min(COLS - 1, col)), r);
+  return tile === '#' && r >= (map.drawn ?? ROWS) ? '.' : tile;
+}
 
 /**
  * Ground, one-way platforms and void. Painted once per level into its own canvas.
