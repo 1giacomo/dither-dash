@@ -1,5 +1,5 @@
 import { HEIGHT, PLAYER_H as H, PLAYER_W as W, WIDTH } from '../../core/constants';
-import type { CharacterDef, Collider, Level, PlayerState, Rect, View, World } from '../../core/types';
+import type { CharacterDef, Collider, PlayerState, Rect, View, World } from '../../core/types';
 import { bayer, ditherPattern, ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
@@ -368,9 +368,9 @@ function drawRime(g: CanvasRenderingContext2D, c: Rect, thin: boolean): void {
   for (let i = x + 1; i < right - 1; i += 5) g.fillRect(i, bottom, 1, 1 + Math.floor(noise(i, bottom) * 3)); // icicles
 }
 
-/** While everything stands still, one picture of it is enough. */
+/** While everything stands still, one picture of it is enough. But every try is a world of its own: at the same moment things may stand elsewhere. */
 const ice = sheet(WIDTH, HEIGHT);
-let painted: { level: Level; time: number; edge: string } | null = null;
+let painted: { world: World; time: number; edge: string } | null = null;
 
 /** Over everything that stands still, call it after the pieces are drawn. Just before it thaws, the ice flickers. */
 export function drawFrost(g: CanvasRenderingContext2D, w: World, view: View): void {
@@ -387,8 +387,8 @@ export function drawFrost(g: CanvasRenderingContext2D, w: World, view: View): vo
     return;
   }
   const s = ice();
-  if (painted?.level !== w.level || painted.time !== w.time || painted.edge !== T.edge) {
-    painted = { level: w.level, time: w.time, edge: T.edge };
+  if (painted?.world !== w || painted.time !== w.time || painted.edge !== T.edge) {
+    painted = { world: w, time: w.time, edge: T.edge };
     s.clearRect(0, 0, WIDTH, HEIGHT);
     for (const { rt, soft, blocks } of parts) {
       drawIce(s, blocks, pen => rt.def.draw(pen, rt, { ...view, time: w.time }));
