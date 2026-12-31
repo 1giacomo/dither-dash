@@ -8,6 +8,8 @@ export interface Saved {
   mode?: string;
   /** Characters that have joined, by id. See roster.ts. */
   met?: string[];
+  /** Pieces that have been won, by type. See stock.ts. */
+  pieces?: string[];
   /** When the next stranger turns up, and how. See encounters/often.ts. */
   meeting?: unknown;
   // every way to play keeps what it needs in one field of its own
