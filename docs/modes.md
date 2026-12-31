@@ -100,7 +100,7 @@ A new character has to go into one collection, a new piece into `PIECES_TO_WIN` 
 
 ### Looking at them
 
-"Collection" in the menu shows both, as `docs/design-system.md` describes. Only collections one has somebody of are there. It opens at whatever came since the last time, or else at whoever one plays as. Pieces are only to look at. Esc or B leads back to the menu, Start straight on with the game.
+"Collection" in the menu shows both, as `docs/design-system.md` describes. Only collections one has somebody of are there. It opens at whatever came since the last time, or else where one left it: at the pieces, or at whoever one plays as. Pieces are only to look at. Esc or B leads back to the menu, Start straight on with the game.
 
 ### Meeting somebody new
 
