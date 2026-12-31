@@ -100,6 +100,8 @@ function give(board: Board, rng: Rng, runs: readonly InputFrame[][], walls: bool
 
 /** How far away a power-up may turn up again, in tiles, and how many places get a closer look. */
 const CLOSE_BY = 5, PLACES = 6, LONGER = 3;
+/** px around a power-up in which nothing may kill. */
+const BESIDE = 4;
 
 interface Return { margin: number; walls: boolean; /** This way must not open again. */ closed?: Way }
 
@@ -115,8 +117,8 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
     board.away = powers.slice(i + 1);
     if (p.origin === 'edited') { board.pieces.push(p); return; }
     const hazards = board.pieces.filter(q => !isPower(q)).flatMap(q => probe(q).hazards);
+    const free = (): boolean => board.fits(p) && !hazards.some(h => overlaps(h, grown(p, BESIDE)));
     const works = (): boolean => {
-      if (!board.fits(p) || hazards.some(h => overlaps(h, grown(p, 4)))) return false;
       const others = winAround(board, p, runs, o);
       board.pieces.push(p);
       if (others?.every(r => replay(level, r)) && useful(level, p, o) && !(o.closed && isOpen(level, o.closed))) { runs = others; return true; }
@@ -124,7 +126,7 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
       return false;
     };
     const { col, row } = p, spots: { col: number; row: number; far: number }[] = [];
-    if (works()) return;
+    if (free() && works()) return;
     for (let dc = -CLOSE_BY; dc <= CLOSE_BY; dc++) for (let dr = -3; dr <= 3; dr++) {
       const at = { col: col + dc, row: row + dr };
       // out of reach for whoever goes the closed way again
@@ -134,7 +136,7 @@ function putBack(board: Board, powers: readonly Piece[], runs: readonly InputFra
     let left = PLACES;
     for (const at of spots.sort((a, b) => a.far - b.far)) {
       p.col = at.col; p.row = at.row;
-      if (!board.fits(p)) continue;
+      if (!free()) continue;
       if (!left--) break;
       if (works()) return;
     }
@@ -205,14 +207,15 @@ function harder(board: Board, run: Run, rng: Rng, went: Way | undefined, lure: L
     // otherwise mostly where the player really goes. Above the screen there is no room for anything
     const real = !there && seen.length > 20 && g.chance(REALLY) ? { inputs: unpack(went!.keys ?? []), path: seen } : {};
     const found = placeTrouble(b, few, g, { difficulty, ...r, ...(there ? { path: there.path } : real), blocking });
-    if (!found) return null;
+    // a power-up keeps its place, and that is only worth something when one can still get there
+    if (!found || probe(found.piece).hazards.some(h => b.away.some(p => overlaps(h, grown(p, BESIDE))))) return null;
     b.add(found.piece);
-    // in the way of the power-up, but not so that it is of no use any more
-    const whole = there && { ...b.level, pieces: [...b.pieces, there.power] };
-    const using = whole && (replay(whole, there.inputs) ? there.inputs : usingIt(whole, there.power, { margin, walls: climbs(difficulty) }));
+    // it may be in the way of the power-up, but not so that it is of no use any more
+    const whole = lure && { ...b.level, pieces: [...b.pieces, lure.power] };
+    const using = whole && (replay(whole, lure!.inputs) ? lure!.inputs : usingIt(whole, lure!.power, { margin, walls: climbs(difficulty) }));
     const after = whole && !using ? null : check(b, r, margin, found.piece);
     if (!after) b.remove(found.piece);
-    else if (using) lure = { power: there!.power, inputs: using, path: replay(whole!, using)! };
+    else if (using) lure = { power: lure!.power, inputs: using, path: replay(whole!, using)! };
     return after;
   };
   const meaner = nastier(lure?.power.type === FREEZES ? stepsOfIce(withThem(board.level, [lure.power]), lure.inputs) : new Set());
