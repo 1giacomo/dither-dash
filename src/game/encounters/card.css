@@ -4,8 +4,8 @@
   display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 4px;
   background: var(--night); border: 1px solid var(--gold); pointer-events: none;
 }
-/* the menu shows everybody anyway */
-body:has(.menu:not([hidden])) .joined { display: none; }
+/* the menu and the collection show everybody anyway */
+body:has(:is(.menu, .collection):not([hidden])) .joined { display: none; }
 .joined > canvas { display: block; width: 80px; height: 60px; image-rendering: pixelated; }
 .joined .button { pointer-events: auto; white-space: nowrap; }
 .joined i { margin-left: 8px; }

@@ -77,6 +77,9 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | Enter | D-pad left. Held: no | play as whoever has just joined, while the card is there. It goes by itself |
 | M | | sound off (kept free for the sounds) |
 | Q E or ← →, in the menu | LT RT, or left and right | character before, character after |
+| arrows, in the collection | stick or d-pad | choose |
+| Enter, in the collection | A | play as the chosen character |
+| Q E, in the collection | LT RT | characters, pieces |
 
 The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down does nothing.
 
@@ -93,7 +96,11 @@ Two things are collected in Infinite, and both are remembered for good: characte
 | How rare | `STRANGERS` in `src/characters/index.ts` | `PIECES_TO_WIN` in `stock.ts` |
 | What belongs together | `COLLECTIONS` in `src/characters/collections.ts`: 17 groups | `PIECE_SETS` in `stock.ts`: 7 groups |
 
-A new character has to go into one collection, a new piece into `PIECES_TO_WIN` and one set. The tests say so when one is missing. Collections have 3 to 6 members: an animal together with its odd versions, or whatever belongs in the same place.
+A new character has to go into one collection, a new piece into `PIECES_TO_WIN` and one set. The tests say so when one is missing. Both need a sentence in `src/game/collection/about.ts`, and a new collection a wall in `house.ts`. Collections have 3 to 6 members: an animal together with its odd versions, or whatever belongs in the same place.
+
+### Looking at them
+
+"Collection" in the menu shows both, as `docs/design-system.md` describes. Only collections one has somebody of are there. It opens at whatever came since the last time, or else at whoever one plays as. Pieces are only to look at. Esc or B leads back to the menu, Start straight on with the game.
 
 ### Meeting somebody new
 
