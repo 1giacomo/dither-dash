@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_H, PLAYER_W, STEP, TILE } from '../../core/constants';
 import { overlaps, pieceRect } from '../../core/geometry';
 import type { InputFrame, Level, Piece, SimEvent, World } from '../../core/types';
-import { MAPS } from '../../maps';
+import { mapById, MAPS } from '../../maps';
 import { cloneWorld, createWorld, stepWorld, worldColliders } from '../../sim/world';
 import { makePiece, PIECES } from '..';
 import { give, POWER, timeScale } from './act';
@@ -13,10 +13,11 @@ const keys = (over: Partial<InputFrame> = {}): InputFrame =>
   ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
 const NONE = keys(), JUMP = keys({ jump: true }), RIGHT = keys({ right: true, run: true });
 
-/** First light: ground on the left with its top at row 13 up to column 2, two rows lower up to column 7, then a gap over the void. */
-const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row), ...extra });
+/** First light: ground on the left up to column 2, two rows lower up to column 7, then a gap over the void. Rows count from here: the top of the ground is at 13. */
+const TOP = mapById('first-light').starts[0]!.row - 12;
+const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row + TOP), ...extra });
 const world = (...pieces: Piece[]): World => createWorld({
-  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 }, goal: { col: 30, row: 12 },
+  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 + TOP }, goal: { col: 30, row: 12 + TOP },
   pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })),
 } satisfies Level);
 const type = (id: number): string => `power.${POWERS.find(k => k.id === id)!.key}`;
@@ -436,8 +437,8 @@ describe('jump means the ground, a wall or a gadget first', () => {
   });
   it('but not above something deadly: there the power-up helps', () => {
     const w = having(AIR_JUMP, at('hazard.spikes', 3, 12, { cols: 3 }));
-    w.player.x = 56; w.player.y = 150; w.player.vy = 250; w.player.grounded = false; w.player.coyote = 0;
-    until(w, () => w.player.y + PLAYER_H >= 184);
+    w.player.x = 56; w.player.y = 150 + TOP * TILE; w.player.vy = 250; w.player.grounded = false; w.player.coyote = 0;
+    until(w, () => w.player.y + PLAYER_H >= 184 + TOP * TILE);
     play(w, 3, JUMP);
     expect(w.player.powerLeft).toBe(1);
     expect(w.player.dead).toBe(false);
@@ -501,7 +502,7 @@ describe('freeze', () => {
   });
   it('carries nobody who stands on a moving platform', () => {
     const w = world(at('platform.moving', 1, 10, { cols: 3, params: { vertical: 0, distance: 5, speed: 4, phase: 0 } }), at('power.freeze', 2, 9));
-    w.player.y = 10 * TILE - PLAYER_H;
+    w.player.y = (10 + TOP) * TILE - PLAYER_H;
     until(w, () => w.player.power > 0);
     const { x } = w.player;
     play(w, 60);
@@ -527,7 +528,7 @@ describe('freeze', () => {
   it('one can still stand on what one could stand on', () => {
     const w = world(at('platform.moving', 1, 10, { cols: 3 }));
     give(w.player, FREEZE, 5);
-    w.player.y = 9 * TILE - PLAYER_H;
+    w.player.y = (9 + TOP) * TILE - PLAYER_H;
     play(w, 60);
     expect(w.player).toMatchObject({ grounded: true, groundPiece: w.pieces[0]!.piece.id });
   });

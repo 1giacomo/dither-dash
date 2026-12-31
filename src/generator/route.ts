@@ -53,7 +53,7 @@ const IDEAS = 10, AT_ONCE = 5;
 /** Ticks per tile in the guide's estimate. */
 const PER_TILE = 6.4;
 /** States one jump may cost, one onto or off a landmark, which may have to wait for its ride, and the last stretch to the goal. */
-const HOP_STATES = 350, CLIMB_STATES = 800, RIDE_STATES = 1200, LAST_STATES = 800;
+const HOP_STATES = 350, CLIMB_STATES = 800, RIDE_STATES = 1200, LAST_STATES = 1200;
 
 /**
  * Adds things to stand on until there is a way from start to goal. Every step

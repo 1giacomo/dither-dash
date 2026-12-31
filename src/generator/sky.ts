@@ -20,7 +20,7 @@ import { middle } from './ways';
 /** Rounds it stays closed. Then there is something else to think about. */
 export const SKY_STAYS = 3;
 /** States for finding out whether one still gets over everything, places that get a closer look, and good ones to choose from. */
-const TRY_IT = 2500, PLACES = 5, GOOD = 2;
+const TRY_IT = 3600, PLACES = 5, GOOD = 2;
 /** Tiles that stay free below it: enough to jump through. */
 const ROOM = 3;
 

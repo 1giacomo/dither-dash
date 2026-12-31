@@ -25,7 +25,7 @@ export interface PlaceOptions {
 }
 
 /** States that getting there, and getting to the goal from there, may cost. */
-const FETCH_STATES = 350, ONWARD_STATES = 900;
+const FETCH_STATES = 700, ONWARD_STATES = 1300;
 /** Places off the way to prove before taking one on it. */
 const PROOFS = 5;
 /** Tiles to keep away from the start and the goal. */
@@ -56,13 +56,13 @@ export function findPlace(level: Level, { seed, after = 0, open = false, keep }:
 
 /** Keys that win although nothing is pressed for the first `after` ticks, in the real level and without a power-up. */
 function winning(level: Level, after: number): InputFrame[] | null {
-  const bare = withoutPowers(level), known = solve(bare, { maxStates: 2500 }), wait = (n: number) => new Array<InputFrame>(n).fill(IDLE);
+  const bare = withoutPowers(level), known = solve(bare, { maxStates: 3600 }), wait = (n: number) => new Array<InputFrame>(n).fill(IDLE);
   const wins = (run: InputFrame[]): boolean => !!replay(bare, run) && (bare === level || !!replay(level, run));
   if (!known.solved) return null;
   if (!after) return wins(known.inputs) ? known.inputs : null;
   // what moves has to be in the right place again, so it may take a little longer
   for (let more = 0; more <= 180; more += 6) { const run = [...wait(after + more), ...known.inputs]; if (wins(run)) return run; }
-  const other = proceed(bare, wait(after), null, { ...care(level.difficulty), maxStates: 1500, hint: known.inputs });
+  const other = proceed(bare, wait(after), null, { ...care(level.difficulty), maxStates: 2200, hint: known.inputs });
   return other.solved && wins(other.inputs) ? other.inputs : null;
 }
 

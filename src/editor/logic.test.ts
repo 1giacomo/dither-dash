@@ -167,12 +167,12 @@ describe('what is under the mouse', () => {
 describe('problems', () => {
   it('finds pieces outside, in the ground and in the void', () => {
     const l = level();
-    expect(pieceProblem(l, at('box', 1, 40, 5))?.short).toBe('Outside');
+    expect(pieceProblem(l, at('box', 1, COLS, 5))?.short).toBe('Outside');
     expect(pieceProblem(l, at('bar', 1, 5, 12))?.short).toBe('In the ground');
     expect(pieceProblem(l, at('box', 1, 9, 17))?.short).toBe('In the void');
     expect([reachesOut(at('tower', 1, 1, 5)), reachesOut(at('tower', 1, 9, 5))]).toEqual([true, false]);
     expect(pieceProblem(l, at('tower', 1, 9, 5))).toBeNull();
-    expect(visibleRect(at('box', 1, 40, 5))).toEqual({ x: (COLS - 1) * TILE, y: 5 * TILE, w: TILE, h: TILE });
+    expect(visibleRect(at('box', 1, COLS, 5))).toEqual({ x: (COLS - 1) * TILE, y: 5 * TILE, w: TILE, h: TILE });
   });
   it('lets the start and the goal stand on ground and on pieces only', () => {
     const l = level(at('bar', 1, 10, 8), at('spike', 2, 20, 8)), spots = standable(l, 'start');

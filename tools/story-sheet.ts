@@ -3,8 +3,8 @@ import { CHARACTERS } from '../src/characters';
 import { HEIGHT, WIDTH } from '../src/core/constants';
 import { JOURNEY, WORLDS } from '../src/game/story/journey';
 import type { Candidate } from '../src/game/story/make/make';
-import { Around } from '../src/game/around';
 import { drawWorld } from '../src/game/render';
+import { Scenery } from '../src/game/scenery';
 import { solve, track } from '../src/generator';
 import { createWorld, stepWorld } from '../src/sim/world';
 
@@ -18,10 +18,10 @@ function show(level: Candidate['level'], text: string): void {
   caption.innerHTML = text;
   figure.append(canvas, caption);
   document.querySelector('main')!.append(figure);
-  const around = new Around(canvas);
+  const scenery = new Scenery();
   const { inputs } = solve(level), path = track(level, inputs), still = createWorld(level);
   const draw = (w = still, way = path.length) => {
-    drawWorld(g, w, CHARACTERS[0]!, { time: w.time, calm: true }, around);
+    drawWorld(g, w, CHARACTERS[0]!, { time: w.time, calm: true }, scenery);
     g.fillStyle = '#fbe9d2';
     path.slice(0, way).forEach((p, i) => { if (i % 4 === 0) g.fillRect(Math.round(p.x) + 4, Math.round(p.y) + 6, 2, 2); });
   };

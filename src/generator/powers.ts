@@ -17,7 +17,7 @@ import { proceed, replay } from './solve';
  */
 
 /** States that getting to it, and getting to the goal with it, may cost. */
-const FETCH_STATES = 350, ONWARD_STATES = 900;
+const FETCH_STATES = 700, ONWARD_STATES = 1300;
 /** Places to prove before giving up. */
 const PROOFS = 3;
 

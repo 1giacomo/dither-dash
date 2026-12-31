@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHARACTERS, CREATURES } from '.';
 import type { InputFrame, Level, Piece, PlayerState, World } from '../core/types';
+import { mapById } from '../maps';
 import { makePiece } from '../pieces';
 import { createPlayer, createWorld, stepWorld } from '../sim/world';
 import { act, attentive, doing, idleKeys, moodIn, notice, rest } from './idle';
@@ -17,10 +18,12 @@ const painted = (player: PlayerState, id = 0, time = 1.3, calm = false): string 
   return calls.join();
 };
 const standing = (over: Partial<PlayerState> = {}): PlayerState => ({ ...createPlayer({ x: 50, y: 50 }), grounded: true, ...over });
-const at = (type: string, col: number, row: number): Piece => makePiece(type, 1, col, row);
+/** Rows count from here: the top of the ground is at 13. */
+const TOP = mapById('first-light').starts[0]!.row - 12;
+const at = (type: string, col: number, row: number): Piece => makePiece(type, 1, col, row + TOP);
 /** On the ground on the left of First light, for a moment. */
 function world(...pieces: Piece[]): World {
-  const w = createWorld({ mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 2, row: 12 }, goal: { col: 30, row: 12 }, pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })) } satisfies Level);
+  const w = createWorld({ mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 2, row: 12 + TOP }, goal: { col: 30, row: 12 + TOP }, pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })) } satisfies Level);
   for (let t = 0; t < 5; t++) stepWorld(w, NONE);
   expect(w.player.grounded).toBe(true);
   return w;

@@ -7,7 +7,7 @@ import { landmarksOf, occupied, pieceDef } from '../pieces';
 import { Board } from './board';
 import { isBarrier, plug } from './block';
 import { fill } from './fill';
-import { offerIce } from './ice';
+import { offerIce, type Shortcut } from './ice';
 import { addPowers } from './powers';
 import { probe } from './probe';
 import { buildRoute } from './route';
@@ -97,8 +97,8 @@ function withBonus(level: Level, rng: Rng): Level {
   return level;
 }
 
-/** Adds a shortcut of ice to a finished level, and keeps its proof up to date. False when there is no place for one. */
-export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls = climbs(level.difficulty)): boolean {
+/** Adds a shortcut of ice to a finished level, and keeps its proof up to date. Null when there is no place for one. */
+export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls = climbs(level.difficulty)): Shortcut | null {
   const { difficulty, teams } = level, board = new Board(level), margin = [safety(difficulty), 1].find(m => replay(withoutPowers(level), inputs, m)) ?? 0;
   const found = offerIce(board, rng, inputs, {
     margin, walls,
@@ -110,7 +110,7 @@ export function iceShortcut(level: Level, rng: Rng, inputs: InputFrame[], walls 
     },
   });
   if (found && found.run.inputs !== inputs) level.proof = pack(found.run.inputs);
-  return !!found;
+  return found;
 }
 
 /** The same seed must not mean the same pieces on every map. */

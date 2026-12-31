@@ -15,8 +15,8 @@ export type Player = (level: Level) => InputFrame[] | null;
 /** Takes the first power-up there is, and then goes for the goal. */
 export const taker: Player = level => {
   for (const p of level.pieces.filter(isPower)) {
-    const got = proceed(level, [], { tile: { col: p.col, row: p.row }, inAir: true, there: q => q.power > 0 }, { maxStates: 1500 });
-    const on = got.solved && proceed(level, got.inputs, null, { maxStates: 4000 });
+    const got = proceed(level, [], { tile: { col: p.col, row: p.row }, inAir: true, there: q => q.power > 0 }, { maxStates: 2200 });
+    const on = got.solved && proceed(level, got.inputs, null, { maxStates: 5800 });
     if (on && on.solved) return on.inputs;
   }
   return anyway(level);
@@ -24,7 +24,7 @@ export const taker: Player = level => {
 /** Stays above everything as long as they can: the higher, the better. */
 export const flyer: Player = level => {
   for (const [slack, away] of [[2, 2], [2, 0], [24, 1], [48, 1]] as const) {
-    const s = solve({ ...level, proof: undefined }, { where: overhead(level, slack, away), maxStates: 2500 });
+    const s = solve({ ...level, proof: undefined }, { where: overhead(level, slack, away), maxStates: 3600 });
     if (s.solved) return s.inputs;
   }
   return anyway(level);

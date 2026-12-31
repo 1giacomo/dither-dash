@@ -1,38 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
-import type { InputFrame, Level } from '../core/types';
 import { mapById } from '../maps';
 import { evolve } from './evolve';
 import { generate, iceShortcut, winningRuns } from './generate';
 import { Habits } from './habits';
 import { stepsOfIce } from './ice';
-import { isPower, usingIt } from './powers';
+import { isPower } from './powers';
 import { replay, solve, track, withoutPowers } from './solve';
 import { pack } from './tape';
 import { faults } from './testing';
 
-/** Levels in which the engine finds a place for a shortcut of ice. */
-const SEEDS: [string, number, number][] = [['first-snow', 208, 0.5], ['sugar-rush', 209, 0.6]];
+/** Finished levels in which the engine finds a place for a shortcut of ice, with these dice. */
+const SEEDS: [string, number, number][] = [['low-tide', 208, 3], ['low-tide', 209, 1], ['do-not-wake', 1009, 2]];
 
-const build = ([map, seed, difficulty]: (typeof SEEDS)[number]): Level => generate({ map: mapById(map), seed, difficulty });
-/** A run that picks up the freeze and wins. */
-const icy = (level: Level): InputFrame[] | null => {
-  const freeze = level.pieces.find(p => p.type === 'power.freeze');
-  return freeze ? usingIt(level, freeze, { margin: 0, walls: true }, 3) : null;
+const build = ([map, seed, dice]: (typeof SEEDS)[number]) => {
+  const level = withoutPowers(generate({ map: mapById(map), seed, difficulty: 0.5 })), found = iceShortcut(level, new Rng(dice), winningRuns(level)![0]!);
+  return { level, step: found?.step.id, run: found?.inputs ?? [] };
 };
 
 describe('shortcuts of ice', () => {
-  const levels = SEEDS.map(build), runs = levels.map(icy);
+  const all = SEEDS.map(build), levels = all.map(a => a.level);
 
   it('lead over something deadly that is frozen', () => {
-    levels.forEach((l, i) => {
-      expect(runs[i]).toBeTruthy();
-      expect(replay(l, runs[i]!)).toBeTruthy();
-      expect(stepsOfIce(l, runs[i]!).size).toBeGreaterThan(0);
-    });
+    for (const { level, step, run } of all) {
+      expect(level.pieces.some(p => p.type === 'power.freeze')).toBe(true);
+      expect(replay(level, run)).toBeTruthy();
+      expect(stepsOfIce(level, run)).toContain(step);
+    }
   });
   it('are quicker than the usual way', () => {
-    levels.forEach((l, i) => expect(runs[i]!.length).toBeLessThan(winningRuns(l)![0]!.length - 20));
+    for (const { level, run } of all) expect(run.length).toBeLessThan(winningRuns(level)![0]!.length - 20);
+  });
+  it('come with new levels', () => {
+    expect(generate({ map: mapById('do-not-wake'), seed: 1009, difficulty: 0.5 }).pieces.some(p => p.type === 'power.freeze')).toBe(true);
   });
   it('are only a bonus: the level is beaten without them, also from nothing, and past them', () => {
     for (const l of levels) {
@@ -43,24 +43,24 @@ describe('shortcuts of ice', () => {
     }
   });
   it('the same seed gives the same level', () => {
-    expect(SEEDS.map(build)).toEqual(levels);
+    expect(SEEDS.map(build)).toEqual(all);
   });
   it('stay while the level gets harder', () => {
-    levels.forEach((l, i) => {
-      const steps = stepsOfIce(l, runs[i]!);
-      let next = l;
+    for (const { level, run } of all) {
+      const steps = stepsOfIce(level, run);
+      let next = level;
       for (let round = 0; round < 3; round++) {
         next = evolve(next, 'harder', 40 + round);
         expect(winningRuns(next)).toBeTruthy();
         expect(next.pieces.some(p => p.type === 'power.freeze')).toBe(true);
         for (const id of steps) expect(next.pieces.some(p => p.id === id)).toBe(true);
       }
-    });
+    }
   });
   it('may be used once before the engine answers', () => {
-    const habits = new Habits(), way = { path: track(levels[0]!, runs[0]!), keys: pack(runs[0]!) };
-    expect(habits.won(way, levels[0]!)).toBeNull();
-    expect(habits.won(way, levels[0]!)).toBe('again');
+    const habits = new Habits(), { level, run } = all[0]!, way = { path: track(level, run), keys: pack(run) };
+    expect(habits.won(way, level)).toBeNull();
+    expect(habits.won(way, level)).toBe('again');
   });
   it('nothing changes where there is no place for one', () => {
     let without = 0;

@@ -11,7 +11,8 @@ import { Race } from './race';
 import { LocalRecords } from './records';
 import { markOf, ticksOf, type Run, type Stage } from './stage';
 
-const level: Level = generate({ map: MAPS[0]!, seed: 1, difficulty: 0.2 });
+/** One whose best run also wins for somebody who waits a moment first. */
+const level: Level = generate({ map: MAPS[0]!, seed: 7, difficulty: 0.2 });
 const inputs = solve(level).inputs, keys = pack(inputs), ticks = inputs.length;
 const stage: Stage = { id: 'test', name: 'Test', level: { ...level, proof: keys } };
 const run: Run = { ticks, keys };

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_H, TILE } from '../core/constants';
 import type { CharacterDef, InputFrame, Level, Piece } from '../core/types';
+import { mapById } from '../maps';
 import { makePiece } from '../pieces';
 import { Flow } from './flow';
 import { Game } from './game';
@@ -10,10 +11,12 @@ import { nextRun } from './run';
 
 vi.mock('./screen', () => ({ Screen: class {} }));
 
+/** The lower step of the ground on the left of First light, up to column 7. */
+const GROUND = mapById('first-light').starts[1]!.row + 1;
 /** The real game, the real mode and the flag together. Only the browser is missing. */
 const level = (): Level => ({
-  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 3, row: 14 }, goal: { col: 6, row: 14 },
-  pieces: [{ ...makePiece('hazard.spikes', 1, 7, 14), id: 1 } as Piece],
+  mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 3, row: GROUND - 1 }, goal: { col: 6, row: GROUND - 1 },
+  pieces: [{ ...makePiece('hazard.spikes', 1, 7, GROUND - 1), id: 1 } as Piece],
 });
 let input: InputFrame;
 const none = (): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false });
@@ -24,7 +27,7 @@ function start() {
   flow.begin(nextRun(1));
   const flag = new Practice(game, () => flow.restart());
   const play = (ticks: number, over: Partial<InputFrame> = {}) => { input = { ...none(), ...over }; for (let t = 0; t < ticks; t++) game.stepOnce(); };
-  const put = (col: number) => Object.assign(game.world.player, { x: col * TILE + 3, y: 15 * TILE - PLAYER_H, vx: 0, vy: 0 });
+  const put = (col: number) => Object.assign(game.world.player, { x: col * TILE + 3, y: GROUND * TILE - PLAYER_H, vx: 0, vy: 0 });
   play(5);
   return { game, flow, flag, play, put, win: () => { put(6); play(2); }, fall: () => { put(7); play(2); } };
 }

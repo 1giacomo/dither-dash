@@ -33,7 +33,7 @@ const LONGER = 1.4;
 /** Running, in px per tick. */
 const SPEED = MOVE.run * STEP;
 /** States for getting onto the ice, from there to the goal, and for the same without the ice. */
-const ONTO = 2500, ONWARD = 900, WITHOUT = 1200;
+const ONTO = 3600, ONWARD = 1300, WITHOUT = 1700;
 /** Ticks before leaving the first place in which it is good to come by the freeze. */
 const SOON = 12, EARLY = 100;
 
