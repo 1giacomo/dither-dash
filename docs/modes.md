@@ -15,6 +15,7 @@ These rules still hold for everything that is played:
 
 - It works through `GameApi`: it loads levels, listens to `sim`, `status` and `level`, and draws with `overlay` and `underlay`. It never changes the simulation.
 - Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. Ask `isPractice(game, event)` from `practice.ts` before counting a win or a fall, and then only start again. `game.practising` says whether the run that is going on began at the flag.
+- `game.swap(level)` changes the level in the middle of a run: another version of the same map. The player, the clock, and every piece that is still there go on as they were (`src/sim/swap.ts`). It sends no `level` event, because nobody has to begin anew. Until the next restart there is no `way` and no `tape`. `landsOn` says whether something new would appear on top of the player.
 - What it wants to remember is one field of `Saved` in `storage.ts`.
 - Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins.
 
@@ -40,8 +41,9 @@ These rules still hold for everything that is played:
 
 **Help** (`help.ts`) comes only to whoever wants it. After four falls, and after every three more, one line below the round offers it. The level stays as it is, and as hard as it is.
 
-- H, or left on the d-pad, takes it: the level begins again with something to stand on, or less that hurts, or now and then a power-up. It was worked out before the line came up, so it is there at once.
-- Doing nothing is a no. The line stays as long as the level does, and never gets in the way. When it comes again, the help fits the newest falls.
+- H, or left on the d-pad, takes it: something to stand on, or less that hurts, or now and then a power-up. It was worked out before the line came up, so it is there at once, right in the level, and the run goes on (`game.swap`). Only after a fall, or where it would land on the player, does the level begin again.
+- Held for half a second, the same key is a no: the line goes away until help is due again. The same small sign fills as for shuffling.
+- Doing nothing is a no as well. The line stays as long as the level does, and never gets in the way. When it comes again, the help fits the newest falls.
 - Whoever has taken some can press again for more, also before the line comes back.
 - Not while practicing. In lessons it is the same.
 
@@ -65,17 +67,18 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | R | Y | this level from the start, at once |
 | N, short | D-pad right, short | shuffle: the same map with new pieces. On the title: a new run, asks once |
 | N, held | D-pad right, held | another random map |
-| H | D-pad left | take the help that is offered |
+| H, short | D-pad left, short | yes: take the help that is offered |
+| H, held | D-pad left, held | no: the offer goes away until help is due again |
 | Esc | Start | menu |
-| Tab | | debug mode |
+| Tab | D-pad up | debug mode, to become the edit mode. Up has only its name so far (`build`) |
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |
-| C | D-pad up | practice flag: put it down, move it, or take it away when standing at it |
-| Enter | D-pad left | play as whoever has just joined, while the card is there. It goes by itself |
+| C | | practice flag: put it down, move it, or take it away when standing at it |
+| Enter | D-pad left. Held: no | play as whoever has just joined, while the card is there. It goes by itself |
 | M | | sound off (kept free for the sounds) |
 | Q E or ← →, in the menu | LT RT, or left and right | character before, character after |
 
-The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up practice flag, right shuffle, left yes, to whoever has just joined first and then to help. Down is free.
+The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes, or no when it is held, to whoever has just joined first and then to help. Down does nothing.
 
 ## Meeting somebody new
 
