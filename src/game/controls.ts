@@ -34,7 +34,7 @@ export const CONTROLS = {
   shift: { does: 'Move', keys: ['WASD', 'Arrows'], pad: ['stick', 'dpad'], mode: 'build' },
   place: { does: 'Place', keys: ['Space'], pad: ['ok'], mode: 'build' },
   away: { does: 'Delete', keys: ['X'], pad: ['left'], mode: 'build' },
-  piece: { does: 'Piece', keys: ['Q', 'E'], pad: ['l1', 'r1'], mode: 'build' },
+  piece: { does: 'Select piece', keys: ['Q', 'E'], pad: ['l1', 'r1'], mode: 'build' },
   turn: { does: 'Turn', keys: ['R'], pad: ['right stick'], mode: 'build' },
   undo: { does: 'Undo', keys: ['Z'], pad: ['top'], mode: 'build' },
   done: { does: 'Done', keys: ['Tab'], pad: ['back'], mode: 'build' },

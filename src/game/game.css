@@ -23,7 +23,7 @@ body { height: 100dvh; overflow: hidden; }
 .menu .mode { min-height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .menu .mode .pixel-words, .menu .mode.pixel-words { border-bottom: 3px solid transparent; }
 .menu .mode[aria-pressed=true] { border-bottom: 3px solid var(--gold); }
-.menu canvas.controls { display: block; height: auto; image-rendering: pixelated; background: var(--night); outline: 12px solid var(--night); margin: 12px; }
+.menu canvas.controls { display: block; height: auto; image-rendering: pixelated; background: var(--night); box-sizing: content-box; padding: 12px; }
 /* the game behind it must not make the page wider than a small screen */
 body:has(.menu:not([hidden])) #stage { overflow: hidden; }
 /* the focus is where the gamepad is, also in browsers that only show it after a key press */

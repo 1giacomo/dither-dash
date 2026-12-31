@@ -241,10 +241,10 @@ export function capWord(name: string): string {
   return pad ? padWord(...pad) : KEY_WORDS[name] ?? name;
 }
 
-/** Draw a cap in level pixels. (x, y) is its top left corner, rim included. 'quiet': it is only there because it is there in reality. Returns its width. */
-export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y: number, how: boolean | 'quiet' = false): number {
+/** Draw a cap in level pixels. (x, y) is its top left corner, rim included. 'quiet': it is only there because it is there in reality. 'gold': it stands out among the others. Returns its width. */
+export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y: number, how: boolean | 'quiet' | 'gold' = false): number {
   const { w, h, cells } = capArt(name, how === true);
-  const paints = how === 'quiet' ? ['', COLOR.panel, COLOR.night, COLOR.line, COLOR.night] : ['', how ? COLOR.gold : COLOR.ink, COLOR.dim, COLOR.night, COLOR.line];
+  const paints = how === 'quiet' ? ['', COLOR.panel, COLOR.night, COLOR.line, COLOR.night] : ['', how ? COLOR.gold : COLOR.ink, how === 'gold' ? COLOR.orange : COLOR.dim, COLOR.night, COLOR.line];
   x = Math.round(x); y = Math.round(y);
   for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
     const value = cells[row * w + col]!;
