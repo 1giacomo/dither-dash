@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HEIGHT, WIDTH } from '../../core/constants';
+import { HEIGHT, TILE, WIDTH } from '../../core/constants';
 import type { InputFrame, Level, SimEvent } from '../../core/types';
 import { pack } from '../../generator';
 import { unpack } from '../../generator/tape';
@@ -96,8 +96,10 @@ describe('the story', () => {
   });
   it('tries again by itself after a fall', () => {
     story.press('ok');
-    const { proof } = story.race!.stage.level, right = { ...unpack(proof!)[0]!, left: false, right: true, jump: false, run: true };
-    for (let i = 0; i < 400 && game.status === 'playing'; i++) game.tick(right);
+    const { proof } = story.race!.stage.level, still = { ...unpack(proof!)[0]!, left: false, right: false, jump: false };
+    // over the gap, next to where the ground ends
+    Object.assign(game.world.player, { x: 8.5 * TILE, y: 15 * TILE });
+    for (let i = 0; i < 100 && game.status === 'playing'; i++) game.tick(still);
     expect(game.status).toBe('dead');
     vi.advanceTimersByTime(700);
     expect(game.status).toBe('playing');

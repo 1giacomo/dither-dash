@@ -13,7 +13,7 @@ const keys = (over: Partial<InputFrame> = {}): InputFrame =>
   ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
 const NONE = keys(), JUMP = keys({ jump: true }), RIGHT = keys({ right: true, run: true });
 
-/** First light: ground on the left with its top at row 13, then a gap over the void from column 6 to 25. */
+/** First light: ground on the left with its top at row 13 up to column 2, two rows lower up to column 7, then a gap over the void. */
 const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row), ...extra });
 const world = (...pieces: Piece[]): World => createWorld({
   mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 }, goal: { col: 30, row: 12 },
@@ -163,7 +163,7 @@ describe('jetpack', () => {
   });
   it('burns nothing on the ground or after letting go', () => {
     const w = having(JETPACK);
-    play(w, 25, RIGHT);
+    play(w, 10, RIGHT);
     expect(w.player).toMatchObject({ powerLeft: FUEL, grounded: true });
     play(w, 30, keys({ left: true }));
     play(w, 25, JUMP);
@@ -241,7 +241,7 @@ describe('jetpack', () => {
     expect(climbed).toBeGreaterThan(2);
   });
   it('waits while a leap carries the player from wall to wall', () => {
-    const walls = [at('block.wall', 0, 2, { rows: 11 }), at('block.wall', 6, 2, { rows: 11 })];
+    const walls = [at('block.wall', 0, 2, { rows: 11 }), at('block.wall', 6, 2, { rows: 11 }), at('platform.plain', 3, 13, { cols: 3 })];
     const w = having(JETPACK, ...walls), plain = world(...walls);
     play(plain, 3);
     // up to the right wall, then off it with the key let go: jump alone carries them across

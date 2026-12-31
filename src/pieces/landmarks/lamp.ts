@@ -13,7 +13,7 @@ import { middle, type G } from './parts';
 type State = { t: number };
 
 /** The rocks: middle and top, in tiles from the lamp, from one side over the lighthouse to the other. */
-const ROCKS = [[-8.5, 3], [-10.5, 0.4], [-7.6, -2], [-4, -4.1], [0, -5.6], [4, -4.1], [7.6, -2], [10.5, 0.4], [8.5, 3]] as const;
+const ROCKS = [[-11.5, 3], [-13.4, 0.4], [-10.4, -2], [-6.9, -4], [-3.4, -5.6], [0, -6.4], [3.4, -5.6], [6.9, -4], [10.4, -2], [13.4, 0.4], [11.5, 3]] as const;
 const SIZE = { w: 40, h: 11 };
 const HALF = 0.28;        // rad, half of the beam
 const WARN = 0.6;         // s of flickering before the last glow is gone
@@ -26,7 +26,7 @@ function rock(p: Piece, i: number): Rect {
   const c = middle(pieceRect(p)), [x, y] = ROCKS[order(p, i)]!;
   return { x: c.x + x * TILE - SIZE.w / 2, y: c.y + y * TILE, w: SIZE.w, h: PLANK };
 }
-const count = (p: Piece) => Math.min(ROCKS.length, Math.round(param(p, 'rocks', 9)));
+const count = (p: Piece) => Math.min(ROCKS.length, Math.round(param(p, 'rocks', ROCKS.length)));
 /** Where the first beam points, in rad. Grows clockwise, 0 is to the right. */
 const beam = (p: Piece, t: number) => Math.PI * 0.75 * (turnOf(p) > 0 ? 1 : -1) + (turnOf(p) > 0 ? 0 : Math.PI) + turnOf(p) * (t / lap(p) + param(p, 'phase', 0)) * 2 * Math.PI;
 const towards = (p: Piece, i: number): number => { const [x, y] = ROCKS[order(p, i)]!; return Math.atan2(y + SIZE.h / 2 / TILE, x); };
@@ -47,7 +47,7 @@ export const lamp: PieceDef<State> = {
     { key: 'lap', label: 'Light goes round in', min: 6, max: 24, step: 1, default: 10, unit: 's' },
     { key: 'beams', label: 'Beams', min: 1, max: 3, step: 1, default: 2 },
     { key: 'glow', label: 'A rock glows on for', min: 0.6, max: 3, step: 0.1, default: 1, unit: 's' },
-    { key: 'rocks', label: 'Rocks', min: 1, max: 9, step: 1, default: 9 },
+    { key: 'rocks', label: 'Rocks', min: 1, max: ROCKS.length, step: 1, default: ROCKS.length },
     TURN, PHASE,
   ],
   reach: p => Array.from({ length: count(p) }, (_, i) => rock(p, i)).reduce(around, pieceRect(p)),

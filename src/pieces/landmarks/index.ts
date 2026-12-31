@@ -1,6 +1,5 @@
 import type { PieceDef } from '../../core/types';
 import { balloon } from './balloon';
-import { cake } from './cake';
 import { crane } from './crane';
 import { daybreak } from './daybreak';
 import { glowcap } from './glowcap';
@@ -21,6 +20,6 @@ import { windows } from './window';
 /** One thing for every map that no other map has. Where they are is up to src/maps/layouts.ts. */
 export const LANDMARKS: PieceDef<any>[] = [
   daybreak, scales, sapling, train, balloon, sign,
-  cake, soda, crane, gondola, glowcap, invaders, ring,
+  soda, crane, gondola, glowcap, invaders, ring,
   windows, giant, tide, paternoster, lamp,
 ];

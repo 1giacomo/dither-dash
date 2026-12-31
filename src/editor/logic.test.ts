@@ -48,10 +48,10 @@ const edit = await import('./edit');
 const { concerns, describeChange, pieceProblem, problems, reachesOut, replay, sentence, standable, visibleRect } = await import('./check');
 const { handleAt, handles, hit } = await import('./hit');
 const { History } = await import('./history');
-const { deleteSlot, MOST_SLOTS, parseLevel, parseSeed, readSlots, saveSlot } = await import('./saves');
+const { deleteSlot, MOST_SLOTS, parseLevel, parseSeed, readSlots, saveSlot, writeLevel } = await import('./saves');
 
 const at = (type: string, id: number, col: number, row: number, over: Partial<Piece> = {}): Piece => ({ ...makePiece(type, id, col, row), ...over });
-const level = (...pieces: Piece[]): Level => ({ mapId: 'test', seed: 1, difficulty: 0.5, start: { col: 1, row: 16 }, goal: { col: 30, row: 16 }, pieces });
+const level = (...pieces: Piece[]): Level => ({ mapId: 'test', seed: 1, difficulty: 0.5, start: { col: 1, row: 16 }, goal: { col: COLS - 2, row: 16 }, pieces });
 const first = (l: Level) => l.pieces[0]!;
 const px = (col: number, row: number) => ({ x: col * TILE, y: row * TILE });
 
@@ -160,7 +160,7 @@ describe('what is under the mouse', () => {
   });
   it('can be the start or the goal', () => {
     expect(hit(l, px(1.5, 16.5))).toBe('start');
-    expect(hit(l, px(30.5, 15.5))).toBe('goal');
+    expect(hit(l, px(COLS - 1.5, 15.5))).toBe('goal');
   });
 });
 
@@ -254,6 +254,13 @@ describe('loading', () => {
     expect(parseLevel(JSON.stringify(noted))).toEqual({ level: noted, fixed: 0 });
     for (const proof of ['x', [1], [1, -4], [1, 1e9], [1, null]]) expect(parseLevel(JSON.stringify({ ...level(), proof, teams: [3] }))).toEqual({ level: level(), fixed: 0 });
   });
+  it('knows levels from before the screen grew, and says so', () => {
+    expect(error({ goal: { col: 30, row: 16 } })).toContain('another size of the screen'); // its ground has moved away
+    expect(error({ size: '32x18' })).toContain('another size of the screen');
+    // a new one may start and end in the air, as long as it says that it is a new one
+    const l = { ...level(), goal: { col: 30, row: 4 } };
+    expect(parseLevel(writeLevel(l))).toEqual({ level: l, fixed: 0 });
+  });
   it('says what is wrong', () => {
     expect(parseLevel('')).toHaveProperty('error');
     expect(parseLevel('{"mapId": ')).toHaveProperty('error', expect.stringContaining('not complete JSON'));
@@ -306,6 +313,8 @@ describe('saved levels', () => {
     expect(readSlots(s)).toEqual({ slots: [], unreadable: 1 });
     saveSlot(s, 'Mine', level());
     expect(s.text).toContain('Newer');
+    const old = store(JSON.stringify([{ name: 'Old', level: { ...level(), goal: { col: 30, row: 16 } } }]));
+    expect(readSlots(old)).toEqual({ slots: [], unreadable: 1 });
   });
   it('explains when the browser refuses', () => {
     expect(saveSlot({ getItem: () => null, setItem() { throw new Error('full'); } }, 'x', level())).toContain('did not let me save');

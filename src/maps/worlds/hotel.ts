@@ -2,25 +2,28 @@ import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { drawText } from '../../design/text';
 import { T } from '../../design/theme';
-import { dots, ease, paint, px, slip, stamp, trouble, wrap, type G } from './paint';
+import { along, dots, ease, paint, px, room, slip, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: dark green, wallpaper, pale wallpaper, dark wood, wood, brass, lamplight, plum, dusty blue. */
 type Sky = [string, string, string, string, string, string, string, string, string];
 
 /** Top of the floors, and where the rooms begin and end. The shaft is in between. */
-const FLOORS = [80, 144, 208, 272], ROOMS = [[0, 104], [104, 208], [304, 408], [408, 512]] as const;
+const FLOORS = [48, 112, 176, 240, 304], WIDE = 136, SHAFT = { x: 272, w: 96 };
+/** Two rooms on each side of it. The house goes on next door. */
+const rooms = () => [-2, -1, 0, 1, 2, 3, 4, 5].map(r => ({ r: r & 3, x0: r * WIDE + (r > 1 ? SHAFT.w : 0) }))
+  .filter(({ x0 }) => x0 + WIDE > room.x && x0 < room.x + room.w).map(({ r, x0 }) => ({ r, x0, x1: x0 + WIDE }));
 /** Lamps hang from the ceiling, one per room. */
 const lamp = (x0: number, x1: number, floor: number) => ({ x: Math.round((x0 + x1) / 2 + (noise(x0, floor) - 0.5) * 30), y: floor - 58 });
 
 export function backdrop(g: G): void {
-  const [dark, wall, pale, umber, wood, brass, , plum, blue] = T.sky as readonly string[] as Sky;
-  px(g, dark, 0, 0, 512, 288);
-  FLOORS.forEach((floor, f) => ROOMS.forEach(([x0, x1], r) => {
+  const [dark, wall, pale, umber, wood, , , plum, blue] = T.sky as readonly string[] as Sky;
+  px(g, dark, room.x, room.y, room.w, room.h);
+  FLOORS.forEach((floor, f) => rooms().forEach(({ x0, x1, r }) => {
     const top = floor - 64, paper = [wall, plum, blue, umber][(f * 3 + r) % 4]!, l = lamp(x0, x1, floor);
     // wallpaper in the light of a lamp, a different one in every room
     paint(g, [dark, paper, pale], (x, y) => {
       const lit = 1.05 * ease(74, 12, Math.hypot(x - l.x, (y - l.y - 12) * 1.15));
-      const print = (f + r) % 2 ? x % 12 < 2 : (x % 12) + (y % 12) === 11 || x % 12 === y % 12;
+      const print = (f + r) % 2 ? wrap(x, 12) < 2 : wrap(x, 12) + wrap(y, 12) === 11 || wrap(x, 12) === wrap(y, 12);
       return 0.5 + lit * 0.9 + (print ? 0.25 : 0);
     }, { x: x0, y: top + 6, w: x1 - x0, h: 58 });
     px(g, umber, x0, floor - 13, x1 - x0, 13); // panels
@@ -29,12 +32,10 @@ export function backdrop(g: G): void {
     px(g, dark, x0, top, x1 - x0, 6);
     px(g, umber, x1 - 3, top, 3, 64);
     px(g, dark, l.x, top + 6, 1, l.y - top - 6);
-    FURNITURE[(f * 4 + r * 5) % FURNITURE.length]!(g, x0 + 10, floor, f * 10 + r);
+    FURNITURE[(f * 4 + r * 5) % FURNITURE.length]!(g, x0 + 26, floor, f * 10 + r);
   }));
-  // the attic
-  for (let x = 0; x < 512; x += 32) px(g, umber, x, 0, 3, 16);
-  px(g, umber, 0, 12, 512, 4);
-  drawText(g, 'GRAND HOTEL', 256, 4, brass, 1, 'center');
+  for (const i of along(32)) px(g, umber, i * 32, room.y, 3, Math.max(0, -20 - room.y)); // the attic
+  px(g, umber, room.x, -20, room.w, 4);
 }
 
 type Draw = (g: G, x: number, floor: number, seed: number) => void;
@@ -88,15 +89,15 @@ const GHOST = ['..www..', '.wwwww.', '.wkwkw.', '.wwwww.', '.wwwww.', '.w.w.w.']
 export function scene(g: G, { time, calm }: View): void {
   const [dark, , , , , brass, light, , blue] = T.sky as readonly string[] as Sky;
   const t = calm ? 0 : time;
-  FLOORS.forEach((floor, f) => ROOMS.forEach(([x0, x1], r) => {
+  FLOORS.forEach((floor, f) => rooms().forEach(({ x0, x1, r }) => {
     const { x, y } = lamp(x0, x1, floor), off = !calm && f === 1 && r === 2 && noise(Math.floor(t * 9), 4) > 0.6;
     px(g, brass, x - 5, y, 11, 2);
     px(g, brass, x - 3, y - 2, 7, 2);
     px(g, off ? dark : light, x - 3, y + 2, 7, 3);
     if (!off) for (let i = 1; i < 4; i++) dots(g, light, 0.16 - i * 0.03, x - 6 - i * 5, y + 5 + (i - 1) * 8, 13 + i * 10, 8);
   }));
-  const walk = wrap(t * 11, 1300), f = Math.floor(walk / 325), x = walk % 325;
-  if (x < 96) stamp(g, GHOST, (f % 2 ? 306 : 4) + x, FLOORS[f]! - 36 + Math.sin(t * 3) * 2, { w: blue, k: dark }, 2);
+  const walk = wrap(t * 11, 1625), f = Math.floor(walk / 325), x = walk % 325;
+  if (x < 116) stamp(g, GHOST, (f % 2 ? 372 : 4) + x, FLOORS[f]! - 36 + Math.sin(t * 3) * 2, { w: blue, k: dark }, 2);
   const bad = calm ? null : trouble(t, 6.5, 0.4, 2);
-  if (bad !== null) for (let i = 0; i < 4; i++) slip(g, i % 2 ? 304 : 0, 20 + Math.floor(noise(bad, i) * 230), 208, 3, (noise(bad, i + 5) - 0.5) * 30);
+  if (bad !== null) for (let i = 0; i < 4; i++) slip(g, i % 2 ? 368 : 0, 10 + Math.floor(noise(bad, i) * 280), 272, 3, (noise(bad, i + 5) - 0.5) * 30);
 }

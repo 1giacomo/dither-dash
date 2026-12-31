@@ -7,7 +7,7 @@ import { isPractice, momentOf, Practice, type Stage } from './practice';
 
 const keys = (over: Partial<InputFrame> = {}): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
 const at = (type: string, col: number, row: number, extra: Partial<Piece> = {}): Piece => ({ ...makePiece(type, 1, col, row), ...extra });
-/** First light: ground on the left with its top at row 13, up to column 5. */
+/** First light: ground on the left with its top at row 13, up to column 2. */
 const level = (...pieces: Piece[]): Level => ({
   mapId: 'first-light', seed: 1, difficulty: 0.5, start: { col: 1, row: 12 }, goal: { col: 30, row: 12 }, pieces: pieces.map((p, i) => ({ ...p, id: i + 1 })),
 });
@@ -53,7 +53,7 @@ const game = (...pieces: Piece[]): Mini => { const g = new Mini(level(...pieces)
 describe('the practice flag', () => {
   it('stands where the player stood, and a restart leads there, again and again', () => {
     const g = game(at('hazard.sawtrack', 12, 8));
-    g.play(20, keys({ right: true }));
+    g.play(8, keys({ right: true }));
     const x = g.world.player.x, saw = JSON.stringify(g.world.pieces[0]!.state);
     expect(pressFlag(g)).toBe('Practice flag');
     expect(g.practising, 'this run began at the start').toBe(false);
@@ -67,7 +67,7 @@ describe('the practice flag', () => {
   });
   it('is taken away with the same key, and a run that began there starts over', () => {
     const g = game();
-    g.play(20, keys({ right: true }));
+    g.play(8, keys({ right: true }));
     pressFlag(g);
     g.restart();
     expect(pressFlag(g)).toBe('Now for real');
@@ -76,7 +76,7 @@ describe('the practice flag', () => {
   });
   it('taken away without having been used, it costs nothing', () => {
     const g = game();
-    g.play(20, keys({ right: true }));
+    g.play(8, keys({ right: true }));
     const { x } = g.world.player;
     pressFlag(g);
     expect(pressFlag(g)).toBe('Flag taken away');
@@ -135,7 +135,7 @@ describe('the practice flag', () => {
   });
   it('changes nothing about the run it was put down in', () => {
     const g = game(at('hazard.sawtrack', 12, 8)), plain = game(at('hazard.sawtrack', 12, 8));
-    g.play(20, keys({ right: true })); plain.play(20, keys({ right: true }));
+    g.play(8, keys({ right: true })); plain.play(8, keys({ right: true }));
     pressFlag(g);
     g.play(30, keys({ right: true })); plain.play(30, keys({ right: true }));
     expect(g.world.player).toEqual(plain.world.player);

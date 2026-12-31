@@ -20,7 +20,7 @@ A map has a theme: sky, ground, material. While drawing, read it from `T`:
 
 | Color | Use |
 |---|---|
-| `T.sky` | The backdrop. May be bright. Keep it calm: the level has to stand out. |
+| `T.sky` | The backdrop. May be bright. Keep it calm: the level has to stand out. It goes on around the level, to the edge of the window: see `src/maps/worlds/paint.ts` for painting all the way across. |
 | `T.edge` | 2 px on top of everything you can stand on, and nowhere else. |
 | `T.light`, `T.mid`, `T.dark`, `T.deep` | The body below it, from lit to shadow. |
 | `T.line` | Tracks, chains, wires. |

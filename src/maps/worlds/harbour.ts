@@ -1,30 +1,30 @@
 import type { View } from '../../core/types';
 import { noise } from '../../design/glitch';
 import { T } from '../../design/theme';
-import { dots, ease, paint, px, slip, soft, stamp, trouble, wrap, type G } from './paint';
+import { band, dots, down, ease, paint, pass, px, room, slip, soft, stamp, trouble, wrap, type G } from './paint';
 
 /** T.sky: morning blue, pale blue, cream, far sea, wet sand, dry sand, dark wood, white, terracotta. */
 type Sky = [string, string, string, string, string, string, string, string, string];
-const HORIZON = 146, LIGHT = { x: 452, y: 34 };
+const HORIZON = 146, LIGHT = { x: 402, y: 34 };
 
 export function backdrop(g: G): void {
   const [blue, pale, cream, sea, wet, sand, wood, white, clay] = T.sky as readonly string[] as Sky;
   paint(g, [blue, pale, cream], (_, y) => 2 * ease(-30, HORIZON, y));
-  paint(g, [null, white], (x, y) => 0.95 * ease(0.52, 0.8, soft(x / 34, y / 9 + 3) * ease(6, 40, y) * ease(120, 70, y) * 1.25), { x: 0, y: 0, w: 512, h: 124 });
+  paint(g, [null, white], (x, y) => 0.95 * ease(0.52, 0.8, soft(x / 34, y / 9 + 3) * ease(6, 40, y) * ease(120, 70, y) * 1.25), band(room.y, 124 - room.y));
   // the sea never leaves for good: it waits out there
-  paint(g, [sea, pale], (x, y) => (Math.sin(x / 3 + noise(0, y) * 40) > 0.75 - (y - HORIZON) / 70 ? 0.6 : 0.05), { x: 0, y: HORIZON, w: 512, h: 34 });
+  paint(g, [sea, pale], (x, y) => (Math.sin(x / 3 + noise(0, y) * 40) > 0.75 - (y - HORIZON) / 70 ? 0.6 : 0.05), band(HORIZON, 34));
   // the harbour floor: sand, wet between the ripples
   paint(g, [sand, wet, wood], (x, y) => {
     const far = (y - HORIZON - 24) / 86;
     if (y < HORIZON + 24 + soft(x / 40, 2) * 8) return null;
     return 0.25 + far * 0.6 + (Math.sin(y * (1.5 - far) + soft(x / 26, y / 20) * 5) > 0.5 ? 0.45 : 0);
-  }, { x: 0, y: HORIZON + 20, w: 512, h: 96 });
+  }, down(HORIZON + 20));
   lighthouse(g, white, clay, wood);
   wreck(g, wood, wet);
   // posts below the pier and the landing stage
-  for (const [x, top] of [[418, 100], [452, 100], [486, 100], [244, 100], [276, 100]] as const) {
-    px(g, wood, x, top, 6, 158);
-    dots(g, wet, 0.5, x, top, 2, 158);
+  for (const [x, top] of [[440, 100], [488, 100], [518, 52], [564, 52], [212, 100], [262, 100]] as const) {
+    px(g, wood, x, top, 6, 258 - top);
+    dots(g, wet, 0.5, x, top, 2, 258 - top);
     px(g, wood, x - 2, top + 2, 10, 3);
     dots(g, sea, 0.5, x, 148, 6, 100);
   }
@@ -64,13 +64,13 @@ export function scene(g: G, { time, calm }: View): void {
   const t = calm ? 0 : time;
   if (calm || wrap(t, 3) < 1.4) { px(g, cream, LIGHT.x - 4, LIGHT.y + 2, 8, 8); dots(g, white, 0.35, LIGHT.x - 14, LIGHT.y - 2, 28, 15); }
   for (let i = 0; i < 4; i++) {
-    const x = wrap(noise(i, 3) * 560 + t * (9 + i * 4), 560) - 24, y = 34 + i * 17 + Math.sin(t * 0.7 + i * 2) * 7;
+    const x = pass(noise(i, 3) * 800 + t * (9 + i * 4), 24), y = 34 + i * 17 + Math.sin(t * 0.7 + i * 2) * 7;
     stamp(g, GULL[Math.floor(t * 3 + i) % 2]!, x, y, { w: white }, i % 2 ? 1 : 2);
   }
-  for (let i = 0; i < 4; i++) {
-    const walk = Math.sin(t * (0.5 + noise(i, 12) * 0.4) + i * 2), x = 100 + i * 92 + walk * 26;
+  for (let i = 0; i < 6; i++) {
+    const walk = Math.sin(t * (0.5 + noise(i, 12) * 0.4) + i * 2), x = 8 + i * 92 + walk * 26;
     stamp(g, CRAB[Math.floor(t * 5 + i) % 2]!, x, 236 + (i % 3) * 4, { c: clay, k: wood });
   }
   const bad = calm ? null : trouble(t, 7, 0.4, 3);
-  if (bad !== null) for (let i = 0; i < 5; i++) slip(g, 0, HORIZON - 10 + Math.floor(noise(bad, i) * 60), 512, 3, (noise(bad, i + 6) - 0.5) * 40);
+  if (bad !== null) for (let i = 0; i < 5; i++) slip(g, room.x, HORIZON - 10 + Math.floor(noise(bad, i) * 60), room.w, 3, (noise(bad, i + 6) - 0.5) * 40);
 }

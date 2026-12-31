@@ -1,4 +1,4 @@
-import { STEP } from '../core/constants';
+import { HEIGHT, STEP, WIDTH } from '../core/constants';
 import { randomSeed } from '../core/rng';
 import type { Level, Piece, PlayerState, Vec, World } from '../core/types';
 import type { GameApi } from '../game/api';
@@ -148,7 +148,7 @@ export class Editor {
   }
   /** Without a mouse: near the middle, where nothing is in the way. */
   addSomewhere(type: string): void {
-    const { level, id } = edit.placed(this.level, type, { x: 256, y: 128 }), piece = pieceById(level, id)!;
+    const { level, id } = edit.placed(this.level, type, { x: WIDTH / 2, y: HEIGHT / 2 }), piece = pieceById(level, id)!;
     const spot = edit.freeSpot(this.level, piece, piece);
     if (this.edit(edit.moved(level, id, spot.col, spot.row))) this.select(id);
   }

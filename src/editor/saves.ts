@@ -1,7 +1,7 @@
 import { COLS, ROWS } from '../core/constants';
 import { inGrid } from '../core/geometry';
 import type { Level, Piece, Rot, Tile } from '../core/types';
-import { MAPS } from '../maps';
+import { baseAt, MAPS } from '../maps';
 import { hasPiece, pieceDef } from '../pieces';
 import { isRetired } from '../pieces/retired';
 import { clamp, fitParam, fitSize } from './edit';
@@ -31,6 +31,18 @@ function tile(v: unknown, what: string): Tile {
     throw new Bad(`${what} needs a "col" from 0 to ${COLS - 1} and a "row" from 0 to ${ROWS - 1}, but it is ${quote(v)}.`);
   }
   return { col: v.col as number, row: v.row as number };
+}
+
+/** Levels are written down together with the size of the screen they were made for. */
+const SIZE = `${COLS}x${ROWS}`;
+export const writeLevel = (level: Level): string => JSON.stringify(sized(level));
+const sized = (level: Level) => ({ size: SIZE, ...level });
+
+/** Older levels don't say their size: the ground below their start or goal has moved away since. */
+function fits(data: Data, start: Tile, goal: Tile): boolean {
+  if (data.size !== undefined) return data.size === SIZE;
+  const map = MAPS.find(m => m.id === data.mapId)!;
+  return [start, goal].every(t => '#='.includes(baseAt(map, t.col, t.row + 1)));
 }
 
 /** Ticks a saved run may take: a minute and a half. */
@@ -93,11 +105,13 @@ export function readLevel(data: unknown): Parsed {
     const { difficulty = 0.2 } = data;
     if (typeof difficulty !== 'number' || !Number.isFinite(difficulty)) throw new Bad(`"difficulty" should be a number from 0 to 1, but it is ${quote(difficulty)}.`);
     if (difficulty !== clamp(difficulty, 0, 1)) fixed++;
+    const start = tile(data.start, '"start"'), goal = tile(data.goal, '"goal"');
+    if (!fits(data, start, goal)) throw new Bad(`This level was made for another size of the screen. It has ${COLS} × ${ROWS} tiles now, and the maps were drawn anew for it.`);
     const level: Level = {
       mapId: data.mapId,
       seed: whole(data.seed ?? 0, '"seed"', 0, 0xffffffff),
       difficulty: clamp(difficulty, 0, 1),
-      start: tile(data.start, '"start"'), goal: tile(data.goal, '"goal"'),
+      start, goal,
       pieces: data.pieces.filter(p => !(isData(p) && isRetired(p.type))).map(piece),
       ...engineNotes(data),
     };
@@ -155,7 +169,7 @@ export function saveSlot(store: Store, name: string, level: Level): string | nul
   if (!clean) return 'Give the level a name first.';
   const others = stored(store).filter(e => nameOf(e) !== clean);
   if (others.length >= MOST_SLOTS) return `All ${MOST_SLOTS} places are taken. Delete a saved level first.`;
-  return write(store, [{ name: clean, level }, ...others]);
+  return write(store, [{ name: clean, level: sized(level) }, ...others]);
 }
 export const deleteSlot = (store: Store, name: string): string | null =>
   write(store, stored(store).filter(e => nameOf(e) !== name));
