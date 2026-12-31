@@ -89,9 +89,12 @@ export class Build {
   // ── Begin and end ───────────────────────────────────────────────────────
   toggle(): void { if (this.open) this.close(); else this.show(); }
   show(): void {
-    if (this.open || !this.o.begin()) return;
+    if (this.open) return;
+    // it may still stand still from the last time. That is no reason not to open again
+    const { waiting } = this;
+    if (waiting) this.game.paused = this.waiting = false;
+    if (!this.o.begin()) { if (waiting) this.game.paused = this.waiting = true; return; }
     const { x, y } = this.game.world.player, falls = this.o.falls();
-    this.waiting = false;
     this.game.paused = true;
     this.before = this.game.level;
     this.enter('ideas');

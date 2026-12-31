@@ -155,6 +155,13 @@ describe('ideas', () => {
     ideas.pick(1);
     expect(ideas.idea).toBe(ideas.list[0]);
   });
+  it('a card names every piece it stands for', () => {
+    const piece = (type: string) => makePiece(type, 1, 3, 3), [platform, pad, saw] = [piece('platform.plain'), piece('gadget.trampoline'), piece('hazard.saw')];
+    expect(words({ added: [platform, pad], removed: [] })).toEqual(['Add', 'Platform and Trampoline']);
+    expect(words({ added: [platform, platform], removed: [] })).toEqual(['Add', '2 x Platform']);
+    expect(words({ added: [platform, pad, saw], removed: [] })).toEqual(['Add', 'Platform and 2 more']);
+    expect(words({ added: [platform, pad], removed: [saw] })).toEqual(['Swap', 'Saw for Platform and 1 more']);
+  });
   it('without any idea there is still building', async () => {
     const ideas = new Ideas(async () => { throw new Error('no'); });
     await ideas.ask(level(), []);
@@ -282,6 +289,19 @@ describe('building in the middle of a run', () => {
     expect(game.level.pieces.at(-1)!.col).toBe(30);
     build.down({ x: 500, y: 60 }, true);
     expect(game.level.pieces).toHaveLength(n);
+  });
+  it('opens again while the world still waits for the player', () => {
+    const game = site();
+    let allowed = true;
+    // like the real game: whoever has paused it does not want to be disturbed
+    const build = new Build(game, { shelf: () => [], begin: () => allowed && !game.paused, idea: () => new Promise(() => {}), falls: () => [], onDone: () => {}, announce: () => {} });
+    build.show(); build.close();
+    build.show();
+    expect([build.open, build.resting, game.paused]).toEqual([true, false, true]);
+    build.close();
+    allowed = false;
+    build.show();
+    expect([build.open, build.resting, game.paused]).toEqual([false, true, true]);
   });
   it('another level or a menu ends it at once, also while the world still waits', async () => {
     const { game, build } = await start();

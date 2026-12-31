@@ -62,6 +62,13 @@ export class Ideas {
 
 /** An idea in two short lines. */
 export function words({ added, removed }: Pick<Idea, 'added' | 'removed'>): [what: string, piece: string] {
-  const name = (list: Piece[]) => pieceDef(list[0]!.type).name;
-  return added.length && removed.length ? ['Swap', `${name(removed)} for ${name(added)}`] : added.length ? ['Add', name(added)] : ['Take away', name(removed)];
+  // the whole truth, but a card is not wide
+  const name = (list: Piece[], short = false) => {
+    const all = list.map(p => pieceDef(p.type).name), rest = all.length - 1;
+    if (!rest) return all[0]!;
+    if (all.every(n => n === all[0])) return `${all.length} x ${all[0]}`;
+    return `${all[0]} and ${rest === 1 && !short ? all[1] : `${rest} more`}`;
+  };
+  if (added.length && removed.length) return ['Swap', `${name(removed, true)} for ${name(added, true)}`];
+  return added.length ? ['Add', name(added)] : ['Take away', name(removed)];
 }
