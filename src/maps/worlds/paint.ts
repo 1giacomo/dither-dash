@@ -49,7 +49,7 @@ interface World { backdrop(g: G): void; scene(g: G, view: View): void }
  * part of it that `g` shows, in pixels of the level: more than the level when
  * the scenery goes on around it.
  */
-export function placed(world: World, dx = 64, dy = 32): Required<Pick<MapDef, 'backdrop' | 'scene'>> {
+export function placed(world: World, dx = 128, dy = 96): Required<Pick<MapDef, 'backdrop' | 'scene'>> {
   const within = (g: G, area: Rect, draw: () => void): void => {
     const before = room;
     room = { ...area, x: area.x - dx, y: area.y - dy };

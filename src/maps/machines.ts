@@ -5,14 +5,15 @@ import { proceed } from '../generator/solve';
 import { faults } from '../generator/testing';
 import { calmStart } from '../generator/trouble';
 import { landmarksOf, occupied, pieceDef } from '../pieces';
-import { MAPS } from '.';
+import { allShapes, mapById, MAPS } from '.';
+import { explore } from './climber';
 
 const bare = (map: MapDef, start: Tile, goal: Tile, short = false): Level => ({ mapId: map.id, seed: 1, difficulty: 0.5, start, goal, pieces: landmarksOf(map, short) });
 /** What the map brought along, without the numbers, which are dealt out anew for every level. */
 const own = (level: Level) => level.pieces.filter(p => pieceDef(p.type).home).map(({ id: _, ...rest }) => JSON.stringify(rest)).sort();
 
-/** Checks what every map brings along. Split over a few test files, so that they run side by side. */
-export const checkMachines = (part: number, of: number): void => MAPS.filter((_, i) => i % of === part).forEach(map => describe(`the machine on ${map.name}`, () => {
+/** What has to be true for every way a map can be laid out. */
+function works(map: MapDef): void {
   it('fits: on the screen, clear of the ground and of every start and goal, and harmless to begin with', () => {
     for (const start of map.starts) for (const goal of map.goals) {
       for (const short of [false, true]) {
@@ -36,6 +37,11 @@ export const checkMachines = (part: number, of: number): void => MAPS.filter((_,
     });
     expect(gets).toBe(true);
   });
+}
+
+/** Checks what every map brings along. Split over a few test files, so that they run side by side. */
+export const checkMachines = (part: number, of: number): void => MAPS.filter((_, i) => i % of === part).forEach(map => describe(`the machine on ${map.name}`, () => {
+  works(map);
   it('stays when a level gets easier, also where somebody died in it', () => {
     const level = generate({ map, seed: 3, difficulty: 0.4 }), wanted = own(level);
     const deaths = level.pieces.filter(p => pieceDef(p.type).home).flatMap(p => occupied(p)).map(o => ({ x: o.x + o.w / 2, y: o.y + 4 }));
@@ -46,15 +52,31 @@ export const checkMachines = (part: number, of: number): void => MAPS.filter((_,
     expect(own(evolve(broken, 'easier', 5))).toEqual(wanted);
   });
   it('is part of every level: new ones, harder ones and easier ones', () => {
-    const [full, short] = [false, true].map(s => own(bare(map, map.starts[0]!, map.goals[0]!, s)));
-    expect(full!.length).toBeGreaterThan(0);
-    for (const difficulty of [0.1, 0.8]) expect([full, short]).toContainEqual(own(generate({ map, seed: 7, difficulty })));
+    const either = (level: Level) => { const m = mapById(level.mapId); return [false, true].map(s => own(bare(m, m.starts[0]!, m.goals[0]!, s))); };
+    for (const difficulty of [0.1, 0.8]) { const level = generate({ map, seed: 7, difficulty }); expect(either(level)).toContainEqual(own(level)); }
     const level = generate({ map, seed: 3, difficulty: 0.4 }), wanted = own(level);
-    expect([full, short]).toContainEqual(wanted);
+    expect(wanted.length).toBeGreaterThan(0);
+    expect(either(level)).toContainEqual(wanted);
     for (const how of ['harder', 'easier'] as const) {
       const next = evolve(level, how, 2);
       expect(own(next), how).toEqual(wanted);
       expect(faults(next), how).toEqual([]);
+    }
+  });
+}));
+
+/** The other shapes of the maps that are made of parts: each of them has to be as good as a map drawn by hand. */
+export const checkShapes = (id: string): void => allShapes(mapById(id)).slice(1).forEach(map => describe(map.id, () => {
+  works(map);
+  it('is beaten without the engine by nobody, not even by climbing', () => {
+    for (const s of map.starts) expect([...explore(map, s)], `goals reached from ${s.col},${s.row}`).toEqual([]);
+  });
+  it('makes good levels', () => {
+    for (const difficulty of [0.2, 0.7]) {
+      const level = generate({ map, seed: 5, difficulty });
+      expect(level.mapId).toBe(map.id);
+      expect(faults(level)).toEqual([]);
+      expect(solve(level).solved).toBe(true);
     }
   });
 }));

@@ -1,8 +1,6 @@
 body { height: 100dvh; overflow: hidden; }
-#stage { position: relative; width: 100%; height: 100dvh; display: grid; place-items: center; overflow: hidden; }
-#stage canvas { position: relative; display: block; image-rendering: pixelated; }
-/* The map goes on around the level. */
-#stage canvas.around { position: absolute; pointer-events: none; }
+#stage { width: 100%; height: 100dvh; overflow: hidden; }
+#stage canvas { display: block; }
 #stage canvas:focus-visible { outline: 0; }
 #editor { position: fixed; inset: 0 0 auto auto; }
 

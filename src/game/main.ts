@@ -4,6 +4,7 @@ import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
+import { worldOf } from '../maps';
 import { lessonOf } from '../maps/lessons';
 import { mountMapSelect } from '../maps/select';
 import { together } from '../motion/controls';
@@ -100,7 +101,7 @@ const playMode = (id: ModeId): boolean => {
   if (next !== mode) {
     mode.leave(); mode = next; mode.enter();
     // Infinite goes on where it was, unless another world was chosen meanwhile
-    if (mode === start) mapChanged = flow.mapId !== null && flow.mapId !== game.level.mapId;
+    if (mode === start) mapChanged = flow.mapId !== null && flow.mapId !== worldOf(game.level.mapId);
   }
   visitors();
   save({ mode: id });
@@ -121,9 +122,9 @@ const begin = async () => {
   if (!menu.open) game.paused = mode.still ?? false;
 };
 /** The world in the middle of the menu is not the one of this level. */
-const elsewhere = () => flow.mapId !== null && flow.mapId !== game.level.mapId;
+const elsewhere = () => flow.mapId !== null && flow.mapId !== worldOf(game.level.mapId);
 const menu = new Menu($('#menu'), {
-  game: canvas,
+  dim: amount => { game.dim = amount; },
   people: () => ({ mine: roster.mine(), all: roster.all.length }),
   character: () => game.character,
   characters: (root, onPick) => mountCharacterSelect(root, {

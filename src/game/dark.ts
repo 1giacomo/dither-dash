@@ -3,6 +3,7 @@ import { goalRect, pieceRect } from '../core/geometry';
 import type { Rect, View, World } from '../core/types';
 import { bayer } from '../design/dither';
 import { COLOR, rgb } from '../design/palette';
+import { DEEPEST } from './size';
 
 /** px of light around the player, and around what glows by itself. */
 const LAMP = 46, GLOW = 11, FLAG = 18;
@@ -33,7 +34,7 @@ export function lights(world: World, view: View): Light[] {
 export const darkness = (since: number): number => Math.max(0, Math.min(1, (since - LIT) / CLOSING));
 
 /** For each pixel of the level how much light it gets: 0 = none, EDGE.length = all. */
-const lit = new Uint8Array(WIDTH * HEIGHT);
+const lit = new Uint8Array(WIDTH * (HEIGHT + DEEPEST));
 export function shine(list: readonly Light[], wider = 0): Uint8Array {
   lit.fill(0);
   // from the outside in, so that the brighter light wins where two meet
@@ -43,7 +44,7 @@ export function shine(list: readonly Light[], wider = 0): Uint8Array {
 /** Everything within `reach` of a box, in rows of whole pixels. */
 function hole(b: Rect, reach: number, step: number): void {
   const x = Math.round(b.x), y = Math.round(b.y), w = Math.round(b.w), h = Math.round(b.h);
-  for (let row = Math.max(0, y - reach); row < Math.min(HEIGHT, y + h + reach); row++) {
+  for (let row = Math.max(0, y - reach); row < Math.min(HEIGHT + DEEPEST, y + h + reach); row++) {
     const dy = row < y ? y - row : row >= y + h ? row - y - h + 1 : 0, dx = Math.floor(Math.sqrt(reach * reach - dy * dy));
     const from = Math.max(0, x - dx), to = Math.min(WIDTH, x + w + dx);
     if (from < to) lit.fill(step, row * WIDTH + from, row * WIDTH + to);
@@ -60,17 +61,18 @@ let mask: { g: CanvasRenderingContext2D; picture: ImageData; pixels: Uint32Array
  * the same as with the light on.
  */
 export function drawDark(g: CanvasRenderingContext2D, world: World, view: View, since: number): void {
+  const { bottom = HEIGHT } = view;
   const dark = view.calm ? Math.floor(darkness(since)) : darkness(since);
   if (dark <= 0) return;
-  if (!mask) {
+  if (mask?.g.canvas.height !== bottom) {
     const canvas = document.createElement('canvas');
-    canvas.width = WIDTH; canvas.height = HEIGHT;
-    const own = canvas.getContext('2d')!, picture = own.createImageData(WIDTH, HEIGHT), pixels = new Uint32Array(picture.data.buffer);
+    canvas.width = WIDTH; canvas.height = bottom;
+    const own = canvas.getContext('2d')!, picture = own.createImageData(WIDTH, bottom), pixels = new Uint32Array(picture.data.buffer);
     picture.data.set([...rgb(COLOR.night), 255]);
     mask = { g: own, picture, pixels, night: pixels[0]! };
   }
   const { pixels, night } = mask, light = shine(lights(world, view), Math.round((1 - dark) ** 2 * WIDTH));
-  for (let y = 0, i = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++, i++) pixels[i] = DITHER[light[i]!]![(y & 7) * 8 + (x & 7)] ? night : 0;
+  for (let y = 0, i = 0; y < bottom; y++) for (let x = 0; x < WIDTH; x++, i++) pixels[i] = DITHER[light[i]!]![(y & 7) * 8 + (x & 7)] ? night : 0;
   mask.g.putImageData(mask.picture, 0, 0);
   g.drawImage(mask.g.canvas, 0, 0);
 }

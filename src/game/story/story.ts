@@ -248,7 +248,7 @@ export class Story {
   click(x: number, y: number): void {
     if (this.race) { if (this.race.result && this.o.game.time - this.won > READ) this.goOn(); return; }
     if (onLeaf(x, y)) { if (this.onToday) this.choose(); else this.press('up'); return; }
-    const place = placeAt(this.journey, this.camera, x, y), i = place < 0 ? dotAt(this.journey, x, y) : place;
+    const place = this.placeAt(x, y), i = place < 0 ? this.dotAt(x, y) : place;
     if (i < 0) return;
     if (place >= 0 && i === this.walker.goal && !this.onToday) { this.choose(); return; }
     this.goTo(i);
@@ -256,8 +256,10 @@ export class Story {
   }
   /** Is there something to click? */
   over(x: number, y: number): boolean {
-    return this.race ? !!this.race.result : onLeaf(x, y) || placeAt(this.journey, this.camera, x, y) >= 0 || dotAt(this.journey, x, y) >= 0;
+    return this.race ? !!this.race.result : onLeaf(x, y) || this.placeAt(x, y) >= 0 || this.dotAt(x, y) >= 0;
   }
+  private placeAt(x: number, y: number): number { return placeAt(this.journey, this.camera, x, y, this.o.game.bottom); }
+  private dotAt(x: number, y: number): number { return dotAt(this.journey, x, y, this.o.game.bottom); }
 
   private say(): void {
     if (this.onToday) { this.o.announce('The level of the day'); return; }
@@ -279,7 +281,7 @@ export class Story {
   private draw(g: CanvasRenderingContext2D, view: View): void {
     const { game, progress, records, hints } = this.o, { race } = this;
     this.calm = view.calm;
-    if (!race) { if (game.mode === 'play') this.drawTheBoard(g); return; }
+    if (!race) { if (game.mode === 'play') this.drawTheBoard(g, view); return; }
     this.effects.draw(g, view);
     if (game.mode !== 'play') return;
     const { tick, player } = game.world;
@@ -288,7 +290,7 @@ export class Story {
     if (race.result) drawResult(g, race, records.best(race.stage), game.time - this.won, view, (x, y) => hints.won(g, x, y));
   }
 
-  private drawTheBoard(g: CanvasRenderingContext2D): void {
+  private drawTheBoard(g: CanvasRenderingContext2D, { bottom }: View): void {
     if (!this.journey.places.length) return;
     // the game stands still in the meantime, so the board has a clock of its own
     const now = performance.now() / 1000, passed = this.last ? Math.min(0.1, now - this.last) : 0;
@@ -301,6 +303,6 @@ export class Story {
       journey: this.journey, walker: this.walker, states: this.states, camera: this.camera, character: game.character, onToday: this.onToday,
       today: { day, month, stage, building: this.wanted === this.today.id, run: stage && progress.run(stage), best: stage ? records.best(stage) : { who: '', ticks: 0 } },
       keys: (x, y) => hints.board(g, x, y),
-    }, { time: now, calm: this.calm });
+    }, { time: now, calm: this.calm, bottom });
   }
 }

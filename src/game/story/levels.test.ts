@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { replay } from '../../generator';
 import { unpack } from '../../generator/tape';
 import { faults } from '../../generator/testing';
+import { worldOf } from '../../maps';
 import { JOURNEY, LEVELS, WORLDS } from './journey';
 
 describe('the levels of the story', () => {
@@ -16,7 +17,7 @@ describe('the levels of the story', () => {
     it('is a world on the way, with its levels in order', () => {
       expect(WORLDS).toContain(mapId);
       expect(stages.length).toBeLessThanOrEqual(LEVELS);
-      stages.forEach((s, i) => { expect(s.id).toBe(`${mapId}-${i + 1}`); expect(s.level.mapId).toBe(mapId); });
+      stages.forEach((s, i) => { expect(s.id).toBe(`${mapId}-${i + 1}`); expect(worldOf(s.level.mapId)).toBe(mapId); });
     });
     for (const { id, name, level } of stages) it(`${id}, ${name}: can still be beaten with its proof`, () => {
       // when this fails: `node tools/story.mjs check`, then `renew`, see docs/story.md

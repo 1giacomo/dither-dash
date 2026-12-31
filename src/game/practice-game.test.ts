@@ -8,7 +8,7 @@ import { Practice } from './practice';
 import { forgetPrizes, prizeCount } from './prizes';
 import { nextRun } from './run';
 
-vi.mock('./around', () => ({ Around: class { fit() {} draw() {} } }));
+vi.mock('./screen', () => ({ Screen: class {} }));
 
 /** The real game, the real mode and the flag together. Only the browser is missing. */
 const level = (): Level => ({

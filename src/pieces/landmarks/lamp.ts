@@ -13,7 +13,10 @@ import { middle, type G } from './parts';
 type State = { t: number };
 
 /** The rocks: middle and top, in tiles from the lamp, from one side over the lighthouse to the other. */
-const ROCKS = [[-11.5, 3], [-13.4, 0.4], [-10.4, -2], [-6.9, -4], [-3.4, -5.6], [0, -6.4], [3.4, -5.6], [6.9, -4], [10.4, -2], [13.4, 0.4], [11.5, 3]] as const;
+const ROCKS = [
+  [-14, 4], [-16.2, 1.4], [-13.2, -1.2], [-9.9, -3.4], [-6.6, -5.2], [-3.3, -6.6], [0, -7.3],
+  [3.3, -6.6], [6.6, -5.2], [9.9, -3.4], [13.2, -1.2], [16.2, 1.4], [14, 4],
+] as const;
 const SIZE = { w: 40, h: 11 };
 const HALF = 0.28;        // rad, half of the beam
 const WARN = 0.6;         // s of flickering before the last glow is gone
@@ -63,8 +66,8 @@ export const lamp: PieceDef<State> = {
     const r = pieceRect(piece), c = middle(r);
     for (let k = 0; k < beams(piece); k++) {
       const a = beam(piece, s.t) + (k * 2 * Math.PI) / beams(piece);
-      wedge(g, c, a, HALF, 0.16);
-      wedge(g, c, a, HALF * 0.6, 0.22);
+      wedge(g, c, a, HALF, 0.16, view.bottom);
+      wedge(g, c, a, HALF * 0.6, 0.22, view.bottom);
     }
     for (let i = 0; i < count(piece); i++) {
       const left = glow(piece, s.t, i);
@@ -77,9 +80,9 @@ export const lamp: PieceDef<State> = {
 const LIGHT = ['#fff6cf', '#f2dc8a', '#c9a24a'] as const;
 
 /** Everything between two directions, row by row. */
-function wedge(g: G, c: Vec, a: number, half: number, amount: number): void {
+function wedge(g: G, c: Vec, a: number, half: number, amount: number, bottom = HEIGHT): void {
   const [ax, ay, bx, by] = [Math.cos(a - half), Math.sin(a - half), Math.cos(a + half), Math.sin(a + half)];
-  for (let y = 0; y < HEIGHT; y += 4) {
+  for (let y = 0; y < bottom; y += 4) {
     const dy = y + 2 - c.y;
     let lo = -c.x, hi = WIDTH - c.x;
     // to the right of the first direction, to the left of the second one

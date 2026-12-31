@@ -1,31 +1,14 @@
 import { drawDeath, drawWin } from '../characters';
-import { HEIGHT, PLAYER_H, TILE, WIDTH } from '../core/constants';
-import type { CharacterDef, MapDef, Tile, View, World } from '../core/types';
+import { HEIGHT, PLAYER_H, TILE } from '../core/constants';
+import type { CharacterDef, Tile, View, World } from '../core/types';
 import { ditherRect } from '../design/dither';
 import { COLOR } from '../design/palette';
 import { setTheme, T, type Theme } from '../design/theme';
-import { drawBase, mapById } from '../maps';
+import { mapById } from '../maps';
 import { isFrozen } from '../pieces/powers/act';
 import { drawFrost, drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
 import { worldColliders } from '../sim/world';
-import type { Around } from './around';
-
-const grounds = new Map<string, HTMLCanvasElement>();
-
-const picture = (paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH; canvas.height = HEIGHT;
-  paint(canvas.getContext('2d')!);
-  return canvas;
-};
-
-/** The ground never changes, so it is painted once per map and theme. */
-function groundOf(map: MapDef): HTMLCanvasElement {
-  const key = `${map.id} ${T.id}`;
-  let done = grounds.get(key);
-  if (!done) grounds.set(key, done = picture(g => drawBase(g, map)));
-  return done;
-}
+import type { Scenery } from './scenery';
 
 function drawStart(g: CanvasRenderingContext2D, t: Tile): void {
   const x = t.col * TILE, y = (t.row + 1) * TILE;
@@ -65,15 +48,15 @@ interface Extras {
 }
 
 export function drawWorld(
-  g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View, around: Around,
+  g: CanvasRenderingContext2D, world: World, character: CharacterDef, view: View, scenery: Scenery,
   { underlays = [], ended = null, theme = null }: Extras = {},
 ): void {
   const isolated = (draw: () => void) => { g.save(); draw(); g.restore(); };
   const map = mapById(world.level.mapId);
   setTheme(theme ?? map.theme);
-  around.draw(map, view, g);
+  scenery.draw(g, map, view);
   for (const draw of underlays) isolated(() => draw(g, view));
-  g.drawImage(groundOf(map), 0, 0);
+  scenery.drawGround(g, map, view);
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);
   // frozen pieces don't move at all, not even for decoration

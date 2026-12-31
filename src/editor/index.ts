@@ -17,7 +17,7 @@ export function mountEditor(game: GameApi, root: HTMLElement): void {
   // ── Room for the panel ──────────────────────────────────────────────────
   let width = -1;
   function dock(): void {
-    const room = (panelWidth: number) => Math.floor(Math.min((innerWidth - panelWidth) / WIDTH, innerHeight / HEIGHT) * devicePixelRatio);
+    const room = (panelWidth: number) => Math.min((innerWidth - panelWidth) / WIDTH, innerHeight / HEIGHT); // how big the level gets
     const next = panel.docked() ? [320, 288].find(w => room(w) === room(256)) ?? 256 : 0;
     if (next === width) return;
     width = next;

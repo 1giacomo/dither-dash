@@ -3,7 +3,7 @@ import type { InputFrame, Level, MapDef } from '../core/types';
 import { generate, pack, replay, solve } from '../generator';
 import { interest } from '../generator/generate';
 import { faults } from '../generator/testing';
-import { MAPS } from '../maps';
+import { MAPS, worldOf } from '../maps';
 import { lessonLevel, LESSONS } from '../maps/lessons';
 import { createWorld, stepWorld } from '../sim/world';
 import { lessonLevels, READY, readyLevels, winning } from './ready';
@@ -47,7 +47,7 @@ function build(): typeof READY {
   return {
     lessons: LESSONS.map(l => pack(shows(lessonLevel(l)))),
     levels: MAPS.flatMap(map => {
-      const old = MODE === 'new-levels' ? undefined : READY.levels.find(l => l.mapId === map.id);
+      const old = MODE === 'new-levels' ? undefined : READY.levels.find(l => worldOf(l.mapId) === map.id);
       return old && works(old) ? [old] : pick(map);
     }),
   };

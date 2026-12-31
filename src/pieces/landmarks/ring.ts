@@ -47,8 +47,8 @@ export const ring: PieceDef<State> = {
   type: 'landmark.ring', name: 'Ring of the planet', role: 'support', danger: 0.1, home: 'last-fragments',
   size: { cols: 2, rows: 2 },
   params: [
-    { key: 'wide', label: 'From its middle to its end', min: 5, max: 12, step: 0.5, default: 9, unit: 'tiles' },
-    { key: 'rocks', label: 'Rocks', min: 1, max: 8, step: 1, default: 6 },
+    { key: 'wide', label: 'From its middle to its end', min: 5, max: 15, step: 0.5, default: 9, unit: 'tiles' },
+    { key: 'rocks', label: 'Rocks', min: 1, max: 10, step: 1, default: 6 },
     { key: 'lap', label: 'Once around in', min: 5, max: 24, step: 1, default: 12, unit: 's' },
     TURN,
   ],

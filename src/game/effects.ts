@@ -94,7 +94,7 @@ export class Effects {
     if (e.what === 'end') this.burst(6, x, y, now, { speed: 40, up: 10, colors: [COLOR.powerShade, COLOR.dim], life: 0.35, weight: 90 });
   }
 
-  draw(g: CanvasRenderingContext2D, { time: now, calm }: View): void {
+  draw(g: CanvasRenderingContext2D, { time: now, calm, bottom = HEIGHT }: View): void {
     this.sparks = this.sparks.filter(s => now < s.born + s.life);
     if (!calm) for (const s of this.sparks) {
       const t = now - s.born;
@@ -121,7 +121,7 @@ export class Effects {
     const wiped = (now - this.wipedAt) / WIPE;
     if (wiped < 1 && !calm) {
       const band = 32;
-      for (let x = 0; x < WIDTH; x += band) ditherRect(g, { x, y: 0, w: band, h: HEIGHT }, COLOR.night, 1.6 - wiped * 2.6 + (x / WIDTH) * 1);
+      for (let x = 0; x < WIDTH; x += band) ditherRect(g, { x, y: 0, w: band, h: bottom }, COLOR.night, 1.6 - wiped * 2.6 + (x / WIDTH) * 1);
     }
 
     if (now - this.textAt < MESSAGE) banner(g, this.text, this.partyAt === this.textAt ? COLOR.gold : COLOR.ink);

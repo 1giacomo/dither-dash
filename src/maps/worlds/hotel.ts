@@ -8,10 +8,9 @@ import { along, dots, ease, paint, px, room, slip, stamp, trouble, wrap, type G 
 type Sky = [string, string, string, string, string, string, string, string, string];
 
 /** Top of the floors, and where the rooms begin and end. The shaft is in between. */
-const FLOORS = [48, 112, 176, 240, 304], WIDE = 136, SHAFT = { x: 272, w: 96 };
-/** Two rooms on each side of it. The house goes on next door. */
-const rooms = () => [-2, -1, 0, 1, 2, 3, 4, 5].map(r => ({ r: r & 3, x0: r * WIDE + (r > 1 ? SHAFT.w : 0) }))
-  .filter(({ x0 }) => x0 + WIDE > room.x && x0 < room.x + room.w).map(({ r, x0 }) => ({ r, x0, x1: x0 + WIDE }));
+const FLOORS = [48, 112, 176, 240, 304, 368], WIDE = 112, SHAFT = { x: 336, w: 96 };
+/** Three rooms on each side of it. */
+const rooms = () => [0, 1, 2, 3, 4, 5].map(r => ({ r, x0: r * WIDE + (r > 2 ? SHAFT.w : 0) })).map(({ r, x0 }) => ({ r, x0, x1: x0 + WIDE }));
 /** Lamps hang from the ceiling, one per room. */
 const lamp = (x0: number, x1: number, floor: number) => ({ x: Math.round((x0 + x1) / 2 + (noise(x0, floor) - 0.5) * 30), y: floor - 58 });
 
