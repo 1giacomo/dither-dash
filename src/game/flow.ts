@@ -1,6 +1,6 @@
 import { randomSeed } from '../core/rng';
 import type { Level, Piece, SimEvent, Vec } from '../core/types';
-import { evolveAhead, evolveAsync, pack, solveAsync } from '../generator';
+import { evolveAhead, evolveAsync, pack, solveAhead } from '../generator';
 import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { landsOn } from '../sim/swap';
@@ -256,7 +256,7 @@ export class Flow {
    */
   private async prove(level: Level): Promise<void> {
     if (level.proof) return;
-    const found = await solveAsync(level).catch(() => null);
+    const found = await solveAhead(level).catch(() => null);
     if (!found?.solved || this.game.level !== level) return;
     level.proof = pack(found.inputs);
     this.remember();

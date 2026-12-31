@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import type { Level } from '../core/types';
 import { readyLevels } from '../game/ready';
-import { evolve, solve } from '../generator';
+import { evolve, pack, solve } from '../generator';
 import { makePiece, pieceDef } from '../pieces';
 import { createWorld } from '../sim/world';
 import { fits, freeId, rebuilt } from './level';
@@ -27,7 +27,13 @@ describe('the engine after somebody has built', () => {
   const levels = readyLevels().filter(l => l.pieces.length > 8);
   const some = Array.from({ length: 6 }, (_, i) => levels[Math.floor((i * levels.length) / 6)]!);
   it.each(some.map((l, i) => [l.mapId, l, i] as const))('goes on with %s, and it can still be beaten', (_, level, i) => {
-    const mine = meddle(level, 7 + i), next = evolve(mine, 'harder', 5 + i);
+    // it goes on once somebody has won, and how they did that is the proof (see `win` in flow.ts)
+    let mine = level, won = null;
+    for (let seed = 7 + i; !won?.solved; seed += 10) {
+      expect(seed, 'nearly every level can still be beaten').toBeLessThan(40);
+      won = solve(mine = meddle(level, seed));
+    }
+    const next = evolve({ ...mine, proof: pack(won.inputs) }, 'harder', 5 + i);
     expect(next.seed).toBe(level.seed);
     expect(next.proof?.length).toBeGreaterThan(0);
     expect(solve(next).solved).toBe(true);

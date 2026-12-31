@@ -7,7 +7,7 @@ import type { Game } from './game';
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return new Promise<Level>((done, fail) => { ready.push(done); if (failing) fail(new Error('no')); }); };
-vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)), solveAsync: vi.fn((...a) => build('solve', a)) }));
+vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)), solveAhead: vi.fn((...a) => build('solve', a)) }));
 const { Flow } = await import('./flow');
 const { lessonLevels } = await import('./ready');
 const { newRun } = await import('./rounds');

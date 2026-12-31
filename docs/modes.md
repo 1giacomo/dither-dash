@@ -47,6 +47,26 @@ These rules still hold for everything that is played:
 - Whoever has taken some can press again for more, also before the line comes back.
 - Not while practicing. In lessons it is the same.
 
+**Changing the level** (`src/build`) goes on in the middle of a run. Everything stands still, and a panel comes up from the bottom. Up again, B or Esc closes it, and the run goes on from there with the first movement (`game.swap`).
+
+1. **First the engine's ideas** (`ideas.ts`): up to three, worked out right then for where the player falls. The engine may use any piece. What is new or gone is shown in the level itself. Taking one makes the run a bit easier (`IDEA` in `flow.ts`).
+2. **Then "Build it yourself"** (`hand.ts`), with the pieces one has won (`stock.mine()`): the last card, the right stick, or a click into the level leads there. One can throw away any piece but the machine of the map. Only pieces one has can be moved.
+
+| | Gamepad | Keyboard | Mouse |
+|---|---|---|---|
+| Where | right stick | WASD, arrows | move |
+| Which idea | left stick or D-pad | ← → | point at it |
+| Which piece | left stick or D-pad | Q E | wheel, or a click on it |
+| Place it, or pick one up | A or RT | Space, Enter | click, drag |
+| Turn | LB RB | R | |
+| Throw away | X or LT | X, Backspace | right click |
+| Undo | Y | Z | |
+
+- **What is not placed yet looks provisional** (`draft.ts`): every second pixel is missing, a band of light runs over it, and gold and dark stripes run around it. Red with a cross means it doesn't fit there.
+- A changed level counts like any other: a win is a round, and the engine goes on with what is there. How it can be beaten is worked out meanwhile. Whoever wins first has proven it.
+- Not in lessons, not after a win, and not while another level is on its way. After a fall, the level begins again first.
+- The debug mode is something else (`src/editor`, in the menu): it can do everything, and its levels don't count.
+
 **Now and then**
 
 | What | When | File |
@@ -70,7 +90,7 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 | H, short | D-pad left, short | yes: take the help that is offered |
 | H, held | D-pad left, held | no: the offer goes away until help is due again |
 | Esc | Start | menu |
-| Tab | D-pad up | debug mode, to become the edit mode. Up has only its name so far (`build`) |
+| Tab | D-pad up | change the level, and go on from here. See below |
 | F | right stick up | dance |
 | G | right stick, any other way | a small gesture, another one each time |
 | C | | practice flag: put it down, move it, or take it away when standing at it |
