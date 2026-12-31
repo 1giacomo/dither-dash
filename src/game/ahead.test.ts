@@ -11,6 +11,7 @@ const build = (list: () => Job[]) => ({ map, seed, difficulty }: GenerateOptions
 });
 vi.mock('../generator', async original => ({ ...await original<object>(), generateAhead: vi.fn(build(() => later)), generateAsync: vi.fn(build(() => now)) }));
 const { Ahead } = await import('./ahead');
+const { MAPS } = await import('../maps');
 
 const HOME = 'pyramids';
 /** Everything that is asked for gets built. */
@@ -63,15 +64,21 @@ describe('levels that lie ready', () => {
     void ahead.take('pieces', HOME, 0.2);
     expect(now.map(j => j.difficulty)).toEqual([0.2]);
   });
-  it('never lead back to the map one has just left', async () => {
-    const ahead = new Ahead();
-    ahead.fill(HOME, 0.4); await rest();
-    const next = (await ahead.take('map', HOME, 0.4)).mapId;
-    ahead.fill(next, 0.4); await rest(4);
-    const left = [await ahead.take('map', next, 0.4), await ahead.take('map', next, 0.4)].map(l => l.mapId);
-    expect(left).not.toContain(HOME);
-    expect(left).not.toContain(next);
-    expect((await ahead.take('pieces', next, 0.4)).mapId).toBe(next);
+  it('never lead back to the map one has just left, whatever the dice say', async () => {
+    const dice = vi.spyOn(Math, 'random');
+    for (let i = 0; i < MAPS.length; i++) {
+      later = []; dice.mockReturnValue(0.5);
+      const ahead = new Ahead();
+      ahead.fill(HOME, 0.4); await rest();
+      const next = (await ahead.take('map', HOME, 0.4)).mapId;
+      dice.mockReturnValue(i / MAPS.length);
+      ahead.fill(next, 0.4); await rest(4);
+      const left = [await ahead.take('map', next, 0.4), await ahead.take('map', next, 0.4)].map(l => l.mapId);
+      expect(left).not.toContain(HOME);
+      expect(left).not.toContain(next);
+      expect((await ahead.take('pieces', next, 0.4)).mapId).toBe(next);
+    }
+    dice.mockRestore();
   });
   it('are built when they are needed, where preparing them failed', async () => {
     const ahead = new Ahead();

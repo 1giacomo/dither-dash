@@ -24,19 +24,24 @@ export class Ahead {
   private items: Item[] = [];
   /** Where the player is. '' = nobody plays. */
   private world = '';
+  /** Where they were before that. */
+  private left = '';
   private difficulty = 0;
   private busy = false;
 
   /** The player is on this map now, and that good. */
   fill(world: string, difficulty: number): void {
     // nobody wants to be sent right back to where they came from
-    if (world !== this.world) this.items = this.items.filter(i => i.world !== this.world);
+    if (world !== this.world) {
+      this.items = this.items.filter(i => i.world !== this.world);
+      this.left = this.world;
+    }
     this.world = world;
     this.difficulty = difficulty;
     void this.build();
   }
   /** Nobody plays any more. */
-  clear(): void { this.items = []; this.world = ''; }
+  clear(): void { this.items = []; this.world = this.left = ''; }
 
   /** One of these, there at once if it lies ready. Then `fill` again. */
   take(wish: Wish, world: string, difficulty: number): Promise<Level> {
@@ -48,9 +53,9 @@ export class Ahead {
   }
 
   private kind(wish: Wish, world = this.world): Item[] { return this.items.filter(i => (i.world === world) === (wish === 'pieces')); }
-  /** Any other map, and not one that lies ready. */
+  /** Any other map. Not the one before, and not one that lies ready. */
   private elsewhere(world: string): string {
-    const others = MAPS.filter(m => m.id !== world), fresh = others.filter(m => !this.items.some(i => i.world === m.id)), from = fresh.length ? fresh : others;
+    const others = MAPS.filter(m => m.id !== world && m.id !== this.left), fresh = others.filter(m => !this.items.some(i => i.world === m.id)), from = fresh.length ? fresh : others;
     return (from[Math.floor(Math.random() * from.length)] ?? MAPS[0]!).id;
   }
   /** The map of what is missing most. One of each kind comes before a second one. */
