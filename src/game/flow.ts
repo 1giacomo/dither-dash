@@ -3,7 +3,6 @@ import type { Level, Piece, SimEvent, Vec } from '../core/types';
 import { evolveAhead, evolveAsync, pack, solveAhead } from '../generator';
 import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
-import { pieceDef } from '../pieces';
 import { landsOn } from '../sim/swap';
 import { drawDark } from './dark';
 import { drawStatus, Effects } from './effects';
@@ -48,6 +47,8 @@ export class Flow {
   private ahead = new Ahead();
   private roundStarted = 0;
   private turn = 0;
+  /** A piece was won. Its picture comes from somewhere else, see collection/moment.ts. */
+  onPiece: (type: string) => void = () => {};
   private own = false;
   /** Resolves when the level that is being built has arrived. null = none is on its way. */
   pending: Promise<void> | null = null;
@@ -152,7 +153,7 @@ export class Flow {
         if (!piece && !this.loot.here) this.rounds.release(); // left behind: nothing to stay for
         const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
         const news = next.record ? [`New record: round ${this.rounds.round}`] : [];
-        if (piece && stock.unlock(piece)) news.unshift(`${pieceDef(piece).name} is yours`);
+        if (piece && stock.unlock(piece)) { this.effects.gain(this.loot.spot, this.game.time); this.onPiece(piece); }
         if (!edited && this.twist?.kind === 'broken') winPrize('broken');
         const alone = !edited && this.help.refused;
         if (alone) winPrize('stubborn');

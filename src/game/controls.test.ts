@@ -26,7 +26,7 @@ describe('the controls that are shown', () => {
   });
   it('has the d-pad up for building, left for yes and no, right for shuffling, and down for the flag', () => {
     const pad = (name: ControlName) => CONTROLS[name].pad.join();
-    expect([pad('build'), pad('help'), pad('answer'), pad('shuffle'), pad('practice')]).toEqual(['up', 'west', 'west', 'east', 'down']);
+    expect([pad('build'), pad('help'), pad('shuffle'), pad('practice')]).toEqual(['up', 'west', 'east', 'down']);
   });
   it('never has two things on one button, neither while running nor while building', () => {
     for (const mode of ['run', 'build'] as const) for (const id of [XBOX, SENSE, SHOCK, SWITCH, null]) {

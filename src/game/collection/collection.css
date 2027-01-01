@@ -1,6 +1,0 @@
-/* The collection, over the paused game and its veil. The canvas draws all of it, the buttons on top are only there to be pressed: index.ts puts them in their places. */
-.collection { position: fixed; inset: 0; overflow: hidden; }
-.collection canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
-.collection button { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
-/* the pixels show who is chosen */
-.collection button:not([data-id="@back"]):focus-visible { outline: none; }

@@ -11,7 +11,8 @@ import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
 import { CloseCalls } from './close';
 import { Collection } from './collection';
-import { knownOf } from './collection/groups';
+import { knownOf, type Part } from './collection/groups';
+import { Moment } from './collection/moment';
 import { Commands } from './commands';
 import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
@@ -43,7 +44,6 @@ const usePad = (id: string | null) => {
   padId = inHand.pad = id;
   document.body.classList.toggle('with-gamepad', id !== null);
   menu.help(id);
-  company.card.help(id);
 };
 const gamepads = new Gamepads({
   onUse: id => { usePad(id); padTouched = true; },
@@ -51,7 +51,7 @@ const gamepads = new Gamepads({
   onLost: () => {
     const playing = padId !== null;
     usePad(null);
-    if (playing && game.mode === 'play' && !menu.open) openMenu();
+    if (playing && game.mode === 'play' && !menu.open) { moment.hide(); openMenu(); }
   },
 });
 const chosen = roster.mine().find(c => c.id === saved.character) ?? null;
@@ -66,9 +66,9 @@ const playAs = (c: CharacterDef) => { game.character = c; save({ character: c.id
 roster.onChange(() => { if (!roster.has(game.character.id)) playAs(roster.mine()[0]!); });
 // Strangers turn up in the rounds of Infinite: not while the title plays itself, and not in a lesson.
 // Asked before they look at the game themselves, so these two lines come first.
-const visitors = () => { company.encounters.on = flow.active && !lessonOf(game.level.mapId); };
+const visitors = () => { encounters.on = flow.active && !lessonOf(game.level.mapId); };
 game.on('level', visitors); game.on('tick', visitors);
-const company = mountCompany(game, $('#joined'), playAs);
+const encounters = mountCompany(game, id => moment.add('people', id));
 visitors();
 mountEditor(game, $('#editor'));
 
@@ -93,21 +93,20 @@ game.overlay((g, view) => { if (game.mode === 'play') drawOffscreen(g, game.worl
 
 /** Let go at once: new pieces. Held: another map. */
 const shuffle = new Hold({ short: () => flow.shuffle('pieces'), long: () => flow.shuffle('map') });
-/** Let go at once: yes. Held: no. On a gamepad to whoever has just joined first, then to help. On the keyboard the two have a key each. */
-const answer = new Hold({ short: () => { company.card.accept() || flow.takeHelp(); }, long: () => { company.card.decline() || flow.refuseHelp(); } });
-const answerHelp = new Hold({ short: () => { flow.takeHelp(); }, long: () => { flow.refuseHelp(); } });
-const holds = [shuffle, answer, answerHelp], letGo = () => { for (const h of holds) h.cancel(); };
+/** Let go at once: yes to help. Held: no. */
+const answer = new Hold({ short: () => { flow.takeHelp(); }, long: () => { flow.refuseHelp(); } });
+const holds = [shuffle, answer], letGo = () => { for (const h of holds) h.cancel(); };
 game.overlay((g, view) => {
   if (game.mode !== 'play') return;
-  const { waits } = flow, { player } = game.world, no = answer.far ?? answerHelp.far;
+  const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
-  else if (no !== null && (flow.offers || (answer.far !== null && company.card.open))) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
+  else if (no !== null && flow.offers) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
 });
 game.on('mode', letGo);
 /** What the d-pad does, whenever that changes. */
 const commands = new Commands();
 game.overlay((g, view) => {
-  const playing = game.mode === 'play' && !title.on && !menu.open && !build.open;
+  const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
   if (!build.open) commands.look(playing ? { level: game.level, offers: flow.offers, flag: !!game.from, pad: inHand.pad, player: game.world.player } : null, view.time);
   if (playing) commands.draw(g, view);
 });
@@ -125,6 +124,8 @@ game.overlay((g, view) => build.draw(g, view));
 game.on('level', () => build.stop());
 game.on('mode', () => build.stop());
 
+/** Whatever was in front is gone, and the game goes on where it stood still. */
+const resume = () => { gamepads.release(); canvas.focus(); game.paused = false; };
 /** Out of the menu, and on with the game. */
 const begin = async () => {
   gamepads.release();
@@ -149,19 +150,31 @@ const menu = new Menu($('#menu'), {
   onDebug: async () => { await begin(); if (!menu.open) game.mode = 'edit'; },
   onClose: () => closeMenu(),
 });
-const collection = new Collection($('#collection'), {
-  mine: part => (part === 'people' ? roster.mine().map(c => c.id) : stock.mine()),
-  playing: () => game.character.id,
-  onPlay: id => playAs(roster.mine().find(c => c.id === id)!),
+/** What both of them need to know about whoever and whatever one has collected. */
+const collected = {
+  mine: (part: Part) => (part === 'people' ? roster.mine().map(c => c.id) : stock.mine()),
+  onPlay: (id: string) => playAs(roster.mine().find(c => c.id === id)!),
   calm: () => game.calm,
+};
+const collection = new Collection($('#collection'), {
+  ...collected,
+  playing: () => game.character.id,
   onBack: () => menu.covered(false),
   onClose: () => closeMenu(),
 });
+const moment = new Moment($('#moment'), {
+  ...collected,
+  dim: amount => { game.dim = amount; },
+  onOpen: () => { letGo(); game.paused = true; gamepads.release(); },
+  onClose: () => resume(),
+});
+flow.onPiece = type => moment.add('pieces', type);
+game.overlay((_, view) => { if (!game.paused && !build.open && game.mode === 'play') moment.look(game.status === 'won', view.time); });
 const openMenu = () => { letGo(); build.stop(); game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => {
   menu.hide();
   // nobody has played yet: back to the title
-  if (title.on) { gamepads.release(); canvas.focus(); game.paused = false; } else void begin();
+  if (title.on) resume(); else void begin();
 };
 /** The first press of all, while the title is up. */
 const choose = (what: Choice) => {
@@ -175,6 +188,7 @@ roster.onChange(() => menu.update());
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (menu.open) { if (e.code === 'Escape') (collection.open ? collection : menu).back(); return; }
+  if (moment.open) { if (e.code === 'Escape') moment.press('back'); return; }
   if (title.on) {
     if (e.code === 'Escape') { openMenu(); return; }
     if (!isAnyKey(e)) return;
@@ -189,10 +203,9 @@ addEventListener('keydown', e => {
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') again();
-  const held = e.code === 'KeyN' ? shuffle : e.code === 'KeyH' ? answerHelp : null;
+  const held = e.code === 'KeyN' ? shuffle : e.code === 'KeyH' ? answer : null;
   if (held) { down.add(e.code); held.begin(() => down.has(e.code)); }
   if (e.code === 'KeyC') practice.press();
-  if (e.key === 'Enter') company.card.accept();
   const pick = roster.mine()[Number(e.key) - 1];
   if (pick) playAs(pick);
 });
@@ -255,6 +268,7 @@ const askGamepads = (now = 0) => {
     return;
   }
   for (const what of presses) {
+    if (moment.open) { moment.press(what); continue; }
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
     if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle' || what === 'flag') { if (!menu.open) play(what); continue; }
     if (menu.open) { (collection.open ? collection : menu).press(what); continue; }
@@ -269,6 +283,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, title, build, stock, encounters: company.encounters,
+  game, flow, title, build, stock, encounters,
   everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });

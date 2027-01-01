@@ -60,6 +60,11 @@ export class Effects {
     this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
   }
 
+  /** What followed the player is theirs now. */
+  gain(at: Vec, now: number): void {
+    this.burst(40, at.x, at.y, now, { speed: 110, up: 20, colors: [COLOR.gold, COLOR.gold, COLOR.ink, COLOR.orange], life: 0.9, weight: 60 });
+  }
+
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
     for (let i = 0; i < n; i++) {
       const id = this.count++, turn = noise(id, 1) * Math.PI * 2, speed = o.speed * (0.3 + noise(id, 2) * 0.7);

@@ -102,7 +102,9 @@ export class Loot {
     const { type } = this;
     if (this.state === 'offered') this.gone();
     if (this.state !== 'with' || ++this.wins < WINS) return null;
+    const { at } = this;
     this.resume(null);
+    this.at = at; // it bursts into gold there
     this.missed = null;
     return type;
   }

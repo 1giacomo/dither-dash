@@ -40,7 +40,6 @@ export const CONTROLS = {
   done: { does: 'Done', keys: ['Tab'], pad: ['back'], mode: 'build' },
 
   drop: { does: 'Drop', keys: ['S', '↓'], pad: ['stick down'] },
-  answer: { does: 'Play as somebody new', keys: ['Enter'], pad: ['west'] },
   dance: { does: 'Dance', keys: ['F'], pad: ['right stick up'] },
   gesture: { does: 'Small gestures', keys: ['G'], pad: ['right stick'] },
   character: { does: 'Change character', keys: ['Q', 'E'], pad: ['l2', 'r2'] },
