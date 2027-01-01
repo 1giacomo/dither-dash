@@ -157,7 +157,8 @@ export class Moment {
     if (!now) return [];
     if (age > AT.over) { this.goOn(); return []; }
     const calm = options.calm();
-    options.dim(calm ? VEIL : Math.min(VEIL, (this.sheet.time - this.veiled) * 3));
+    // all dark before the next map is painted behind it (AFTER_WIN in flow.ts): that takes a few pictures, and then nothing moves that could stop
+    options.dim(calm ? VEIL : Math.min(VEIL, (this.sheet.time - this.veiled) * 6));
     newFrame();
     return withTheme(SUNSET, () => this.drawWon(g, now, { time: age, calm }));
   }

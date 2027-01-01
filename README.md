@@ -29,10 +29,10 @@ back later and your character sleeps where you left it.
 | H | Take the help that is offered after some falls. Again: more help. Hold it for no |
 | C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
 | F, G | Dance, and small gestures. Any movement ends them |
-| Tab | Debug mode |
+| Tab | Change the level in the middle of the run: take an idea of the engine, or build it yourself |
 | Esc | Menu and pause |
 
-Or plug in a gamepad and press any button. The menu then shows its buttons.
+Or plug in a gamepad and press any button. "Controls" in the menu shows a picture of it with everything it does, while running and while building.
 
 | Gamepad | Does |
 |---|---|
@@ -40,8 +40,10 @@ Or plug in a gamepad and press any button. The menu then shows its buttons.
 | Bottom button (A) | Jump |
 | Left or right button (X or B), any shoulder button | Run |
 | Top button (Y) | Start again |
+| Up on the D-pad | Change the level in the middle of the run, see below |
 | Right on the D-pad | Shuffle, or hold it for another map. On the title: a new run |
 | Left on the D-pad | Yes: take the help that is offered, or play as whoever has just joined. Hold it for no |
+| Down on the D-pad | Practice flag |
 | Right stick up, or any other way | Dance, small gestures |
 | LT RT (L2 R2, ZL ZR) | In the menu: the character before, the next one |
 | Menu, Options or + | Menu and pause |

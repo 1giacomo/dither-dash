@@ -2,6 +2,7 @@ import '../design/ui.css';
 import './game.css';
 import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
+import { Build } from '../build/build';
 import { mountCharacterSelect } from '../characters/select';
 import { mountEditor } from '../editor';
 import { lessonOf } from '../maps/lessons';
@@ -12,6 +13,7 @@ import { CloseCalls } from './close';
 import { Collection } from './collection';
 import { knownOf, type Part } from './collection/groups';
 import { Moment } from './collection/moment';
+import { Commands } from './commands';
 import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
 import { Flow } from './flow';
@@ -80,7 +82,7 @@ const stuck = new Stuck(game, saved.restarted === true, {
 game.underlay((g, view) => drawSigns(g, game.level, view, stuck.trapped));
 game.overlay(g => stuck.draw(g));
 /** Somebody wants to begin this level again. */
-const again = () => { stuck.used(); start.restart(); };
+const again = () => { build.stop(); stuck.used(); start.restart(); };
 
 const practice = new Practice(game, () => start.restart(), text => { $('#announce').textContent = text; });
 // only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
@@ -97,10 +99,31 @@ const holds = [shuffle, answer], letGo = () => { for (const h of holds) h.cancel
 game.overlay((g, view) => {
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
-  if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'another map', shuffle.far, player, view);
+  if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
   else if (no !== null && flow.offers) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
 });
 game.on('mode', letGo);
+/** What the d-pad does, whenever that changes. */
+const commands = new Commands();
+game.overlay((g, view) => {
+  const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
+  if (!build.open) commands.look(playing ? { level: game.level, offers: flow.offers, flag: !!game.from, pad: inHand.pad, player: game.world.player } : null, view.time);
+  if (playing) commands.draw(g, view);
+});
+
+/** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */
+const build = new Build(game, {
+  shelf: () => stock.mine(),
+  begin: () => { if (title.on || menu.open || !flow.beginBuilding()) return false; letGo(); title.close(true); return true; },
+  idea: (level, kind, falls) => flow.idea(level, kind, falls),
+  falls: () => flow.falls,
+  onDone: (changed, idea) => { if (changed) flow.built(idea); gamepads.release(); canvas.focus(); },
+  announce: text => { $('#announce').textContent = text; },
+});
+flow.building = () => build.open;
+game.overlay((g, view) => build.draw(g, view));
+game.on('level', () => build.stop());
+game.on('mode', () => build.stop());
 
 /** Whatever was in front is gone, and the game goes on where it stood still. */
 const resume = () => { gamepads.release(); canvas.focus(); game.paused = false; };
@@ -147,8 +170,8 @@ const moment = new Moment($('#moment'), {
   onClose: () => resume(),
 });
 flow.onPiece = type => moment.add('pieces', type);
-game.overlay((_, view) => { if (!game.paused && game.mode === 'play') moment.look(game.status === 'won', view.time); });
-const openMenu = () => { letGo(); game.paused = true; gamepads.release(); menu.show(); };
+game.overlay((_, view) => { if (!game.paused && !build.open && game.mode === 'play') moment.look(game.status === 'won', view.time); });
+const openMenu = () => { letGo(); build.stop(); game.paused = true; gamepads.release(); menu.show(); };
 const closeMenu = () => {
   menu.hide();
   // nobody has played yet: back to the title
@@ -177,7 +200,7 @@ addEventListener('keydown', e => {
   if (game.paused && start.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
-  if (e.code === 'Tab' && free) { e.preventDefault(); game.mode = game.mode === 'play' ? 'edit' : 'play'; return; }
+  if (e.code === 'Tab' && free) { e.preventDefault(); if (game.mode === 'edit') game.mode = 'play'; else build.show(); return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') again();
@@ -197,24 +220,48 @@ addEventListener('blur', () => { down.clear(); letGo(); });
 // Any key or click: the keyboard is back in use. Capturing, because menus keep some keys to themselves.
 addEventListener('keydown', () => usePad(null), true);
 addEventListener('pointerdown', () => usePad(null), true);
+// While somebody builds, every key is for that
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || menu.open || !build.key(e.code, e.repeat)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 
-$('#stage').addEventListener('pointerdown', e => {
+const stage = $('#stage'), under = (e: PointerEvent) => game.toLevel(e.clientX, e.clientY);
+stage.addEventListener('pointermove', e => build.move(under(e)));
+stage.addEventListener('pointerleave', () => build.move(null));
+stage.addEventListener('pointerdown', e => { if (!title.on && !menu.open && (e.button === 0 || e.button === 2)) build.down(under(e), e.button === 2); });
+addEventListener('pointerup', e => { if (e.button === 0) build.let(under(e)); });
+stage.addEventListener('contextmenu', e => { if (build.open) e.preventDefault(); });
+stage.addEventListener('wheel', e => {
+  if (!build.open) return;
+  e.preventDefault();
+  build.wheel(Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX);
+}, { passive: false });
+
+stage.addEventListener('pointerdown', e => {
   if (!title.on || menu.open || e.button) return;
   const { x, y } = game.toLevel(e.clientX, e.clientY);
   choose(title.at(x, y));
 });
 
 /** The buttons that are only there for the game itself. */
-const play = (what: 'build' | 'again' | 'yes' | 'shuffle') => {
+const play = (what: 'build' | 'again' | 'yes' | 'shuffle' | 'flag') => {
   if (game.mode !== 'play' || (game.paused && start.pending)) return;
   if (what === 'again') again();
   if (what === 'shuffle' || what === 'yes') (what === 'yes' ? answer : shuffle).begin(() => gamepads.holds(what));
-  // 'build' is for the edit mode, which is not there yet
+  if (what === 'build') build.show();
+  if (what === 'flag') practice.press();
 };
 
 // Gamepads send no events for their buttons, so they are asked once per picture
-const askGamepads = () => {
+let asked = 0;
+const askGamepads = (now = 0) => {
   requestAnimationFrame(askGamepads);
+  const passed = Math.min(0.05, (now - asked) / 1000);
+  asked = now;
+  if (build.open) { build.pad(gamepads.building(), passed); padTouched = false; return; }
+  if (build.resting) build.wake(game.readInput());
   const presses = gamepads.pressed(), touched = padTouched;
   padTouched = false;
   if (title.on && !menu.open) {
@@ -224,7 +271,7 @@ const askGamepads = () => {
   for (const what of presses) {
     if (moment.open) { moment.press(what); continue; }
     if (what === 'dance' || what === 'gesture') { act(what); continue; }
-    if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle') { if (!menu.open) play(what); continue; }
+    if (what === 'build' || what === 'again' || what === 'yes' || what === 'shuffle' || what === 'flag') { if (!menu.open) play(what); continue; }
     if (menu.open) { (collection.open ? collection : menu).press(what); continue; }
     if (what === 'start') { if (game.mode === 'edit') game.mode = 'play'; else openMenu(); }
   }
@@ -237,6 +284,6 @@ askGamepads();
 
 // For trying things in the browser console, and for tests
 Object.assign(window, {
-  game, flow, title, encounters,
-  everybody: () => roster.everybody(), nobody: () => roster.nobody(), stock,
+  game, flow, title, build, stock, encounters,
+  everybody: () => roster.everybody(), nobody: () => roster.nobody(),
 });

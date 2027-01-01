@@ -51,6 +51,8 @@ export class Help {
   /** Some has been taken already. */
   get again(): boolean { return this.taken > 0; }
 
+  /** Where the player fell, as far as help was offered for it. */
+  get fallen(): readonly Vec[] { return this.falls; }
   /** Is it about this level? Somebody may have changed it since. */
   suits(level: Level): boolean { return this.ready !== null && this.from === level; }
   /** Yes. null = there is none, or not yet. */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Level, SimEvent } from '../core/types';
+import type { Level, SimEvent, View } from '../core/types';
 import { makePiece } from '../pieces';
 import type { Way } from '../generator';
 import type { Game } from './game';
@@ -8,8 +8,11 @@ import type { Run } from './run';
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return new Promise<Level>((done, fail) => { ready.push(done); if (failing) fail(new Error('no')); }); };
-vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)) }));
+vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)), solveAhead: vi.fn((...a) => build('solve', a)) }));
+vi.mock('./dark', () => ({ drawDark: vi.fn() }));
 const { Flow } = await import('./flow');
+const { drawDark } = await import('./dark');
+const { lessonLevels } = await import('./ready');
 const { newRun } = await import('./rounds');
 const { forgetPrizes, prizeCount } = await import('./prizes');
 const { stock } = await import('./stock');
@@ -32,7 +35,10 @@ function fakeGame() {
     setLevel(l: Level) { game.level = l; game.status = 'playing'; listeners.level!(l); },
     restart() { game.restarts++; game.status = 'playing'; },
     swap(l: Level) { game.level = l; game.swaps++; },
+    tick() { listeners.tick!(game.world); },
+    paused: false,
     way: null as Way | null,
+    tape: null as number[] | null,
     win(way: Way) { game.way = way; game.status = 'won'; listeners.sim!([{ type: 'finish', x: 400, y: 50 }] satisfies SimEvent[]); },
     die() { game.status = 'dead'; listeners.sim!([{ type: 'die', cause: 'hazard', x: 50, y: 50 }] satisfies SimEvent[]); },
   };
@@ -331,11 +337,26 @@ describe('the next level', () => {
       flow.takeHelp();
       expect([game.swaps, set.mock.calls.length, game.restarts]).toEqual([1, 0, restarts]);
     });
-    it('begins the level anew where it would land on the player', async () => {
-      const { game, flow, ids } = await stuck(false), set = vi.spyOn(game, 'setLevel');
+    it('waits until the player is out of its way, and never begins anew for that', async () => {
+      const { game, flow, ids } = await stuck(false), set = vi.spyOn(game, 'setLevel'), { restarts } = game;
       await answer('evolve', { ...once, pieces: [saw, { ...makePiece('block.single', 1, 10, 9), origin: 'helper' }] });
       game.world.player = { x: 10 * 16 + 2, y: 9 * 16 };
-      expect([flow.takeHelp(), game.swaps, set.mock.calls.length, ids()]).toEqual([true, 0, 1, [9, 1]]);
+      expect([flow.takeHelp(), ids(), flow.offers]).toEqual([true, [9], false]);
+      game.tick(); expect(ids()).toEqual([9]);
+      game.world.player = { x: 14 * 16, y: 9 * 16 };
+      game.tick(); expect(ids()).toEqual([9, 1]);
+      game.tick();
+      expect([game.swaps, set.mock.calls.length, game.restarts]).toEqual([1, 0, restarts]);
+    });
+    it('does not come any more once there is another level', async () => {
+      const { game, flow } = await stuck(false), mine = { ...level(1), pieces: [saw, step(5)] };
+      await answer('evolve', { ...once, pieces: [saw, { ...makePiece('block.single', 1, 10, 9), origin: 'helper' }] });
+      game.world.player = { x: 10 * 16 + 2, y: 9 * 16 };
+      flow.takeHelp();
+      game.swap(mine);
+      game.world.player = { x: 14 * 16, y: 9 * 16 };
+      game.tick(); game.tick();
+      expect(game.level).toBe(mine);
     });
     it('goes away for whoever says no, until it is due again', async () => {
       const { game, flow, ids } = await stuck();
@@ -432,6 +453,104 @@ describe('the next level', () => {
     flow.shuffle('map');
     await answer('generate', level(7));
     expect(game.level.seed).toBe(7);
+  });
+});
+
+describe('a level the player changes in the middle of the run', () => {
+  beforeEach(() => { ready = []; asked = []; vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const start = (first = level(1)) => {
+    const game = fakeGame(), kept: (Level | null)[] = [], flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.level));
+    game.level = first;
+    flow.begin({ ...newRun(), lessons: [] });
+    return { game, flow, kept };
+  };
+  const mine = (): Level => ({ ...level(1), pieces: [makePiece('block.single', 1, 20, 6)] });
+
+  it('can be changed while playing, and right after a fall, which then is over', () => {
+    const { game, flow } = start();
+    expect(flow.beginBuilding()).toBe(true);
+    expect(game.restarts).toBe(0);
+    game.die();
+    expect(flow.beginBuilding()).toBe(true);
+    expect([game.status, game.restarts]).toEqual(['playing', 1]);
+  });
+  it('the picture is whole by then: nothing goes on moving while everything stands still', async () => {
+    const { game, flow } = start();
+    flow.shuffle('map');
+    await answer('generate', { ...level(3), mapId: 'metro' });
+    expect([game.level.mapId, flow.effects.wiping]).toEqual(['metro', true]);
+    flow.beginBuilding();
+    expect(flow.effects.wiping).toBe(false);
+  });
+  it('not after a win, not while another level is on its way, not behind a menu, and not in a lesson', () => {
+    const { game, flow } = start();
+    game.paused = true;
+    expect(flow.beginBuilding()).toBe(false);
+    game.paused = false;
+    flow.shuffle('map');
+    expect(flow.beginBuilding()).toBe(false);
+    const won = start();
+    won.game.win(null as unknown as Way);
+    expect(won.flow.beginBuilding()).toBe(false);
+    expect(start(lessonLevels()[0]!).flow.beginBuilding()).toBe(false);
+  });
+  it('a win on it is a round like any other', () => {
+    const { game, flow } = start();
+    game.swap(mine()); flow.built();
+    game.win(null as unknown as Way);
+    expect(flow.rounds.round).toBe(2);
+    const [from, how] = asked.find(a => a.what === 'evolve')!.args;
+    expect([from, how]).toEqual([game.level, 'harder']);
+  });
+  it('is remembered with a proof, which is worked out while the player goes on', async () => {
+    const { game, flow, kept } = start();
+    game.swap(mine()); flow.built();
+    ready[asked.findIndex(a => a.what === 'solve')]!({ solved: true, inputs: [{ left: false, right: true, up: false, down: false, jump: false, run: false }] } as unknown as Level);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(kept.at(-1)!.proof!.length).toBeGreaterThan(0);
+  });
+  it('whoever wins first has proven it themselves', () => {
+    const { game, flow } = start();
+    game.swap(mine()); flow.built();
+    game.tape = [3, 4];
+    game.win(null as unknown as Way);
+    expect(game.level.proof).toEqual([3, 4]);
+  });
+  it('help that was worked out for the old level is not offered any more', async () => {
+    const { game, flow } = start();
+    for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+    await answer('evolve', { ...level(1), pieces: [makePiece('platform.plain', 1, 10, 6)] });
+    expect(flow.offers).toBe(true);
+    game.swap(mine()); flow.built();
+    expect(flow.offers).toBe(false);
+  });
+  it('the engine knows where the player fell, also right after it has offered help for that', async () => {
+    const { game, flow } = start();
+    for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+    expect([flow.rounds.deathSpots.length, flow.falls.length]).toEqual([0, 4]);
+    game.die();
+    expect(flow.falls).toHaveLength(5);
+    game.swap(mine()); flow.built();
+    expect(flow.falls).toHaveLength(0);
+  });
+  it('nobody builds in the dark, and without a change it is dark again afterwards', () => {
+    const game = fakeGame(), draws: ((g: CanvasRenderingContext2D, view: View) => void)[] = [];
+    game.overlay = ((draw: (typeof draws)[number]) => { draws.push(draw); }) as typeof game.overlay;
+    const flow = new Flow(game as unknown as Game), g = new Proxy({}, { get: () => () => {}, set: () => true }) as CanvasRenderingContext2D;
+    flow.begin({ ...newRun(), lessons: [] });
+    flow.dress({ kind: 'dark' });
+    let building = false;
+    flow.building = () => building;
+    const dark = (on: boolean) => { building = on; vi.mocked(drawDark).mockClear(); for (const draw of draws) draw(g, { time: 0, calm: true }); return vi.mocked(drawDark).mock.calls.length > 0; };
+    expect([dark(false), dark(true), dark(false)]).toEqual([true, false, true]);
+  });
+  it('with an idea of the engine it gets a little easier, by hand it does not', () => {
+    const { flow } = start(), { difficulty } = flow.rounds;
+    flow.built();
+    expect(flow.rounds.difficulty).toBe(difficulty);
+    flow.built([]);
+    expect(flow.rounds.difficulty).toBeLessThan(difficulty);
   });
 });
 

@@ -3,7 +3,7 @@ import { PLAYER_H, TILE } from '../core/constants';
 import type { InputFrame, Level, Piece, World } from '../core/types';
 import { mapById } from '../maps';
 import { makePiece } from '../pieces';
-import { landsOn, swapLevel } from './swap';
+import { Gone, landsOn, swapLevel } from './swap';
 import { cloneWorld, createWorld, stepWorld } from './world';
 
 const GROUND = mapById('first-light').starts[1]!.row + 1;
@@ -54,6 +54,17 @@ describe('another version of the level in the middle of a run', () => {
     swapLevel(w, level({ ...moving, id: 3 }));
     expect(w.player).toMatchObject({ groundPiece: -1, groundPart: 0 });
     expect(run(w, 5).player.y).toBeGreaterThan(block.row * TILE - PLAYER_H);
+  });
+  it('puts the player back onto what comes back at once', () => {
+    const w = run(createWorld(level(moving)), 70), at = moving, gone = new Gone(), c = w.pieces[0]!.def.colliders(w.pieces[0]!)[0]!;
+    Object.assign(w.player, { x: c.x + 5, y: c.y - PLAYER_H, vx: 0, vy: 0 });
+    run(w, 3);
+    expect(w.player).toMatchObject({ grounded: true, groundPiece: 1 });
+    const other = cloneWorld(w);
+    swapLevel(w, level(), gone); swapLevel(w, level({ ...at, id: 6 }), gone);
+    expect(w.player.groundPiece).toBe(6);
+    run(w, 40); run(other, 40);
+    expect([w.player.x, w.player.y, w.player.grounded]).toEqual([other.player.x, other.player.y, true]);
   });
   it('leaves whoever stands on the map itself there', () => {
     const w = run(createWorld(level(moving)), 5);

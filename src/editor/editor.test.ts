@@ -45,3 +45,21 @@ describe('looking closely while playing', () => {
     expect(ed.bent).toBe(false);
   });
 });
+
+describe('changes that were made during the run', () => {
+  it('stay when something is undone in debug mode', () => {
+    const level: Level = { mapId: map.id, seed: 1, difficulty: 0, start: map.starts[0]!, goal: map.goals[0]!, pieces: [] };
+    const heard: Record<string, (value: unknown) => void> = {};
+    const game = {
+      level, mode: 'play', shown: null, world: createWorld(level), on: (type: string, f: (value: unknown) => void) => { heard[type] = f; },
+      setLevel(l: Level) { game.level = l; game.world = createWorld(l); heard.level!(l); },
+    }, ed = new Editor(game as unknown as GameApi);
+    const built = { ...level, pieces: [makePiece('block.single', 1, 20, 4)] };
+    game.level = built; // nobody says so, see game.swap
+    game.mode = 'edit'; heard.mode!('edit');
+    ed.add('block.single', { x: 400, y: 100 });
+    expect(game.level.pieces).toHaveLength(2);
+    ed.undo();
+    expect(game.level).toBe(built);
+  });
+});

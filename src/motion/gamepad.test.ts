@@ -119,7 +119,7 @@ describe('the buttons that answer', () => {
       hold(); pads.pressed();
     }
   });
-  it('do nothing for down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toEqual(['down']); });
+  it('put the practice flag down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toContain('flag'); expect(pads.pressed()).not.toContain('flag'); });
   it('can be asked whether they are still held', () => {
     expect(pads.holds('shuffle')).toBe(false);
     hold(RIGHT); pads.pressed();
@@ -235,5 +235,46 @@ describe('keyboard and gamepad together', () => {
     b = frame('left'); expect(seen()).toBe('left run');
     b = frame(); expect(seen()).toBe('right run');
     b = frame('left'); seen(); a = frame(); seen(); a = frame('right'); expect(seen()).toBe('right');
+  });
+});
+
+describe('building with a gamepad', () => {
+  const next = () => { now += 1000 / 60; return pads.building(); };
+  it('says where each button is, and what it means on this gamepad', () => {
+    hold(A); expect(next().pressed).toEqual(['bottom', 'ok']);
+    hold(A); expect(next().pressed).toEqual([]);
+    hold(B); expect(next().pressed).toEqual(['right', 'back']);
+    hold(X, 5); expect([...next().pressed].sort()).toEqual(['left', 'r1']);
+    there = [pad = new Fake(1, 'Nintendo Switch Pro Controller (Vendor: 057e)')];
+    hold(A); expect(next().pressed).toEqual(['bottom', 'back']);
+  });
+  it('the left stick and the cross choose, again and again while they are held', () => {
+    const times = (n: number) => Array.from({ length: n }, () => next().ways).flat();
+    pad.stick(1); expect(times(10)).toEqual(['right']);
+    expect(times(40).length).toBeGreaterThan(1);
+    pad.stick(0); next();
+    hold(LEFT); expect(times(10)).toEqual(['left']);
+  });
+  it('tells the cross, which goes step by step, from the stick, which goes anywhere', () => {
+    pad.stick(0.1, -0.1); expect(next()).toMatchObject({ stick: { x: 0, y: 0 }, cross: false });
+    pad.stick(0, -1); expect(next().stick.y).toBeCloseTo(-1);
+    pad.stick(0.5, 0);
+    const { stick: { x }, cross } = next();
+    expect([x > 0.05, x < 0.3, cross]).toEqual([true, true, false]);
+    pad.stick(0); next();
+    hold(LEFT); expect(next()).toMatchObject({ ways: ['left'], cross: true, stick: { x: 0, y: 0 } });
+  });
+  it('the right stick turns once for every push to the side', () => {
+    const turns = () => Array.from({ length: 12 }, () => next().turn).filter(Boolean);
+    next();
+    pad.right(1, 0); expect(turns()).toEqual([1]);
+    pad.right(0, 0); expect(turns()).toEqual([]);
+    pad.right(-1, 0.2); expect(turns()).toEqual([-1]);
+    pad.right(0, 0); next();
+    pad.right(0, 1); expect(turns()).toEqual([]);
+  });
+  it('what was pressed before building does not count', () => {
+    hold(A); now += 16; pads.read(); pads.release();
+    expect(next().pressed).toEqual([]);
   });
 });

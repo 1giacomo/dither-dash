@@ -39,6 +39,9 @@ export class Effects {
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
   /** Nothing more to say. */
   hush(): void { this.textAt = -9; }
+  /** The whole picture, right now: the clock is about to stand still, and half a wipe would stay. */
+  settle(): void { this.textAt = this.wipedAt = -9; }
+  get wiping(): boolean { return this.wipedAt > -9; }
 
   /** A new record: gold pixels rain down behind the banner. */
   celebrate(now: number): void {
@@ -175,12 +178,4 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
     g.fillRect(words + 7 + i * 5, y + 4 - i, 3, 1 + i);
   }
   return end;
-}
-
-/** Below the status: which key brings help. */
-export function drawOffer(g: CanvasRenderingContext2D, line: string): void {
-  const { w, h } = capTextSize(line);
-  g.fillStyle = COLOR.night;
-  g.fillRect(3, 16, w + 6, h + 4);
-  drawCapText(g, line, 6, 18, (text, x, y) => drawText(g, text, x, y, COLOR.dim));
 }

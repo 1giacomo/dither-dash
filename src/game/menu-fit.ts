@@ -14,3 +14,9 @@ export function menuSizes(width: number, room: number, dpr: number): MenuSizes {
   const big = whole(Math.max(LEAST, Math.min(MOST, width / ACROSS, room / HIGH)));
   return { big, small: whole(big * OTHERS) };
 }
+
+/** CSS pixels for one pixel of a picture that should be as big as there is room, in whole screen pixels. */
+export const pictureSize = (width: number, room: number, picture: { w: number; h: number }, dpr: number): number =>
+  Math.max(1, Math.floor(Math.min(BIGGEST, width / picture.w, room / picture.h) * dpr + 1e-6)) / dpr;
+/** A picture with small letters does not get better than this. */
+const BIGGEST = 5;

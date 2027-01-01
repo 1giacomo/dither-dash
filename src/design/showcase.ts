@@ -10,6 +10,7 @@ import { drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
 import { DASH, POWERS, STAR } from '../pieces/powers/kinds';
 import { createPlayer } from '../sim/world';
 import { capElement, capWord, drawCapText, PAD_PARTS, PADS } from './caps';
+import { drawGamepad, PAD_SIZE } from './gamepad';
 import { ditherRamp, ditherRect } from './dither';
 import { glitch } from './glitch';
 import { COLOR } from './palette';
@@ -88,6 +89,10 @@ for (const [title, names] of [['Keyboard', KEYS], ...PADS.map(kind => [PAD_NAMES
   }
   caps.append(row);
 }
+const wholes = PADS.map(kind => { const g = canvas(PAD_SIZE.w + 8, PAD_SIZE.h + 8); drawGamepad(g, kind, ['stick', 'dpad', 'bottom', 'r2'], 4, 4); return g.canvas; });
+const whole = el('<div class="grid"></div>');
+whole.append(...wholes);
+caps.append(whole);
 const spoken = canvas(320, 40), spokenBox = el('<div class="wide"></div>');
 ditherRamp(spoken, { x: 0, y: 0, w: 320, h: 40 }, [COLOR.night, COLOR.plum, COLOR.crimson]);
 drawCapText(spoken, 'Hold [Space] in the air', 80, 13, (text, x, y) => drawText(spoken, text, x, y, COLOR.ink), 'center');
