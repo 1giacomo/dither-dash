@@ -51,6 +51,8 @@ describe('every piece', () => {
         expect(top).toBeGreaterThanOrEqual(reach.y - 0.01);
         expect(c.x + c.w).toBeLessThanOrEqual(reach.x + reach.w + 0.01);
         expect(c.y + c.h).toBeLessThanOrEqual(reach.y + reach.h + 0.01);
+        // other pieces may stand in water, so that is the one thing that takes no room
+        if (def.drawBehind && c.kind === 'hazard') continue;
         expect(places.some(r => c.x >= r.x - 0.01 && top >= r.y - 0.01 && c.x + c.w <= r.x + r.w + 0.01 && c.y + c.h <= r.y + r.h + 0.01),
           'every collider stays in one of the places it occupies').toBe(true);
       }

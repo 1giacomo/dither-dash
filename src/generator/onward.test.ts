@@ -5,17 +5,13 @@ import { readyLevels } from '../game/ready';
 import { createWorld, stepWorld } from '../sim/world';
 import { onward } from './onward';
 import { pack, unpack } from './tape';
+import { goesOn } from './testing';
 
 const keys = (over: Partial<InputFrame> = {}): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false, ...over });
 
 describe('the way on from the middle of a run', () => {
   it('is there on every map, from where somebody stood on their way to the goal', () => {
-    for (const level of readyLevels()) {
-      const world = createWorld(level), stood: number[] = [], tape = level.proof!;
-      for (const input of unpack(tape)) { stepWorld(world, input); if (world.player.grounded && !world.player.finished) stood.push(world.tick); }
-      const tick = stood[Math.floor(stood.length * 0.6)]!;
-      expect(onward(level, tape, [tick]), level.mapId).toBe(tick);
-    }
+    for (const level of readyLevels()) expect(goesOn(level), level.mapId).toBe(true);
   });
   it('is not there from a place nobody gets away from, and then an earlier one counts', () => {
     // a gap that is much too wide, and only the flag on this side can be reached

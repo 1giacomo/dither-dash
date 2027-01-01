@@ -182,7 +182,8 @@ export interface PieceDef<S extends PieceState = PieceState> {
   /**
    * Where its solid and deadly parts can get to. Keeps pieces from overlapping.
    * Only needed when that is much less than reach(): a black hole pulls from far
-   * away, a portal has two ends with nothing in between. Default: [reach(piece)].
+   * away, a portal has two ends with nothing in between. What others can be inside of,
+   * like deadly water, does not count: see drawBehind. Default: [reach(piece)].
    */
   occupies?(piece: Piece): Rect[];
   create(piece: Piece): S;
