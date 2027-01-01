@@ -55,12 +55,7 @@ export class Effects {
     }
   }
 
-  /** What followed the player breaks. */
-  shatter(at: Vec, now: number): void {
-    this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
-  }
-
-  /** What followed the player is theirs now. */
+  /** They have won something. */
   gain(at: Vec, now: number): void {
     this.burst(40, at.x, at.y, now, { speed: 110, up: 20, colors: [COLOR.gold, COLOR.gold, COLOR.ink, COLOR.orange], life: 0.9, weight: 60 });
   }
@@ -159,23 +154,15 @@ function banner(g: CanvasRenderingContext2D, text: string, color: string): void 
   drawText(g, text, WIDTH / 2, y + 5, color, scale, 'center');
 }
 
-/** Round, best round and difficulty in the top left corner. Gold while this run is the furthest one ever. Returns where the next thing may be drawn. */
-export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; difficulty: number; edited: boolean }): number {
-  const y = 6, left = s.edited ? 'Your level' : `Round ${s.round}`, best = !s.edited && s.best > s.round ? `best ${s.best}` : '';
-  const dot = 6 + textWidth(left) + 3, words = best ? dot + 5 + textWidth(best) : 6 + textWidth(left);
+/** Which level this is, and the best one so far, in the top left corner. Gold while this run is the furthest one ever. */
+export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; edited: boolean }): void {
+  const y = 6, left = s.edited ? 'Your level' : `Level ${s.round}`, best = !s.edited && s.best > s.round ? `best ${s.best}` : '';
+  const dot = 6 + textWidth(left) + 3;
   g.fillStyle = COLOR.night;
-  g.fillRect(3, y - 3, words + (s.edited ? 0 : 33), 11);
-  drawText(g, left, 6, y, !s.edited && s.record && s.round > 2 ? COLOR.gold : COLOR.dim);
-  if (best) {
-    g.fillRect(dot, y + 2, 1, 1);
-    drawText(g, best, dot + 5, y, COLOR.dim);
-  }
-  const end = 3 + words + (s.edited ? 0 : 33) + 6;
-  if (s.edited) return end;
-  // difficulty: five steps, filling up
-  for (let i = 0; i < 5; i++) {
-    g.fillStyle = s.difficulty * 5 > i + 0.001 ? (i > 2 ? COLOR.red : COLOR.gold) : COLOR.line;
-    g.fillRect(words + 7 + i * 5, y + 4 - i, 3, 1 + i);
-  }
-  return end;
+  g.fillRect(3, y - 3, (best ? dot + 5 + textWidth(best) : 6 + textWidth(left)), 11);
+  drawText(g, left, 6, y, !s.edited && s.record && s.round > 2 ? COLOR.gold : COLOR.ink);
+  if (!best) return;
+  g.fillStyle = COLOR.dim;
+  g.fillRect(dot, y + 2, 1, 1);
+  drawText(g, best, dot + 5, y, COLOR.dim);
 }

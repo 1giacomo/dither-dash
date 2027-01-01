@@ -8,10 +8,10 @@ export interface Helped { level: Level; difficulty: number }
 const FALLS = 12;
 
 /**
- * Help comes only to whoever wants it. After some falls it is offered, in one
- * line, and by then it has been worked out: one key, and it is there. Doing
- * nothing is a no, and whoever says so gets rid of the line until help is due
- * again. Whoever has taken some can ask for more right away.
+ * Help comes only to whoever wants it. After some falls it is offered, once, and
+ * by then it has been worked out: one key, and it is there. Doing nothing is a
+ * no, and after a clear no it is not there any more until it is due again.
+ * Whoever has taken some can ask for more right away.
  */
 export class Help {
   private ready: Helped | null = null;
@@ -24,6 +24,8 @@ export class Help {
   private step = 0;
   private falls: readonly Vec[] = [];
   private turn = 0;
+  /** How often it was offered, in all levels together. Tells a new offer from the one before. */
+  times = 0;
 
   /** `waited`: the player is told as soon as it is there. Otherwise nobody may ever ask for it. */
   constructor(private make: (level: Level, difficulty: number, falls: readonly Vec[], waited: boolean) => Promise<Level>) {}
@@ -31,6 +33,7 @@ export class Help {
   /** The player falls and falls. `falls`: where, since the last time. */
   offer(level: Level, from: number, to: number, falls: readonly Vec[]): void {
     this.due = true;
+    this.times++;
     this.step = from - to;
     this.falls = [...this.falls, ...falls].slice(-FALLS);
     // what was offered before can still be taken until this is there
@@ -44,7 +47,7 @@ export class Help {
     }, error => { if (waited) console.error(error); });
   }
 
-  /** The line is due: there is help, and it is time to say so. */
+  /** There is help, and it is time to say so. */
   get offered(): boolean { return this.due && this.ready !== null; }
   /** There was some, and nobody wanted any. */
   get refused(): boolean { return (this.offered || this.no) && !this.taken; }

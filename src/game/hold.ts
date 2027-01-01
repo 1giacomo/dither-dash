@@ -1,5 +1,5 @@
 import { PLAYER_H, PLAYER_W, WIDTH } from '../core/constants';
-import type { View } from '../core/types';
+import type { Vec, View } from '../core/types';
 import { capArt, drawCap } from '../design/caps';
 import { COLOR } from '../design/palette';
 import { drawText, textWidth } from '../design/text';
@@ -47,15 +47,20 @@ export class Hold {
 /** The bar: this many blocks, and their size with the gap to the next. */
 const BLOCKS = 10, BLOCK = 4;
 
+/** Where a small sign of this size goes: over the player's head, or below the feet when there is no room. */
+export function overHead(at: Vec, w: number, h: number): Vec {
+  const x = Math.round(Math.max(3, Math.min(WIDTH - w - 3, at.x + PLAYER_W / 2 - w / 2))), over = Math.round(at.y) - h - 8;
+  return { x, y: over < 3 ? Math.max(3, Math.round(at.y) + PLAYER_H + 8) : over };
+}
+
 /**
  * A small sign over the player's head: the key, what comes when it is held, and
  * how much of that is done. `far` null: it is on its way, however long it takes.
  */
-export function drawHold(g: CanvasRenderingContext2D, cap: string, text: string, far: number | null, at: { x: number; y: number }, { time, calm }: View): void {
+export function drawHold(g: CanvasRenderingContext2D, cap: string, text: string, far: number | null, at: Vec, { time, calm }: View): void {
   const { w: capW, h: capH } = capArt(cap), wide = Math.max(textWidth(text), BLOCKS * BLOCK - 1);
   const w = capW + wide + 12, h = Math.max(capH, 11) + 6;
-  const x = Math.round(Math.max(3, Math.min(WIDTH - w - 3, at.x + PLAYER_W / 2 - w / 2))), over = Math.round(at.y) - h - 8;
-  const y = over < 3 ? Math.max(3, Math.round(at.y) + PLAYER_H + 8) : over, left = x + capW + 8, top = y + ((h - 11) >> 1);
+  const { x, y } = overHead(at, w, h), left = x + capW + 8, top = y + ((h - 11) >> 1);
   g.fillStyle = COLOR.night;
   g.fillRect(x, y, w, h);
   drawCap(g, cap, x + 4, y + ((h - capH) >> 1), true);

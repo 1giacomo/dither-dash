@@ -15,7 +15,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup() {
   const { root, box, at, button, key } = fakePage(), mine: Record<Part, string[]> = { people: STARTERS.map(c => c.id), pieces: [...FIRST_PIECES] }, log: string[] = [], state = { me: 'fib' };
   const collection = new Collection(root, {
-    mine: part => mine[part], playing: () => state.me, onPlay: id => { state.me = id; log.push(`play ${id}`); }, calm: () => true, onBack: () => log.push('back'), onClose: () => log.push('close'),
+    mine: part => mine[part], reached: () => 42, playing: () => state.me, onPlay: id => { state.me = id; log.push(`play ${id}`); }, calm: () => true, onBack: () => log.push('back'), onClose: () => log.push('close'),
   });
   mine.people.push('bug'); // joined while playing
   collection.show();
@@ -45,8 +45,14 @@ describe('the collection on the screen', () => {
     key('KeyQ');
     expect(at()).toBe('bug');
     key('KeyE'); key('ArrowRight');
-    expect(at()).toBe('block.single');
+    expect(at()).toBe('gadget.ice');
     expect(log).toEqual([]);
+  });
+  it('says at which level a missing piece comes', () => {
+    const { press, button } = setup();
+    press('r2');
+    expect(['gadget.trampoline', 'gadget.ice', 'gadget.booster'].map(id => button(id).ariaLabel))
+      .toEqual(['Trampoline, Floors, 1 of 5', 'Ice, comes at level 40, Floors, 1 of 5', 'Booster, comes at level 340, Floors, 1 of 5']);
   });
   it('goes back to the menu, or straight on with the game', () => {
     const { collection, box, press, log } = setup();

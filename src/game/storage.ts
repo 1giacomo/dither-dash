@@ -8,15 +8,13 @@ export interface Saved {
   mode?: string;
   /** Characters that have joined, by id. See roster.ts. */
   met?: string[];
-  /** Pieces that have been won, by type. See stock.ts. */
+  /** Pieces that have come, by type. See stock.ts. */
   pieces?: string[];
   /** When the next stranger turns up, and how. See encounters/often.ts. */
   meeting?: unknown;
   // every way to play keeps what it needs in one field of its own
   /** The run of Infinite, to go on with. See run.ts. */
   infinite?: unknown;
-  /** Has the key for starting again ever been used? See stuck.ts. */
-  restarted?: boolean;
   /** What has been won, and how often. See prizes.ts. */
   prizes?: Partial<Record<string, number>>;
   /** Stays as it is until the story comes back. */

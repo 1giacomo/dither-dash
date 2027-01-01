@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CREATURES, STARTERS } from '../../characters';
 import { COLLECTIONS } from '../../characters/collections';
-import { FIRST_PIECES, PIECE_SETS, Stock } from '../stock';
-import { ABOUT, MISSING } from './about';
+import { FIRST_PIECES, PIECE_LEVELS, PIECE_SETS, Stock } from '../stock';
+import { ABOUT, missing } from './about';
 import { groupsOf, knownOf } from './groups';
 import { WALLPAPER } from './house';
 import { footOf, NARROW, wordsWide, wrap } from './look';
@@ -10,9 +10,8 @@ import { footOf, NARROW, wordsWide, wrap } from './look';
 const first = STARTERS.map(c => c.id);
 
 describe('what there is to see in the collection', () => {
-  it('is only the first ones for whoever begins, and nothing hints at more', () => {
+  it('is only the first characters for whoever begins, and nothing hints at more', () => {
     expect(groupsOf('people', first)).toEqual([{ id: 'first', name: null, who: first }]);
-    expect(groupsOf('pieces', FIRST_PIECES)).toEqual([{ id: 'first', name: null, who: FIRST_PIECES }]);
     expect(knownOf('people', first)).toEqual(first);
   });
   it('is a whole collection as soon as one of it has come, with those who are missing', () => {
@@ -21,6 +20,10 @@ describe('what there is to see in the collection', () => {
     // Fib is a fox: that is where Fib lives now
     expect(rest!.who).toEqual(first.filter(id => id !== 'fib'));
     expect(more).toEqual([]);
+  });
+  it('is every piece from the beginning, always in the same place: when they come is no secret', () => {
+    const all = PIECE_SETS.map(({ id, name, types }) => ({ id, name, who: types }));
+    for (const mine of [FIRST_PIECES, [...FIRST_PIECES, 'power.star', 'gadget.fan']]) expect(groupsOf('pieces', mine)).toEqual(all);
   });
   it('comes in the order in which it turned up', () => {
     const ids = (mine: string[]) => groupsOf('people', [...first, ...mine]).map(group => group.id);
@@ -31,8 +34,6 @@ describe('what there is to see in the collection', () => {
     const everybody = CREATURES.map(c => c.id), stock = new Stock();
     expect(groupsOf('people', everybody).map(group => group.id).sort()).toEqual(COLLECTIONS.map(c => c.id).sort());
     expect(knownOf('people', everybody).sort()).toEqual([...everybody].sort());
-    stock.everything();
-    expect(groupsOf('pieces', stock.mine()).map(group => group.id).sort()).toEqual(PIECE_SETS.map(set => set.id).sort());
     expect(knownOf('pieces', stock.mine()).sort()).toEqual([...stock.all].sort());
   });
   it('has a painted wall for every collection', () => {
@@ -41,7 +42,7 @@ describe('what there is to see in the collection', () => {
 });
 
 describe('the words about them', () => {
-  const texts = [...Object.values(ABOUT.people), ...Object.values(ABOUT.pieces), ...Object.values(MISSING)];
+  const texts = [...Object.values(ABOUT.people), ...Object.values(ABOUT.pieces), missing('people', 'bug', 1), ...Object.keys(PIECE_LEVELS).map(id => missing('pieces', id, 999))];
   it('are there for everybody and everything, and for nobody else', () => {
     expect(Object.keys(ABOUT.people).sort()).toEqual(CREATURES.map(c => c.id).sort());
     expect(Object.keys(ABOUT.pieces).sort()).toEqual([...new Stock().all].sort());

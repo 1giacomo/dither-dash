@@ -1,3 +1,4 @@
+import { PLAYER_W } from '../core/constants';
 import { randomSeed } from '../core/rng';
 import type { Level, Piece, SimEvent, Vec } from '../core/types';
 import { evolveAhead, evolveAsync, pack, solveAhead } from '../generator';
@@ -8,7 +9,6 @@ import { drawDark } from './dark';
 import { drawStatus, Effects } from './effects';
 import type { Game } from './game';
 import { Help, type Helped } from './help';
-import { Loot, WINS } from './loot';
 import { isPractice } from './practice';
 import { winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
@@ -37,8 +37,6 @@ export class Flow {
   private lessons: Move[] = [];
   readonly rounds = new Rounds();
   readonly effects = new Effects();
-  /** In the last rounds on a map there is a piece to win. */
-  readonly loot = new Loot();
   /** What is odd about this level, until it is beaten. */
   private twist: Twist | null = null;
   /** For whoever is stuck, if they want it. */
@@ -47,7 +45,7 @@ export class Flow {
   private ahead = new Ahead();
   private roundStarted = 0;
   private turn = 0;
-  /** A piece was won. Its picture comes from somewhere else, see collection/moment.ts. */
+  /** They got to the level at which this piece comes. Its picture comes from somewhere else, see collection/moment.ts. */
   onPiece: (type: string) => void = () => {};
   /** Is somebody building right now? Nobody can do that in the dark. */
   building: () => boolean = () => false;
@@ -64,18 +62,9 @@ export class Flow {
     game.overlay((g, view) => {
       if (!this.active && !this.demo) return;
       const playing = this.active && game.mode === 'play';
-      if (playing) {
-        if (this.twist?.kind === 'dark' && !this.building()) drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
-        this.loot.look(game.level);
-        if (!game.paused && !game.practising && this.loot.follow(game.world)) {
-          this.say(`${WINS} rounds without falling`);
-          this.remember();
-        }
-        this.loot.draw(g, view);
-      }
+      if (playing && this.twist?.kind === 'dark' && !this.building()) drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
       this.effects.draw(g, view);
-      if (!playing) return;
-      this.loot.drawCount(g, drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) }), 6);
+      if (playing) drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) });
     });
     game.on('sim', events => this.happened(events));
     game.on('tick', () => this.bringHelp());
@@ -84,13 +73,12 @@ export class Flow {
       if (this.own || (!this.active && !this.demo)) return;
       this.cancel();
       this.rounds.skipped();
-      this.loot.resume(null);
       this.dress(null);
       this.effects.clear();
       this.roundStarted = game.time;
       this.remember();
     });
-    game.on('mode', () => { if (!this.active) return; this.cancel(); this.loot.resume(null); this.rounds.release(); this.roundStarted = game.time; });
+    game.on('mode', () => { if (!this.active) return; this.cancel(); this.roundStarted = game.time; });
   }
 
   /** Play this run from here on. Its level is the one that is on the screen already. */
@@ -100,9 +88,6 @@ export class Flow {
     this.demo = false;
     this.rounds.begin(run);
     this.lessons = [...run.lessons];
-    this.loot.resume(run.piece ?? null);
-    if (this.loot.kept) this.rounds.hold(WINS - this.loot.kept.won);
-    else this.bring(this.game.level, true);
     this.dress(run.twist);
     this.roundStarted = this.game.time;
     this.remember();
@@ -122,7 +107,7 @@ export class Flow {
     this.game.look = twist?.kind === 'broken' ? twist.look : null;
   }
   /** The run so far. */
-  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons, piece: this.loot.kept, twist: this.twist }; }
+  get run(): Run { return { ...this.rounds.standing, level: this.game.level, lessons: this.lessons, twist: this.twist }; }
   /** What somebody is building in debug mode is not part of the run. */
   private remember(): void { if (this.active && !isEdited(this.game.level)) this.keep(this.run); }
 
@@ -134,12 +119,10 @@ export class Flow {
     for (const e of events) {
       // no round, no medal, no habit, and nothing gets easier either: just once more
       if (isPractice(this.game, e)) {
-        if (e.type === 'die') this.dropPiece(); // or the flag would be a way out of every fall
         void this.after(e.type === 'finish' ? AFTER_WIN : AFTER_DEATH, () => null);
         continue;
       }
       if (e.type === 'die') {
-        this.dropPiece();
         const { difficulty } = this.rounds, next = this.rounds.died({ x: e.x, y: e.y }, edited);
         if (next.level === 'easier') {
           const deaths = [...this.rounds.deathSpots];
@@ -151,11 +134,11 @@ export class Flow {
       if (e.type === 'finish') {
         this.game.level.proof ??= this.game.tape ?? undefined; // a level the player has rebuilt: this is how it is done
         const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
-        const piece = edited || lesson ? null : this.loot.won();
-        if (!piece && !this.loot.here) this.rounds.release(); // left behind: nothing to stay for
         const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
-        const news = next.record ? [`New record: round ${this.rounds.round}`] : [];
-        if (piece && stock.unlock(piece)) { this.effects.gain(this.loot.spot, this.game.time); this.onPiece(piece); }
+        const news = next.record ? [`New record: level ${this.rounds.round}`] : [];
+        const pieces = stock.reach(this.rounds.best);
+        if (pieces.length) this.effects.gain({ x: e.x + PLAYER_W / 2, y: e.y }, this.game.time);
+        pieces.forEach(this.onPiece);
         if (!edited && this.twist?.kind === 'broken') winPrize('broken');
         const alone = !edited && this.help.refused;
         if (alone) winPrize('stubborn');
@@ -170,29 +153,6 @@ export class Flow {
         }, next.why);
       }
     }
-  }
-
-  /** A round begins. There may be a piece to win, and then the level stays for exactly as long as that takes. */
-  private bring(level: Level, fresh: boolean): void {
-    const { loot, rounds } = this;
-    rounds.expects(level);
-    if (lessonOf(level.mapId)) loot.resume(null);
-    else if (loot.arrive(level, fresh, rounds.left)) rounds.hold(WINS);
-    if (!loot.here) rounds.release();
-  }
-  /** It breaks, where it is. */
-  private dropPiece(): void {
-    if (!this.loot.lose()) return;
-    this.rounds.release();
-    this.effects.shatter(this.loot.spot, this.game.time);
-    this.remember();
-  }
-  /** A piece to win waits above the start, now. For trying it out in the browser console: flow.tryPiece('gadget.fan') */
-  tryPiece(type: string): boolean {
-    if (!stock.missing().includes(type) || !this.loot.offer(this.game.level, type)) return false;
-    this.rounds.hold(WINS);
-    this.game.restart();
-    return true;
   }
 
   /** The next lesson, or the first level of the real game. Both are there at once. */
@@ -219,14 +179,15 @@ export class Flow {
     this.lookAhead();
   }
 
-  /** The line that offers help is on the screen. */
+  /** Help is there for whoever wants it: how often it was offered by now. 0 = there is none. */
+  get offer(): number { return this.offers ? this.help.times : 0; }
   get offers(): boolean { return this.help.offered && this.help.suits(this.game.level) && this.free; }
   /** The player is on this level, and no other one is on its way. */
   private get free(): boolean {
     const { game } = this;
     return !this.pending && !game.practising && game.mode === 'play' && game.status !== 'won';
   }
-  /** No to help: the line goes away until help is due again. False when nobody has asked. */
+  /** No to help: nobody mentions it until help is due again. False when nobody has asked. */
   refuseHelp(): boolean {
     if (!this.offers) return false;
     this.help.refuse();
@@ -318,7 +279,6 @@ export class Flow {
       const level = await evolveAsync(before, 'harder', randomSeed(), { deaths: this.rounds.deathSpots, difficulty, ...(went ? { went } : {}), ...(close ? { close, sky: !!sky } : {}) });
       if (other(level) || this.game.level !== before) return level;
     }
-    if (this.loot.here) return before; // it stays until the piece is won, or lost
     this.rounds.skipped();
     return this.fresh(difficulty);
   }
@@ -343,7 +303,6 @@ export class Flow {
     const lesson = !!lessonOf(level.mapId);
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
-    this.bring(level, !same);
     this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
     const now = this.game.time;
     if (same) {
@@ -376,7 +335,6 @@ export class Flow {
     const { game, rounds } = this;
     if (!this.active || this.waits === wish) return;
     const lesson = !!lessonOf(game.level.mapId);
-    this.dropPiece();
     rounds.skipped();
     this.lessons = [];
     this.roundStarted = game.time;
@@ -387,7 +345,6 @@ export class Flow {
   restart(): void {
     if (this.pending && this.game.status !== 'playing') return;
     if (!this.pending) this.turn++;
-    this.dropPiece(); // or R would be a way out of every fall
     this.game.restart();
   }
   /** Whatever is being prepared is out of date. */

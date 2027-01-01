@@ -1,26 +1,21 @@
-import { COLS, ROWS, TILE } from '../core/constants';
-import type { Level, MapDef, Rect } from '../core/types';
+import { COLS, ROWS } from '../core/constants';
+import type { Level, MapDef } from '../core/types';
 import { MAPS } from './layouts';
 
 /**
- * Six short levels for the very first visit. Each one needs exactly one move
+ * Five short levels for the very first visit. Each one needs exactly one move
  * more than the one before, and says so without a word: by its shape, and with
- * the keys of that move drawn into it. The last one is a trap: whoever takes the
- * first way down to the flag they see is stuck, and only then learns the key for that.
+ * the keys of that move drawn into it.
  *
  * They are not in MAPS, so nobody can choose them and the engine never builds on
  * them, but `mapById` knows them. Their shapes are worked out from COLS and ROWS,
  * so they fit a level of any size. lessons.test.ts proves that each one can be
  * beaten with its move, and not without it.
  */
-export type Move = 'run' | 'jump' | 'high' | 'drop' | 'wall' | 'restart';
+export type Move = 'run' | 'jump' | 'high' | 'drop' | 'wall';
 /** Keys that are shown in the air above a tile. `held`: they are not only tapped. */
-export interface Sign { show: readonly ('move' | 'run' | 'jump' | 'drop' | 'restart')[]; col: number; row: number; held?: boolean }
-export interface Lesson {
-  move: Move; map: MapDef; signs: readonly Sign[];
-  /** Whoever stands in here never gets out. Its sign is only there for them. */
-  trap?: Rect;
-}
+export interface Sign { show: readonly ('move' | 'run' | 'jump' | 'drop')[]; col: number; row: number; held?: boolean }
+export interface Lesson { move: Move; map: MapDef; signs: readonly Sign[] }
 
 /** Where the ground is: the first solid row. */
 const GROUND = ROWS - 5, MID = COLS >> 1;
@@ -40,12 +35,12 @@ function base(shape: (put: (tile: string, col: number, row: number, cols: number
 const PIT = ROWS - GROUND - 1;
 
 /** `high`, `up`: how far above the ground it starts and ends, and where a sign is. */
-interface Shape { from: number; to: number; high?: number; up?: number; signs: readonly (Omit<Sign, 'row'> & { up?: number })[]; trap?: Rect }
+interface Shape { from: number; to: number; high?: number; up?: number; signs: readonly (Omit<Sign, 'row'> & { up?: number })[] }
 function lesson(move: Move, world: string, o: Shape, shape: Parameters<typeof base>[0]): Lesson {
   // a world that is gone some day is no reason to have no lesson
   const look = MAPS.find(m => m.id === world) ?? MAPS[0]!;
   return {
-    move, signs: o.signs.map(({ up = 0, ...sign }) => ({ ...sign, row: GROUND - 1 - up })), ...(o.trap ? { trap: o.trap } : {}),
+    move, signs: o.signs.map(({ up = 0, ...sign }) => ({ ...sign, row: GROUND - 1 - up })),
     map: {
       id: `lesson-${move}`, name: look.name, theme: look.theme, backdrop: look.backdrop, scene: look.scene,
       base: base(shape),
@@ -53,9 +48,6 @@ function lesson(move: Move, world: string, o: Shape, shape: Parameters<typeof ba
     },
   };
 }
-
-/** The trap: a cellar under a thick roof. The hole in its middle is too high for a jump, and too far from its walls. */
-const ROOF = GROUND - 9, HOLE = 10, CELLAR = { from: 3, to: 21 };
 
 export const LESSONS: readonly Lesson[] = [
   // down over a gap that is too wide for walking. Nobody has to jump yet
@@ -86,17 +78,6 @@ export const LESSONS: readonly Lesson[] = [
     put('#', 0, 0, MID - 8, GROUND);
     put('#', MID, GROUND - 8, COLS, 8);
     put('#', MID - 5, GROUND - 12, 2, 9);
-  }),
-  // two cellars, and the flag is in the one behind the wall
-  lesson('restart', 'night-shift', {
-    from: 2, to: CELLAR.to + 5, high: GROUND - ROOF, signs: [{ show: ['restart'], col: HOLE + 6 }],
-    trap: { x: CELLAR.from * TILE, y: (ROOF + 2) * TILE, w: (CELLAR.to - CELLAR.from) * TILE, h: (GROUND - ROOF - 2) * TILE },
-  }, put => {
-    put('#', 0, ROOF, COLS, GROUND - ROOF);
-    put('.', CELLAR.from, ROOF + 2, CELLAR.to - CELLAR.from, GROUND - ROOF - 2);
-    put('.', CELLAR.to + 2, ROOF + 2, COLS - CELLAR.to - 4, GROUND - ROOF - 2);
-    put('.', HOLE, ROOF, 4, 2);
-    put('.', CELLAR.to + 9, ROOF, 4, 2);
   }),
 ];
 

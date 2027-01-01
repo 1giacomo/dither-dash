@@ -6,7 +6,7 @@ import { COLOR } from '../../design/palette';
 import { drawText, textWidth } from '../../design/text';
 import { labels } from '../../motion/gamepad';
 import { inHand, padCap } from '../controls';
-import { MISSING } from './about';
+import { missing } from './about';
 import type { Group, Part } from './groups';
 import type { Camera, Spot } from './plan';
 import { paintedOf, pictureOf, reachOf, shapeOf, type G, type How, type Thing } from './things';
@@ -19,6 +19,8 @@ export interface Scene {
   chosen: Thing; marked: boolean;
   thing(id: string): Thing;
   has(id: string): boolean;
+  /** The best level so far: that is what pieces come for. */
+  reached: number;
   /** What somebody does who is there and not chosen. */
   how(id: string): How;
   /** The whole picture, and which rows of it are for the building and the words below it. */
@@ -62,10 +64,10 @@ const LINE = 8;
 /** Room for the words about the chosen one below a building, `w` pixels wide. */
 export const footOf = (w: number): number => (w < NARROW ? 50 : 42);
 export const wordsWide = (w: number): number => Math.min(w - 16, 260);
-/** Its name, and what there is to say about it, on a plate of night. Whoever is missing keeps their name to themselves. */
-export function drawWords(g: G, { chosen: t, has, part, w }: Scene, y: number): void {
-  const there = has(t.id), x = Math.round(w / 2), name = there ? t.name : '???', size = textWidth(name, 2) <= wordsWide(w) ? 2 : 1;
-  const lines = wrap(there ? t.about : MISSING[part], wordsWide(w)), wide = Math.max(textWidth(name, size), ...lines.map(line => textWidth(line))) + 14;
+/** Its name, and what there is to say about it, on a plate of night. Somebody who is missing keeps their name to themselves, a piece says when it comes. */
+export function drawWords(g: G, { chosen: t, has, part, w, reached }: Scene, y: number): void {
+  const there = has(t.id), x = Math.round(w / 2), name = there || part === 'pieces' ? t.name : '???', size = textWidth(name, 2) <= wordsWide(w) ? 2 : 1;
+  const lines = wrap(there ? t.about : missing(part, t.id, reached), wordsWide(w)), wide = Math.max(textWidth(name, size), ...lines.map(line => textWidth(line))) + 14;
   px(g, COLOR.night, x - wide / 2, y - 5, wide, 5 * size + 8 + lines.length * LINE);
   drawText(g, name, x, y, there ? COLOR.gold : COLOR.dim, size, 'center');
   lines.forEach((line, i) => drawText(g, line, x, y + 5 * size + 5 + i * LINE, COLOR.dim, 1, 'center'));

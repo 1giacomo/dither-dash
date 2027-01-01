@@ -12,7 +12,7 @@ npm run dev
 Then open http://127.0.0.1:5180. The design system is at `/design.html`.
 
 The title plays itself. Press any key and you take over right there, in that
-level: the first round of as many as you can, each new map a random one. Come
+level: the first of as many as you can, each new map a random one. Come
 back later and your character sleeps where you left it.
 
 | Key | Does |
@@ -25,7 +25,7 @@ back later and your character sleeps where you left it.
 | 1 to 9 | Change character |
 | ← → or Q E | In the menu: the character before, the next one |
 | R | Start again |
-| N | Shuffle: the same map with new pieces. Hold it for another map. Neither counts as a round. On the title: a new run |
+| N | Shuffle: the same map with new pieces. Hold it for another map. Neither counts as a level. On the title: a new run |
 | H | Take the help that is offered after some falls. Again: more help. Hold it for no |
 | C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
 | F, G | Dance, and small gestures. Any movement ends them |

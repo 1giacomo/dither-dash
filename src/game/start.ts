@@ -1,10 +1,10 @@
 import type { CharacterDef, Level } from '../core/types';
-import { lessonOf } from '../maps/lessons';
 import type { Flow } from './flow';
 import type { Game } from './game';
 import type { Mode } from './modes';
 import { lessonLevels, readyLevels } from './ready';
 import { firstRun, nextRun, readRun, type Run } from './run';
+import { stock } from './stock';
 import type { Saved } from './storage';
 import type { Title } from './title';
 
@@ -23,10 +23,7 @@ export interface StartOptions {
 /** Has nobody played here yet? Looking at the page alone is no visit, although it leaves something behind: when the next stranger comes. */
 export const isFirstVisit = (saved: Saved): boolean => !saved.infinite && !saved.mode && !saved.character;
 
-/** The title gives away nothing about the trap. */
-const shownLessons = (): Level[] => lessonLevels().filter(l => !lessonOf(l.mapId)?.trap);
-
-/** The mode Infinite: from opening the page to the first round, back to round 1, and away to another mode and back. */
+/** The mode Infinite: from opening the page to the first level, back to level 1, and away to another mode and back. */
 export class Start implements Mode {
   /** The run to go on with. */
   private run: Run | null;
@@ -35,7 +32,11 @@ export class Start implements Mode {
   constructor(private o: StartOptions) {
     this.run = readRun(o.saved);
     this.first = o.first && !this.run;
+    stock.reach(this.best); // whoever has been that far already has it all at once, without a word
   }
+
+  /** The best level of all runs. */
+  get best(): number { return Math.max(this.o.flow.rounds.best, this.run?.best ?? 1); }
 
   /** Behind the title: your level as you left it, or somebody who shows how it is done. */
   open(): void {
@@ -45,7 +46,7 @@ export class Start implements Mode {
     if (run) {
       title.open({ kind: 'back', round: run.round, level: run.level ?? this.level() });
       flow.dress(run.twist);
-    } else title.open({ kind: 'demo', levels: this.first ? shownLessons() : readyLevels(), cast: chosen ? [chosen] : cast() });
+    } else title.open({ kind: 'demo', levels: this.first ? lessonLevels() : readyLevels(), cast: chosen ? [chosen] : cast() });
   }
   private level(): Level { return readyLevels()[0]!; }
 
@@ -92,9 +93,9 @@ export class Start implements Mode {
   restart(): void { this.o.flow.restart(); }
   get pending(): Promise<void> | null { return this.o.flow.pending; }
 
-  /** Round 1. The best round stays. */
+  /** Level 1. The best one stays. */
   again(): void {
-    const { title, flow, game } = this.o, best = Math.max(flow.rounds.best, this.run?.best ?? 1);
+    const { title, flow, game } = this.o, { best } = this;
     title.close();
     this.run = null;
     this.first = false;

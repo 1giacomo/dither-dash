@@ -19,8 +19,6 @@ const MOST = 10;
  * 10 rounds, long ones for a few, and one that was a fight is over once it is won.
  */
 const TOGETHER = 150, ALONE = 75;
-/** Seconds a player is thought to need for each second of the engine's own run, falls included, and how quickly that is corrected. */
-const PACE = 2.5, LEARNS = 0.3;
 /** No single win or death moves the difficulty further than this. */
 const LEAP = 0.12;
 
@@ -38,11 +36,6 @@ export class Director {
   private spent = 0;
   /** Clean wins in a row. */
   private streak = 0;
-  /** Seconds the engine's own run through the level takes that is being played, and how much longer this player takes. */
-  private par = 0;
-  private pace = PACE;
-  /** It has been promised to stay for this many rounds. null = nothing has. */
-  private held: number | null = null;
 
   constructor(public difficulty = 0.2) {}
 
@@ -55,11 +48,9 @@ export class Director {
     if (slow) change = Math.min(change, 0.02);
     this.rounds++;
     this.spent += seconds;
-    if (this.par > 0) this.pace += (seconds / this.par - this.pace) * LEARNS;
-    if (this.held !== null) this.held--;
-    const fresh = this.held === null ? this.rounds >= MOST || this.spent >= TOGETHER || seconds >= ALONE || lost > 10 : this.held <= 0;
+    const fresh = this.rounds >= MOST || this.spent >= TOGETHER || seconds >= ALONE || lost > 10;
     this.forget();
-    if (fresh) this.leave();
+    if (fresh) this.rounds = this.spent = 0;
     return this.advise(change, 'harder', fresh);
   }
 
@@ -75,27 +66,8 @@ export class Director {
     return this.advise(-0.03 - 0.015 * Math.min(4, this.helped), 'easier', false);
   }
 
-  /** This version of the level comes now. `par`: seconds the engine's own run through it takes. */
-  expects(par: number): void { this.par = par; }
-  /**
-   * How many rounds this scenario will probably stay, the one that begins now
-   * included. Planned when it comes, from the length of the level and the pace
-   * of the player, and corrected with every round played on it.
-   */
-  get left(): number {
-    if (this.held !== null) return this.held;
-    const each = (this.par * this.pace + this.spent) / (this.rounds + 1);
-    if (each >= ALONE) return 1;
-    return Math.max(1, Math.min(MOST - this.rounds, each > 0 ? Math.ceil((TOGETHER - this.spent) / each) : MOST));
-  }
-  /** A promise: it stays for exactly this many more rounds, however long they take. */
-  hold(rounds: number): void { this.held = rounds; }
-  /** Never mind. From here on it is decided as always. */
-  release(): void { this.held = null; }
-
   /** A new scenario began for another reason, such as the player asking for one. */
-  restart(): void { this.leave(); this.forget(); }
-  private leave(): void { this.rounds = this.spent = 0; this.held = null; }
+  restart(): void { this.rounds = this.spent = 0; this.forget(); }
 
   /** Call after the level changed: old deaths say nothing about the new one. */
   changed(): void { this.deaths = []; }
