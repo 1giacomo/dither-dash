@@ -5,7 +5,7 @@ import { band, dots, down, ease, paint, pass, px, room, slip, soft, stamp, troub
 
 /** T.sky: morning blue, pale blue, cream, far sea, wet sand, dry sand, dark wood, white, terracotta. */
 type Sky = [string, string, string, string, string, string, string, string, string];
-const HORIZON = 146, LIGHT = { x: 402, y: 34 };
+const HORIZON = 146, LIGHT = { x: 214, y: 34 };
 
 export function backdrop(g: G): void {
   const [blue, pale, cream, sea, wet, sand, wood, white, clay] = T.sky as readonly string[] as Sky;
@@ -20,9 +20,9 @@ export function backdrop(g: G): void {
     return 0.25 + far * 0.6 + (Math.sin(y * (1.5 - far) + soft(x / 26, y / 20) * 5) > 0.5 ? 0.45 : 0);
   }, down(HORIZON + 20));
   lighthouse(g, white, clay, wood);
-  wreck(g, wood, wet);
+  wreck(g, wood, clay, wet);
   // posts below the pier and the landing stage
-  for (const [x, top] of [[440, 100], [488, 100], [518, 52], [564, 52], [212, 100], [262, 100]] as const) {
+  for (const [x, top] of [[488, 70], [552, 70], [612, 70], [568, 6], [626, 6]] as const) {
     px(g, wood, x, top, 6, 258 - top);
     dots(g, wet, 0.5, x, top, 2, 258 - top);
     px(g, wood, x - 2, top + 2, 10, 3);
@@ -43,16 +43,25 @@ function lighthouse(g: G, white: string, clay: string, wood: string): void {
   for (const at of [30, 58, 88]) px(g, wood, x - 2, y + at, 4, 6);
 }
 
-/** Half sunk in the sand, and it was red once. */
-function wreck(g: G, wood: string, wet: string): void {
-  for (let i = 0; i < 30; i++) {
-    const w = 78 - i * 1.3, x = 196 + i * 0.4;
-    dots(g, wood, i < 3 ? 1 : 0.85, x, 212 + i + i * 0.1, w, 1);
-    if (i % 7 === 5) dots(g, wet, 0.6, x + 3, 212 + i, w - 8, 1);
+/** Half sunk in the sand, and it was red once. Its deck is real: see `layouts.ts`. */
+function wreck(g: G, wood: string, clay: string, wet: string): void {
+  const x0 = 480, x1 = 624, deck = 182;
+  for (let i = 0; i < 76; i++) {
+    const from = x0 - 14 + i * 0.5, to = x1 + 4 - i * 0.16;
+    px(g, wood, from, deck + i, to - from, 1);
+    dots(g, clay, i < 8 ? 0.9 : i % 9 === 8 ? 0 : Math.max(0.12, 0.62 - i * 0.008), from + 2, deck + i, to - from - 4, 1);
   }
-  for (let i = 0; i < 5; i++) px(g, wood, 204 + i * 13, 196 + noise(i, 4) * 8, 3, 20);
-  for (let i = 0; i < 44; i++) px(g, wood, 238 + i * 0.35, 212 - i, 3, 1);
-  px(g, wood, 240, 184, 26, 2);
+  for (let i = 0; i < 3; i++) { // portholes
+    const x = 520 + i * 32;
+    for (let dy = -5; dy < 6; dy++) { const w = Math.round(Math.sqrt(30 - dy * dy)); px(g, wet, x - w, deck + 24 + dy, w * 2, 1); if (Math.abs(dy) < 4) px(g, wood, x - w + 2, deck + 24 + dy, w * 2 - 4, 1); }
+  }
+  // a hole with its ribs showing
+  for (let i = 0; i < 26; i++) { const w = 15 + noise(i >> 2, 4) * 12; px(g, wood, 566 - w, deck + 42 + i, w * 2, 1); }
+  for (let i = 0; i < 4; i++) px(g, wet, 549 + i * 11, deck + 42, 2, 26);
+  // what is left of the mast
+  for (let i = 0; i < 62; i++) px(g, wood, 512 + i * 0.3, deck - i, 4, 1);
+  px(g, wood, 516, deck - 44, 30, 2);
+  for (let i = 0; i < 18; i++) dots(g, wet, 0.7, 519 + i * 0.3, deck - 42 + i, 20 - i, 1);
 }
 
 const CRAB = [['k.....k', '.kccck.', 'ccccccc', '.k.k.k.'], ['.k...k.', '.kccck.', 'ccccccc', 'k.k.k.k']];

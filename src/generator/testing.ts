@@ -5,6 +5,17 @@ import type { Collider, Level, Rect } from '../core/types';
 import { baseAt, mapById } from '../maps';
 import { occupied, pieceDef } from '../pieces';
 import { box } from '../pieces/kit';
+import { createWorld, stepWorld } from '../sim/world';
+import { onward } from './onward';
+import { unpack } from './tape';
+
+/** Is the way on found from the middle of the run that beats it? Whoever keeps falling there gets a practice flag. */
+export function goesOn(level: Level): boolean {
+  const world = createWorld(level), stood: number[] = [], tape = level.proof!;
+  for (const input of unpack(tape)) { stepWorld(world, input); if (world.player.grounded && !world.player.finished) stood.push(world.tick); }
+  const tick = stood[Math.floor(stood.length * 0.6)]!;
+  return onward(level, tape, [tick]) === tick;
+}
 
 /** Everything that is wrong with a level, in words. */
 export function faults(level: Level): string[] {

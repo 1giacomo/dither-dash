@@ -396,7 +396,12 @@ export function drawFrost(g: CanvasRenderingContext2D, w: World, view: View): vo
     painted = { world: w, time: w.time, edge: T.edge };
     s.clearRect(0, 0, WIDTH, HEIGHT);
     for (const { rt, soft, blocks } of parts) {
-      drawIce(s, blocks, pen => rt.def.draw(pen, rt, { ...view, time: w.time }));
+      const then = { ...view, time: w.time };
+      drawIce(s, blocks, pen => {
+        rt.def.drawBehind?.(pen, rt, then);
+        // what lies in the water is caught in the ice
+        for (const other of rt.def.drawBehind ? w.pieces : [rt]) { pen.save(); other.def.draw(pen, other, then); pen.restore(); }
+      });
       for (const c of soft) drawRime(s, c, false);
     }
   }

@@ -7,6 +7,7 @@ import { gondola } from './gondola';
 import { invaders } from './invaders';
 import { giant } from './giant';
 import { lamp } from './lamp';
+import { laundry } from './laundry';
 import { paternoster } from './paternoster';
 import { ring } from './ring';
 import { sapling } from './sapling';
@@ -22,4 +23,5 @@ export const LANDMARKS: PieceDef<any>[] = [
   daybreak, scales, sapling, train, balloon, sign,
   soda, crane, gondola, glowcap, invaders, ring,
   windows, giant, tide, paternoster, lamp,
+  laundry,
 ];

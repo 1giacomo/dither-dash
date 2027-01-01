@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { InputFrame, Level, MapDef } from '../core/types';
 import { generate, pack, replay, solve } from '../generator';
 import { interest } from '../generator/generate';
-import { faults } from '../generator/testing';
+import { faults, goesOn } from '../generator/testing';
 import { MAPS, worldOf } from '../maps';
 import { lessonLevel, LESSONS } from '../maps/lessons';
 import { createWorld, stepWorld } from '../sim/world';
@@ -20,14 +20,14 @@ const SHORT = 3, LONG = 11;
 /** Worth watching: it goes somewhere, and past something. */
 const LIVELY = 7;
 
-const works = (level: Level): boolean => !!winning(level) && !faults(level).length;
+const works = (level: Level): boolean => !!winning(level) && !faults(level).length && goesOn(level);
 
 /** The first level of this map that is good to watch, or else the best of a few. */
 function pick(map: MapDef): Level[] {
   let best: { level: Level; score: number } | null = null;
   for (let seed = 1; seed <= SEEDS && !(best && best.score >= LIVELY); seed++) {
     const level = generate({ map, seed, difficulty: DIFFICULTY }), inputs = winning(level);
-    if (!inputs || inputs.length < SHORT * 60 || inputs.length > LONG * 60) continue;
+    if (!inputs || inputs.length < SHORT * 60 || inputs.length > LONG * 60 || !goesOn(level)) continue;
     const score = interest(level, replay(level, inputs)!);
     if (!best || score > best.score) best = { level, score };
   }

@@ -1,5 +1,5 @@
 import type { Collider, Piece, PieceDef, Rect, Vec } from '../../core/types';
-import { STEP, TILE } from '../../core/constants';
+import { HEIGHT, STEP, TILE } from '../../core/constants';
 import { pieceRect } from '../../core/geometry';
 import { ditherRect } from '../../design/dither';
 import { COLOR } from '../../design/palette';
@@ -57,8 +57,9 @@ export const paternoster: PieceDef<State> = {
     return Array.from({ length: count(l) }, (_, i): Collider => ride(cabin(piece, l, s.t, i), cabin(piece, l, s.t - STEP, i), i));
   },
   draw: (g, { piece, state: s }, view) => {
-    // the shaft goes on down to where the picture ends, and up to its top edge when it nearly gets there
-    const l = loop(piece), own = shaft(piece), y = own.y <= TILE ? 0 : own.y, r = { ...own, y, h: Math.max(own.y + own.h, view.bottom ?? 0) - y }, turn = (tiles(piece, 'speed', 3) * s.t) / TURNING * turnOf(piece);
+    // the shaft goes on up and down to the edges of the picture when it nearly gets there
+    const l = loop(piece), own = shaft(piece), y = own.y <= TILE ? 0 : own.y, end = own.y + own.h;
+    const r = { ...own, y, h: (end < HEIGHT - 2 * TILE ? end : Math.max(end, view.bottom ?? HEIGHT)) - y }, turn = (tiles(piece, 'speed', 3) * s.t) / TURNING * turnOf(piece);
     // the dark shaft, its rails, and the wheels
     px(g, T.outline, r.x, r.y, r.w, r.h);
     ditherRect(g, r, T.deep, 0.35);

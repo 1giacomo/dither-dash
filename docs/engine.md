@@ -33,6 +33,16 @@ Six maps come in more than one shape (`src/maps/shapes.ts`): Sugar rush with two
 
 A function per map puts its parts together from a number. Not every number makes a good map: the list `good` has those that were looked at and that pass the tests every map has to pass (`shapes-*.test.ts`). To get another one, try numbers, add one to `good`, and run these tests. Put it at the end: levels that are stored know their shape by its place in the list.
 
+## A machine is never the whole way
+
+What a map brings along may carry the player far, but it must not lead to a flag on its own: then a level is only a matter of riding along. `alone.test.ts` lists the maps that are drawn that way and tries every start with every goal. What helps:
+
+- **Two machines that don't meet** (`grand-hotel`): one elevator goes up to the ballroom, the other one starts on its far side, and the engine has to bridge what is in between. Floors are 6 tiles apart and solid, so nobody gets past the elevators.
+- **Floors one step too high** (`laundry-day`): one-way floors 4 tiles apart are out of reach for a jump, a step of 1 or 2 tiles is enough. They have to be one-way from wall to wall: where a solid tile begins one can hold on.
+- **A way that is only there at times** (`low-tide`): the foot of the cliff is as high as the sea gets, so everybody goes through below it while the sea is gone.
+
+Pieces may stand in water: `occupies` of the tide names only its boats. Water is drawn in two parts, `drawBehind` the ground and the other pieces and `drawFront` of them (see `PieceDef`), so that one sees what lies in it.
+
 ## Playing against the player
 
 - `habits.ts` remembers how the player got through. The same way twice is a habit. A way much shorter than the one the engine had in mind is a shortcut.

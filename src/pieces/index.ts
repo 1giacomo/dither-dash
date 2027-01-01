@@ -1,4 +1,4 @@
-import type { MapDef, Piece, PieceDef, Rect, Rot } from '../core/types';
+import type { MapDef, Piece, PieceDef, PieceRuntime, Rect, Rot, View } from '../core/types';
 import { GADGETS } from './gadgets';
 import { HAZARDS } from './hazards';
 import { LANDMARKS } from './landmarks';
@@ -20,6 +20,12 @@ export const occupied = (piece: Piece): Rect[] => {
   const def = pieceDef(piece.type);
   return def.occupies?.(piece) ?? [def.reach(piece)];
 };
+/** All of it, front and back, for where it stands alone. */
+export function drawPiece(g: CanvasRenderingContext2D, rt: PieceRuntime<any>, view: View): void {
+  rt.def.drawBehind?.(g, rt, view);
+  rt.def.draw(g, rt, view);
+  rt.def.drawFront?.(g, rt, view);
+}
 export const hasPiece = (type: string): boolean => byType.has(type);
 
 /** A piece with its default size and settings. */

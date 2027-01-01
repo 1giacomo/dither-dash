@@ -8,12 +8,13 @@ import * as candy from './worlds/candy';
 import * as cave from './worlds/cave';
 import * as city from './worlds/city';
 import * as clouds from './worlds/clouds';
+import * as courtyard from './worlds/courtyard';
 import * as desktop from './worlds/desktop';
 import * as factory from './worlds/factory';
 import * as forest from './worlds/forest';
 import * as harbour from './worlds/harbour';
-import * as hills from './worlds/hills';
 import * as hotel from './worlds/hotel';
+import * as lounge from './worlds/lounge';
 import * as metro from './worlds/metro';
 import { placed } from './worlds/paint';
 import * as pyramids from './worlds/pyramids';
@@ -117,32 +118,49 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(46, 21), at(41, 21), at(36, 21)],
     goals: [at(1, 6), at(6, 6), at(12, 6)],
   },
-  // up through five floors, in an elevator that never stops
+  // up in one elevator, over the ballroom, and on up in the other one: neither of them goes all the way
   {
     id: 'grand-hotel', name: 'Grand hotel', theme: theme.HOTEL, ...placed(hotel, 0, 0),
     base: [
-      ...rows(3, EMPTY),
-      '=====================......=====================',
-      EMPTY,
-      '.===............................................',
-      EMPTY,
-      '=====================......=====================',
-      ...rows(3, EMPTY),
-      '=====================......=====================',
-      EMPTY,
-      '............................................===.',
-      EMPTY,
-      '=====================......=====================',
-      EMPTY,
-      '.===............................................',
-      EMPTY,
-      '=====================......=====================',
-      ...rows(3, EMPTY),
-      '#####################......#####################',
+      ...rows(5, EMPTY),
+      '###################################......#######',
+      ...rows(5, EMPTY),
+      '#######......####..............####......#######',
+      ...rows(5, EMPTY),
+      '#######......###################################',
+      ...rows(5, EMPTY),
+      '#######......###################################',
     ],
-    landmarks: [{ type: 'landmark.paternoster', col: 21, row: 22, params: { high: 23, speed: 5, phase: 0.8 }, short: { params: { high: 7 } } }],
-    starts: [at(3, 22), at(11, 22), at(44, 22)],
-    goals: [at(4, 2), at(43, 2), at(45, 6)],
+    landmarks: [
+      { type: 'landmark.paternoster', col: 7, row: 21, params: { high: 15, speed: 5, phase: 0.8 }, short: { params: { high: 9 } } },
+      { type: 'landmark.paternoster', col: 35, row: 9, params: { high: 11, speed: 5, turn: -1, phase: 0.3 } },
+    ],
+    starts: [at(2, 22), at(22, 22), at(44, 22)],
+    goals: [at(2, 4), at(15, 4), at(28, 4), at(44, 4), at(44, 10)],
+  },
+  // two houses with six floors each, one floor always a little too high, and the washing goes back and forth in between
+  {
+    id: 'laundry-day', name: 'Laundry day', theme: theme.COURTYARD, ...placed(courtyard, 0, 0),
+    base: [
+      ...rows(3, EMPTY),
+      '================................================',
+      ...rows(3, EMPTY),
+      '================................================',
+      ...rows(3, EMPTY),
+      '================................================',
+      ...rows(3, EMPTY),
+      '================................================',
+      ...rows(3, EMPTY),
+      '================................================',
+      ...rows(3, EMPTY),
+      '################################################',
+    ],
+    landmarks: [
+      { type: 'landmark.laundry', col: 17, row: 15, params: { speed: 3.5 } },
+      { type: 'landmark.laundry', col: 17, row: 7, params: { speed: 3.5, turn: -1, phase: 0.5 }, short: { params: { speed: 2.5 } } },
+    ],
+    starts: [at(2, 22), at(24, 22), at(45, 22), at(13, 18)],
+    goals: [at(6, 2), at(13, 2), at(34, 2), at(45, 2)],
   },
   // right to left and up: by the wisp below, or up the side of the towering one
   {
@@ -166,21 +184,28 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(46, 16), at(42, 16), at(38, 16)],
     goals: [at(1, 7), at(7, 7), at(18, 4), at(43, 6)],
   },
-  // left to right: over the sea floor at low tide, or in the boats at high tide
+  // out in a boat while the sea is there. The cave below the cliff is full of it: through there once it is gone, and up past a ship that sank
   {
     id: 'low-tide', name: 'Low tide', theme: theme.HARBOUR, ...placed(harbour),
     base: [
-      ...rows(6, EMPTY),
-      '...........................................=====',
-      ...rows(3, EMPTY),
-      '....................====..............==========',
-      EMPTY,
-      ...rows(10, '########........................................'),
-      ...rows(2, '#'.repeat(COLS)),
+      ...rows(4, '..........................##########............'),
+      ...rows(2, '...........................########.............'),
+      '...........................########........=====',
+      ...rows(2, '...........................########.............'),
+      '............................######..............',
+      '............................######....==========',
+      '............................######..............',
+      '########....................######..............',
+      '########......###...........######..............',
+      '########......###............####...............',
+      ...rows(2, '########......###...............................'),
+      '########......###.....................=========.',
+      ...rows(4, '########......###...............................'),
+      ...rows(2, '################################################'),
     ],
-    landmarks: [{ type: 'landmark.tide', col: 12, row: 21, params: { other: 18, left: 4, right: 33, phase: 0.45 }, short: { params: { other: 0 } } }],
-    starts: [at(1, 11), at(6, 11)],
-    goals: [at(40, 9), at(46, 5)],
+    landmarks: [{ type: 'landmark.tide', col: 10, row: 21, params: { other: 11, left: 2, right: 35, round: 11, phase: 0.55 }, short: { params: { other: 0 } } }],
+    starts: [at(1, 11), at(6, 11), at(15, 12)],
+    goals: [at(43, 16), at(40, 9), at(46, 5)],
   },
   // right to left: off the roof, down into the alley and up the neon sign. Falling only costs time
   {
@@ -224,23 +249,23 @@ export const MAPS: readonly MapDef[] = [
     starts: [at(46, 18), at(41, 18)],
     goals: [at(1, 5), at(5, 5), at(14, 4)],
   },
-  // right to left over somebody who is asleep, from his toes to his head, and up with his breath. He is all the ground there is
+  // right to left over somebody who fell asleep on the couch: from the popcorn onto the belly, and up with a breath
   {
-    id: 'do-not-wake', name: 'Do not wake', theme: theme.HILLS, ...placed(hills), drawn: 17,
+    id: 'do-not-wake', name: 'Do not wake', theme: theme.LOUNGE, ...placed(lounge, 0, 0), drawn: 17,
     base: [
       ...rows(6, EMPTY),
       '.....................======.....................',
       ...rows(3, EMPTY),
       '=======.........................................',
       ...rows(6, EMPTY),
-      '....##.......................................###',
-      '.######............................##........###',
-      '########..........................####......####',
-      '########..####..................#######.....####',
+      '....##.............................####......###',
+      '.######............................####......###',
+      '########...........................####.....####',
+      '########..####..................##.####.....####',
       ...rows(3, '##############..................################'),
     ],
     landmarks: [{ type: 'landmark.giant', col: 14, row: 20, params: { breath: 2, phase: 0.65 }, short: { params: { rise: 1, sneeze: 3 } } }],
-    starts: [at(46, 16), at(35, 17)],
+    starts: [at(46, 16), at(36, 16)],
     goals: [at(2, 9), at(24, 5)],
   },
   // bottom to top through a hanging flue, bouncing from side to side. Falling only costs time
