@@ -1,4 +1,4 @@
-import { PLAYER_W, TILE } from '../core/constants';
+import { PLAYER_W, STEP, TILE } from '../core/constants';
 import { standIn } from '../core/geometry';
 import type { Level, SimEvent, Vec, World } from '../core/types';
 import { cloneWorld } from '../sim/world';
@@ -9,6 +9,8 @@ import { HERE, momentOf } from './practice';
 export const FALLS = 3, SAME = 4 * TILE;
 /** Closer to the start than this, a flag saves nobody anything. They are told about the key as long as they are this close. */
 export const AWAY = 6 * TILE;
+/** Seconds it takes to read that, all tries together: whoever runs off at once sees it again at the next start. */
+export const READ = 3;
 /** Ticks between two moments that are remembered, and how many of them. */
 const EVERY = 12, MOST = 80;
 /** Seconds before a fall that are too late already: they were on their way into it. */
@@ -48,9 +50,9 @@ export class Stumbles {
   private falls: Vec[] = [];
   private level: Level | null = null;
   private known: boolean;
-  /** They have got one, and were not told yet that they can put it down themself. */
-  private gave = false;
-  /** They are at the start for the first time since it is gone: this is when they are told. */
+  /** Seconds they still have to be told that they can put one down themself. */
+  private left = 0;
+  /** The flag is gone, and they are at the start: this is where they are told. */
   tells = false;
   /** Of the question that is still open. 0 = there is none. */
   private asked = 0;
@@ -80,15 +82,10 @@ export class Stumbles {
   }
   private learn({ player }: World): void {
     const { from, given, level } = this.game;
-    if (from) {
-      if (given) return;
-      this.know(); // they have put one down themself
-      this.gave = this.tells = false;
-      return;
-    }
+    if (from && !given) { this.know(); this.left = 0; } // they have put one down themself
     const start = standIn(level.start), near = Math.hypot(player.x - start.x, player.y - start.y) < AWAY;
-    if (!near) this.tells = false;
-    else if (this.gave && this.game.status === 'playing' && this.o.counts()) { this.gave = false; this.tells = true; }
+    this.tells = this.left > 0 && !from && near && this.game.status === 'playing' && this.o.counts();
+    if (this.tells) this.left -= STEP;
   }
 
   private remember(world: World): void {
@@ -128,7 +125,8 @@ export class Stumbles {
     // by now they may have made it, have put one down themself, or look at something else
     if (!from || this.known || game.level !== level || game.from || game.status === 'won' || !this.o.counts()) return;
     game.from = from;
-    game.given = this.gave = true;
+    game.given = true;
+    this.left = READ;
     this.know();
     this.o.say('Practice from here', 'You begin at the flag until you make it once');
     this.o.onFlag({ x: from.player.x + PLAYER_W / 2, y: from.player.y });

@@ -52,7 +52,7 @@ These rules still hold for everything that is played:
 - It stands at the last safe place they stood on, six tiles or more from the start, and only if there is a way on to the goal from that very moment. The solver looks for one in the worker, along the keys of that run (`src/generator/onward.ts`). No way, no flag.
 - They begin there until they have made it once. That does not count. Then the flag is gone, and the next try begins at the start and counts.
 - C at the flag is a no: back to the start. As long as they stand there, the key is shown over them.
-- Once the flag is gone, they are told at the start that the key puts one down wherever they stand. Whoever walks on hears no more of it.
+- Once the flag is gone, they are told at the start that the key puts one down wherever they stand. Whoever runs off at once is told again at the next start, until it was there for three seconds in all, or they have put one down.
 - It is not their flag (`game.given`), so their falls still count, and help is offered as ever. Taking help does not take the flag away.
 - Not in lessons, nor on a level from debug mode.
 
@@ -121,7 +121,7 @@ The right thumb does everything while playing: jump, rush, and from the start ag
 |---|---|---|
 | Help | it has just been offered | five seconds |
 | For real, from the start | they are at the flag the game has put down | as long as they stand there |
-| Practice flag, wherever you stand | that flag is gone, once | near the start, until they walk on |
+| Practice flag, wherever you stand | that flag is gone | near the start, three seconds in all |
 | Build, with your Platform | the very first piece has come, and nobody has built with it | near the start of that one level |
 | Restart, stuck? | somebody is stuck (`stuck.ts`): alive, but for eight seconds of trying they got nowhere new, and not right next to the start | until they get somewhere, or start again. Never in a lesson |
 

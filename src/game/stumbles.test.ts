@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_H, TILE } from '../core/constants';
+import { PLAYER_H, STEP, TILE } from '../core/constants';
 import type { CharacterDef, InputFrame, Level, Piece } from '../core/types';
 import { onward } from '../generator';
 import { makePiece } from '../pieces';
@@ -8,7 +8,7 @@ import { Flow } from './flow';
 import { Game } from './game';
 import { Practice } from './practice';
 import { nextRun } from './run';
-import { FALLS, Stumbles } from './stumbles';
+import { FALLS, READ, Stumbles } from './stumbles';
 
 vi.mock('./screen', () => ({ Screen: class {} }));
 
@@ -98,7 +98,7 @@ describe('somebody who keeps falling at the same place', () => {
     await later.falls(FALLS + 1);
     expect([later.game.from, later.ask.mock.calls.length, later.onKnown.mock.calls.length]).toEqual([null, 0, 0]);
   });
-  it('is told the key at the next start, whether they have made it or said no, until they walk on', async () => {
+  it('is told the key at the next start, whether they have made it or said no, until they had time to read it', async () => {
     for (const end of ['won', 'no', 'another level']) {
       const { game, flag, stumbles, play, falls, win } = start();
       await falls(FALLS);
@@ -110,6 +110,11 @@ describe('somebody who keeps falling at the same place', () => {
       play(60);
       expect(stumbles.tells, end).toBe(true);
       play(100, { right: true });
+      expect(stumbles.tells, end).toBe(false);
+      await falls(1);
+      play(5);
+      expect(stumbles.tells, `${end}: they were gone too soon`).toBe(true);
+      play(READ / STEP);
       expect(stumbles.tells, end).toBe(false);
       await falls(1);
       play(5);
