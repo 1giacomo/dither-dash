@@ -6,20 +6,23 @@ import { mapById, worldOf } from '../maps';
 import { LESSONS, lessonOf, type Move } from '../maps/lessons';
 import { landsOn } from '../sim/swap';
 import { drawDark } from './dark';
-import { drawStatus, Effects } from './effects';
+import { Effects } from './effects';
 import type { Game } from './game';
 import { Help, type Helped } from './help';
+import { LevelSign } from './level-sign';
 import { isPractice } from './practice';
 import { winPrize } from './prizes';
 import { lessonLevels, readyLevels } from './ready';
 import { changes, describeChange, isEdited, Rounds, type Next } from './rounds';
 import type { Run } from './run';
-import { stock } from './stock';
+import { FIRST_PIECES, stock } from './stock';
 import { Ahead, type Wish } from './ahead';
 import { twistFor, type Twist } from './twist';
 
 /** How long to look at a death, or enjoy a win or a record, before going on. */
 const AFTER_DEATH = 650, AFTER_WIN = 1100, AFTER_RECORD = 2200;
+/** What has to be clear from the beginning, and again when there is something to build with. */
+const BEATABLE = ['Every level can be beaten', 'Help and building are only there for fun'] as const, FOR_FUN = ['Only for fun', 'Every level can be beaten without it'] as const;
 /** How much easier the level is meant to be with an idea of the engine. */
 const IDEA = 0.04;
 
@@ -37,6 +40,9 @@ export class Flow {
   private lessons: Move[] = [];
   readonly rounds = new Rounds();
   readonly effects = new Effects();
+  private sign = new LevelSign();
+  /** The very first piece has just come, and nobody has built with it yet. */
+  toTry: string | null = null;
   /** What is odd about this level, until it is beaten. */
   private twist: Twist | null = null;
   /** For whoever is stuck, if they want it. */
@@ -64,7 +70,7 @@ export class Flow {
       const playing = this.active && game.mode === 'play';
       if (playing && this.twist?.kind === 'dark' && !this.building()) drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
       this.effects.draw(g, view);
-      if (playing) drawStatus(g, { ...this.rounds.standing, edited: isEdited(game.level) });
+      if (playing) this.sign.draw(g, { ...this.rounds.standing, edited: isEdited(game.level) }, game.world.player, view);
     });
     game.on('sim', events => this.happened(events));
     game.on('tick', () => this.bringHelp());
@@ -88,6 +94,7 @@ export class Flow {
     this.demo = false;
     this.rounds.begin(run);
     this.lessons = [...run.lessons];
+    this.toTry = null;
     this.dress(run.twist);
     this.roundStarted = this.game.time;
     this.remember();
@@ -136,7 +143,8 @@ export class Flow {
         const { way, level } = this.game, lesson = !edited && !!lessonOf(level.mapId);
         const next = lesson ? this.rounds.learned() : this.rounds.won(this.game.time - this.roundStarted, edited, way ? { way, level } : undefined);
         const news = next.record ? [`New record: level ${this.rounds.round}`] : [];
-        const pieces = stock.reach(this.rounds.best);
+        const none = stock.mine().length === FIRST_PIECES.length, pieces = stock.reach(this.rounds.best);
+        this.toTry = none && pieces[0] || null;
         if (pieces.length) this.effects.gain({ x: e.x + PLAYER_W / 2, y: e.y }, this.game.time);
         pieces.forEach(this.onPiece);
         if (!edited && this.twist?.kind === 'broken') winPrize('broken');
@@ -238,6 +246,7 @@ export class Flow {
     if (!this.active || this.pending || game.paused || game.mode !== 'play' || game.status === 'won' || lessonOf(game.level.mapId)) return false;
     if (game.status === 'dead') this.restart();
     this.effects.settle();
+    this.toTry = null;
     return true;
   }
   /** Where the player fell on this level: what help was offered for, and the falls since then. */
@@ -303,7 +312,9 @@ export class Flow {
     const lesson = !!lessonOf(level.mapId);
     // the same scenario with something added, or another one altogether?
     const { added } = changes(before, level), same = level.mapId === before.mapId && level.seed === before.seed;
-    this.dress(lesson ? null : twistFor(level, this.rounds.round, same));
+    // words for somebody who plays the first real level, or has the first piece: nothing odd then
+    const words: readonly [string, string] | null = lesson ? null : lessonOf(before.mapId) ? BEATABLE : this.toTry ? FOR_FUN : null;
+    this.dress(lesson || words ? null : twistFor(level, this.rounds.round, same));
     const now = this.game.time;
     if (same) {
       this.effects.arrive(added, now);
@@ -316,6 +327,7 @@ export class Flow {
       if (lesson || shuffled) this.effects.hush(); else this.say(mapById(level.mapId).name);
       if (shuffled) this.announce('Shuffled');
     }
+    if (words) this.say(...words);
     if (this.twist) {
       if (this.twist.kind === 'broken') this.game.tear = 1;
       this.say(this.twist.kind === 'broken' ? 'Something is wrong' : 'Lights out');
@@ -323,9 +335,9 @@ export class Flow {
     this.remember();
   }
 
-  private say(text: string): void {
-    this.effects.message(text, this.game.time);
-    this.announce(text);
+  private say(text: string, more = ''): void {
+    this.effects.message(text, this.game.time, more);
+    this.announce(more ? `${text}. ${more}` : text);
   }
 
   /** What the player has asked for and is still waiting for. */

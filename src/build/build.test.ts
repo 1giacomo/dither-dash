@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputFrame, Level, Piece } from '../core/types';
 import { inHand } from '../game/controls';
 import { makePiece, PIECES } from '../pieces';
-import { createWorld } from '../sim/world';
+import { readyLevels } from '../game/ready';
+import { createWorld, stepWorld } from '../sim/world';
 import type { BuildPad } from '../motion/gamepad';
-import { commands } from './draw';
+import { commands, firstWords, HIGH } from './draw';
 import { Build } from './build';
 import { Hand } from './hand';
 import { Ideas, words } from './ideas';
@@ -258,6 +259,39 @@ describe('building in the middle of a run', () => {
     build.show();
     await vi.waitFor(() => expect(build.ideas.busy).toBe(false));
     expect(build.ideas.list).toHaveLength(0);
+  });
+  it('for the very first time, the new piece is in the hand at once, where it fits, and there are no ideas', () => {
+    inHand.pad = null;
+    const game = site(), idea = vi.fn(), done = vi.fn(), shelf = [...FIRST, 'platform.plain'];
+    const build = new Build(game, { shelf: () => shelf, idea, falls: () => [], begin: () => true, onDone: done, announce: () => {} }), { x } = game.world.player;
+    build.show('platform.plain');
+    expect([build.open, game.paused, build.hand.type, build.hand.fits, idea.mock.calls.length]).toEqual([true, true, 'platform.plain', true, 0]);
+    expect(build.hand.at.x).toBeGreaterThan(x); // on the way to the flag
+    build.key('Space');
+    expect(game.level.pieces.at(-1)!.type).toBe('platform.plain');
+    build.key('Tab');
+    expect(done).toHaveBeenCalledWith(true, undefined);
+    expect([firstWords(false, null), firstWords(true, null)]).toEqual(['Time stands still   [Space] place it   [Tab] go on', '[Tab] go on']);
+  });
+  it('the first piece can be seen and placed on every map, whatever passes by, and however low one begins', () => {
+    const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false }, shelf = [...FIRST, 'platform.plain'];
+    for (const l of readyLevels()) {
+      const game = site(l), build = new Build(game, { shelf: () => shelf, idea: async () => null, falls: () => [], begin: () => true, onDone: () => {}, announce: () => {} });
+      for (let t = 0; t < 600 && !game.world.player.dead; t++) {
+        stepWorld(game.world, IDLE);
+        if (t % 40) continue;
+        build.show('platform.plain');
+        const { hand } = build;
+        expect([hand.fits, hand.under, hand.at.y < game.bottom - HIGH.hand], `${l.mapId} at ${t}`).toEqual([true, null, true]);
+        build.close(false);
+      }
+    }
+  });
+  it('looks for room when there is none where it would like to be', () => {
+    const wall = { ...makePiece('block.single', 9, 3, 3), cols: 12, rows: 12 }, game = site(level([wall])), hand = new Hand(game, () => FIRST);
+    hand.begin(middle(wall));
+    hand.offer('block.single');
+    expect([hand.type, hand.fits]).toEqual(['block.single', true]);
   });
   /** With a gamepad, and past the ideas. */
   async function byHand() {

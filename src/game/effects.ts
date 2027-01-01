@@ -12,7 +12,7 @@ import { withJumpCap } from './controls';
 
 interface Spark { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; color: string; weight: number }
 
-const WIPE = 0.4, ARRIVE = 1.4, MESSAGE = 2.2, HINT = 1.8;
+const WIPE = 0.4, ARRIVE = 1.4, MESSAGE = 2.2, READ = 6, HINT = 1.8;
 /** How often a power-up explains itself. */
 const EXPLAIN = 2;
 
@@ -24,6 +24,9 @@ export class Effects {
   private arrivedAt = -9;
   private text = '';
   private textAt = -9;
+  /** Smaller, below it, and how long both stay. */
+  private more = '';
+  private stays = MESSAGE;
   private partyAt = -9;
   private count = 0;
   /** The name of what was just picked up, and how to use it. */
@@ -36,7 +39,8 @@ export class Effects {
   arrive(pieces: Piece[], now: number): void { this.arrivals = pieces; this.arrivedAt = now; }
   /** Another level was loaded from outside: nothing from the last one may stay on screen. */
   clear(): void { this.sparks = []; this.arrivals = []; this.wipedAt = this.arrivedAt = this.textAt = this.partyAt = this.hint.at = -9; }
-  message(text: string, now: number): void { this.text = text; this.textAt = now; }
+  /** One line, and with `more` another one below it, which takes longer to read. */
+  message(text: string, now: number, more = ''): void { this.text = text; this.more = more; this.textAt = now; this.stays = more ? READ : MESSAGE; }
   /** Nothing more to say. */
   hush(): void { this.textAt = -9; }
   /** The whole picture, right now: the clock is about to stand still, and half a wipe would stay. */
@@ -130,7 +134,7 @@ export class Effects {
       for (let x = 0; x < WIDTH; x += band) ditherRect(g, { x, y: 0, w: band, h: bottom }, COLOR.night, 1.6 - wiped * 2.6 + (x / WIDTH) * 1);
     }
 
-    if (now - this.textAt < MESSAGE) banner(g, this.text, this.partyAt === this.textAt ? COLOR.gold : COLOR.ink);
+    if (now - this.textAt < this.stays) banner(g, this.text, this.more, this.partyAt === this.textAt ? COLOR.gold : COLOR.ink);
   }
 }
 
@@ -147,25 +151,13 @@ function rimmed(g: CanvasRenderingContext2D, text: string, x: number, y: number,
   drawText(g, text, x, y, color, 1, align);
 }
 
-function banner(g: CanvasRenderingContext2D, text: string, color: string): void {
-  const scale = textWidth(text, 2) < WIDTH - TILE * 2 ? 2 : 1, w = textWidth(text, scale) + 16, h = 5 * scale + 10;
+function banner(g: CanvasRenderingContext2D, text: string, more: string, color: string): void {
+  const scale = textWidth(text, 2) < WIDTH - TILE * 2 ? 2 : 1, w = Math.max(textWidth(text, scale), textWidth(more)) + 16, h = 5 * scale + (more ? 20 : 10);
   const x = Math.round((WIDTH - w) / 2), y = 20;
   g.fillStyle = COLOR.night;
   g.fillRect(x, y, w, h);
   g.fillStyle = COLOR.line;
   g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h);
   drawText(g, text, WIDTH / 2, y + 5, color, scale, 'center');
-}
-
-/** Which level this is, and the best one so far, in the top left corner. Gold while this run is the furthest one ever. */
-export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best: number; record: boolean; edited: boolean }): void {
-  const y = 6, left = s.edited ? 'Your level' : `Level ${s.round}`, best = !s.edited && s.best > s.round ? `best ${s.best}` : '';
-  const dot = 6 + textWidth(left) + 3;
-  g.fillStyle = COLOR.night;
-  g.fillRect(3, y - 3, (best ? dot + 5 + textWidth(best) : 6 + textWidth(left)), 11);
-  drawText(g, left, 6, y, !s.edited && s.record && s.round > 2 ? COLOR.gold : COLOR.ink);
-  if (!best) return;
-  g.fillStyle = COLOR.dim;
-  g.fillRect(dot, y + 2, 1, 1);
-  drawText(g, best, dot + 5, y, COLOR.dim);
+  if (more) drawText(g, more, WIDTH / 2, y + 5 * scale + 10, COLOR.dim, 1, 'center');
 }

@@ -1,4 +1,4 @@
-import { PLAYER_H } from '../core/constants';
+import { PLAYER_H, TILE } from '../core/constants';
 import type { InputFrame, Level, Piece, Vec, View } from '../core/types';
 import { drawGrid } from '../editor/overlay';
 import { COLOR } from '../design/palette';
@@ -6,7 +6,7 @@ import { inHand } from '../game/controls';
 import { changes } from '../game/rounds';
 import type { BuildPad, Direction } from '../motion/gamepad';
 import { landsOn } from '../sim/swap';
-import { drawHand, drawIdea, drawIdeas, drawShelf, HIGH, sign, spotAt, type Look, type Spot } from './draw';
+import { drawFirst, drawHand, drawIdea, drawIdeas, drawShelf, HIGH, sign, spotAt, type Look, type Spot } from './draw';
 import { Hand } from './hand';
 import { Ideas, words, type Kind } from './ideas';
 import type { Site } from './level';
@@ -77,6 +77,8 @@ export class Build {
   private firm = false;
   private wheeled = 0;
   private drawn = 0;
+  /** Somebody builds for the very first time. */
+  private first = false;
 
   constructor(private readonly game: BuildGame, private readonly o: BuildOptions) {
     this.hand = new Hand(game, () => o.shelf());
@@ -93,7 +95,8 @@ export class Build {
 
   // ── Begin and end ───────────────────────────────────────────────────────
   toggle(): void { if (this.open) this.close(); else this.show(); }
-  show(): void {
+  /** `first`: the very first piece. It is in the hand at once, where there is room for it, with the two keys that matter. */
+  show(first: string | null = null): void {
     if (this.open) return;
     // it may still stand still from the last time. That is no reason not to open again
     const { waiting } = this;
@@ -102,6 +105,15 @@ export class Build {
     const { x, y } = this.game.world.player, falls = this.o.falls();
     this.game.paused = true;
     this.before = this.game.level;
+    this.first = first !== null;
+    if (first !== null) {
+      const ahead = Math.sign(this.game.level.goal.col * TILE - x) || 1;
+      this.enter('hand');
+      // a jump away, on the way to the flag, and never behind the panel
+      this.hand.point({ x: x + ahead * 5 * TILE, y: y - TILE });
+      this.hand.offer(first, this.game.bottom - HIGH.hand - TILE);
+      return;
+    }
     this.enter('ideas');
     this.o.announce('Building. The engine shows its ideas');
     void this.ideas.ask(this.game.level, falls.length ? falls : [{ x, y }]);
@@ -268,6 +280,7 @@ export class Build {
       if (pad !== null || hand.at.y < this.top || hand.carries) drawHand(g, hand, look);
     }
     if (stage === 'ideas') drawIdea(g, this.ideas, look);
+    if (stage && this.first) drawFirst(g, game.level !== this.before, pad);
     this.spots = (stage ?? this.last) === 'ideas' ? drawIdeas(g, this.ideas, look) : drawShelf(g, hand, this.o.shelf(), look);
   }
   private drawGoOn(g: CanvasRenderingContext2D): void {

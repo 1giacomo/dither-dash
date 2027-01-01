@@ -25,7 +25,7 @@ These rules still hold for everything that is played:
 
 **Levels that are there at once** (`ready.ts`, `ready.json`): one gentle level for each map, and five lessons (`src/maps/lessons.ts`: walk and run, jump, big steps, drop, wall jump) for somebody who has never been here. The lessons use no words: `signs.ts` hangs up pictures of the keys, or of the buttons of the gamepad in hand. Each carries the keys that beat it. `ready.test.ts` fails when a change to maps, pieces or movement breaks one: `npm run levels` mends those, `npm run levels:new` builds all of them anew.
 
-**A run** (`run.ts`, `rounds.ts`, `flow.ts`): every win is a round, also a lesson. The best round is remembered, and beating it is celebrated once per run. `start.ts` is how it begins: opening, coming back, a new run.
+**A run** (`run.ts`, `rounds.ts`, `flow.ts`): every win is a round, also a lesson. The best round is remembered, and beating it is celebrated once per run. While playing, only a big number in the corner says which level it is (`level-sign.ts`). It rolls over with every win, is golden while this run is the furthest one ever, and steps aside for whoever jumps behind it. When the first level after the lessons comes, it says once that every level can be beaten, and that help and building are only there for fun. `start.ts` is how it begins: opening, coming back, a new run.
 
 **Shuffle** (`hold.ts`, `ahead.ts`): one key, N or right on the d-pad. Neither way is a round, and the difficulty stays.
 
@@ -66,6 +66,7 @@ These rules still hold for everything that is played:
 - **Hints stand only on the block** (`commands` in `draw.ts`), where the eyes are: move and delete at a piece that is there, turn at one that can. Moving and placing explain themselves. The panel says nothing about buttons; "Controls" in the menu shows all of them.
 - **What is not placed yet looks provisional** (`draft.ts`): every second pixel is missing, a band of light runs over it, and gold and dark stripes run around it. Red with a cross means it doesn't fit there.
 - A changed level counts like any other: a win is a round, and the engine goes on with what is there. How it can be beaten is worked out meanwhile. Whoever wins first has proven it.
+- **For the very first time**, when the first piece has just come (`toTry` in `flow.ts`): at the start of the next level the key for building stands over the player, and that it is only for fun. It opens without ideas: the new piece is in the hand already, in a free place on the way to the flag (`offer` in `hand.ts`), and only the two keys that matter are shown, place it and go on. Nobody has to: whoever walks on hears no more of it.
 - Not in lessons, not after a win, and not while another level is on its way. After a fall, the level begins again first.
 - The debug mode is something else (`src/editor`, in the menu): it can do everything, and its levels don't count.
 
@@ -110,6 +111,7 @@ The right thumb does everything while playing: jump, rush, and from the start ag
 | Hint | When | How long |
 |---|---|---|
 | Help | it has just been offered | five seconds |
+| Build, with your Platform | the very first piece has come, and nobody has built with it | near the start of that one level |
 | Restart, stuck? | somebody is stuck (`stuck.ts`): alive, but for eight seconds of trying they got nowhere new, and not right next to the start | until they get somewhere, or start again. Never in a lesson |
 
 ## Collecting

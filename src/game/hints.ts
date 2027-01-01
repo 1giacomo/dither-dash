@@ -15,6 +15,8 @@ export interface Situation {
   offer: number;
   /** They get nowhere. */
   stuck: boolean;
+  /** Name of the very first piece, as long as nobody has built with it. */
+  toTry?: string | null;
 }
 interface Hint { control: ControlName; /** What the key does, and smaller below that, why or what else. */ does: string; more: string }
 const HELP: Hint = { control: 'help', does: CONTROLS.help.does, more: CONTROLS.help.more };
@@ -22,9 +24,9 @@ const STUCK: Hint = { control: 'restart', does: CONTROLS.restart.does, more: 'st
 
 /**
  * One key at a time, over the player's head, and only in the moment when it is
- * of use: help when it has just been offered, and starting again as long as they
- * are stuck. Nothing else is ever pointed out while somebody plays. All of the
- * keys are in the menu.
+ * of use: help when it has just been offered, starting again as long as they are
+ * stuck, and building when the very first piece has come. Nothing else is ever
+ * pointed out while somebody plays. All of the keys are in the menu.
  */
 export class Hints {
   private offered = 0;
@@ -32,6 +34,7 @@ export class Hints {
   private left = 0;
   private last = 0;
   private hint: Hint | null = null;
+  private build: Hint = { control: 'build', does: CONTROLS.build.does, more: '' };
   private since = 0;
 
   constructor(private announce: (text: string) => void = () => {}) {}
@@ -43,7 +46,8 @@ export class Hints {
     if (!now) { this.show(null, time); return; }
     if (now.offer && now.offer !== this.offered) { this.offered = now.offer; this.left = SHOWN; } else this.left -= passed;
     if (!now.offer) this.left = 0;
-    this.show(now.stuck ? STUCK : this.left > 0 ? HELP : null, time);
+    if (now.toTry) this.build.more = `with your ${now.toTry}`;
+    this.show(now.stuck ? STUCK : this.left > 0 ? HELP : now.toTry ? this.build : null, time);
   }
   private show(hint: Hint | null, time: number): void {
     if (hint === this.hint) return;
