@@ -109,9 +109,9 @@ export class Build {
     if (first !== null) {
       const ahead = Math.sign(this.game.level.goal.col * TILE - x) || 1;
       this.enter('hand');
-      // a jump away, on the way to the flag
+      // a jump away, on the way to the flag, and never behind the panel
       this.hand.point({ x: x + ahead * 5 * TILE, y: y - TILE });
-      this.hand.offer(first);
+      this.hand.offer(first, this.game.bottom - HIGH.hand - TILE);
       return;
     }
     this.enter('ideas');

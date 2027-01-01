@@ -35,14 +35,14 @@ export class Hand {
     this.index = clamp(this.index, 0, this.shelf().length - 1);
     this.point(at ?? { x: x + 5 + facing * AHEAD, y: y + 7 });
   }
-  /** This type, at the next free place from where the hand points. */
-  offer(type: string): void {
+  /** This type, at the next free place from where the hand points, and nowhere below `low`. Free also of what only passes by: the hand would point at that. */
+  offer(type: string, low = HEIGHT): void {
     this.choose(Math.max(0, this.shelf().indexOf(type)));
-    const { x, y } = this.at, far = Math.max(WIDTH, HEIGHT) / TILE / 2, tries: Vec[] = [];
+    const { x } = this.at, y = Math.min(this.at.y, low), far = Math.max(WIDTH, HEIGHT) / TILE / 2, tries: Vec[] = [];
     for (let c = -far; c <= far; c++) for (let r = -far; r <= far; r++) tries.push({ x: c * TILE, y: r * TILE });
     for (const by of tries.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))) {
       this.point({ x: x + by.x, y: y + by.y });
-      if (this.fits) return;
+      if (this.at.y <= low && this.fits && !this.under) return;
     }
     this.point({ x, y });
   }
