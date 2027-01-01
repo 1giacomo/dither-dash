@@ -4,7 +4,7 @@ import { CHARACTERS } from '../characters';
 import { HEIGHT, STEP, TILE, WIDTH } from '../core/constants';
 import type { World } from '../core/types';
 import { MAPS, drawBase } from '../maps';
-import { PIECES, makePiece } from '../pieces';
+import { drawPiece, makePiece, PIECES } from '../pieces';
 import { give } from '../pieces/powers/act';
 import { drawPowerBehind, drawPowerFront } from '../pieces/powers/aura';
 import { DASH, POWERS, STAR } from '../pieces/powers/kinds';
@@ -150,7 +150,7 @@ for (const def of PIECES) {
     sky(g);
     g.save();
     g.translate(Math.round((w - reach.w) / 2 - reach.x), Math.round((h - reach.h) / 2 - reach.y));
-    def.draw(g, rt, { time, calm: calm.matches });
+    drawPiece(g, rt, { time, calm: calm.matches });
     g.restore();
   });
 }

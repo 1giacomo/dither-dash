@@ -10,7 +10,7 @@ import { launchFor } from '../gadgets/parts';
 import { param } from '../kit';
 import { around, ease, into, PHASE, tiles } from '../platforms/common';
 import { px, shake } from '../platforms/look';
-import { picture, type G } from './parts';
+import { disc, picture, stamp, type G } from './parts';
 
 type State = { t: number };
 
@@ -22,11 +22,12 @@ const DEEP = 1.15;                      // that one goes deeper
 const HOLD = 0.3, OUT = 0.1;            // parts of a breath: holding it, and letting it all out
 
 /**
- * How high he lies, in tiles, from the back of his head to his chest and from
- * his hips to his toes. He is the ground of his map, which has the same shape
- * (`layouts.ts`). Only the belly between the two is a machine.
+ * How high everything lies, in tiles, from the back of the head to the chest and
+ * from the hips to the toes, with a box of popcorn standing on the legs. It is the
+ * ground of the map, which has the same shape (`layouts.ts`). Only the belly
+ * between the two is a machine.
  */
-export const LYING = { head: [5, 6, 6, 6, 7, 7, 6, 5, 3, 3, 4, 4, 4, 4], legs: [4, 4, 5, 6, 6, 5, 4, 3, 3, 3, 3, 3, 5, 7, 7, 7] } as const;
+export const LYING = { head: [5, 6, 6, 6, 7, 7, 6, 5, 3, 3, 4, 4, 4, 4], legs: [4, 4, 3, 7, 7, 7, 7, 3, 3, 3, 3, 3, 5, 7, 7, 7] } as const;
 
 const length = (p: Piece) => param(p, 'breath', 2.4);
 interface Breath { air: number; /** 0…1 while it holds its breath, about to sneeze. */ tickle: number; out: boolean; /** Seconds since the last sneeze. */ since: number }
@@ -58,7 +59,7 @@ const all = (p: Piece, air: number): Rect[] => Array.from({ length: STRIPS }, (_
 
 /** The ground of this map is somebody, from edge to edge. Every breath lifts you, and every fifth one is a sneeze. */
 export const giant: PieceDef<State> = {
-  type: 'landmark.giant', name: 'Sleeping giant', role: 'support', danger: 0.1, home: 'do-not-wake',
+  type: 'landmark.giant', name: 'Nerd on the couch', role: 'support', danger: 0.1, home: 'do-not-wake',
   size: { cols: BELLY_COLS, rows: 4 }, minSize: { cols: BELLY_COLS, rows: 4 }, maxSize: { cols: BELLY_COLS, rows: 4 },
   params: [
     { key: 'rise', label: 'A breath lifts you', min: 1, max: 6, step: 0.5, default: 4, unit: 'tiles' },
@@ -84,7 +85,7 @@ export const giant: PieceDef<State> = {
     const r = pieceRect(piece), b = breath(piece, s.t), left = r.x - LYING.head.length * TILE, bottom = r.y + r.h, dx = b.tickle ? shake(view, 3) : 0;
     g.drawImage(lying(), left, bottom - TALL);
     belly(g, piece, b.air);
-    g.drawImage(arm(), left + SHOULDER, bottom - ARM);
+    g.drawImage(arm(), left + SHOULDER, bottom - ARM + 6);
     g.drawImage(face(b.out || b.since < 0.25 ? 'sneeze' : b.tickle ? 'tickle' : b.since < 1.2 ? 'peek' : b.air > 0.5 ? 'in' : 'asleep'), left + dx, bottom - TALL);
     const mouth = left + MOUTH, above = bottom - 7 * TILE;
     if (b.since < 0.5) for (let i = 0; i < 12; i++) { // out it comes
@@ -99,24 +100,28 @@ export const giant: PieceDef<State> = {
   },
 };
 
-/** Green like a hill. His shirt is what one takes for a meadow, and his trousers for a field. */
-const SKIN = ['#a8cf6a', '#6f9f4e', '#477640', '#2c4f36'] as const, SHIRT = ['#5f8fb0', '#44698f', '#304a70', '#213252'] as const;
-const CLOTH = ['#b08a58', '#86653f', '#5c4532', '#3a2d29'] as const, BLUSH = '#d99a7a', TEETH = '#f4f0dc';
+const SKIN = ['#f0c29c', '#d4946f', '#a46852', '#6b4340'] as const, HAIR = ['#dd8442', '#b0582e', '#783522', '#47231d'] as const;
+const SHIRT = ['#7a68ba', '#584a94', '#3c3269', '#261f46'] as const, PYJAMAS = ['#cf6a5c', '#a34a4a', '#70333d', '#452431'] as const;
+const COUCH = ['#4a8a7e', '#34655f', '#234644', '#172e31'] as const, SOCK = ['#e9e2cc', '#bdb5a6', '#857f80', '#565260'] as const;
+const PRINT = '#b4ea6a', RED = ['#d9483f', '#a8302f'] as const, CREAM = ['#fff3d6', '#d9c49c'] as const, BUTTER = ['#fff6d8', '#f4d67c', '#c99a45'] as const;
+const BLUSH = '#e08a72', TEETH = '#f4f0dc';
 
 const WIDE = (LYING.head.length + BELLY_COLS + LYING.legs.length) * TILE, TALL = 7 * TILE + 12;
-/** px from the back of his head to his neck, collar, belly, hips, ankle and mouth. */
+/** px from the back of the head to the neck, collar, belly, hips, ankle and mouth. */
 const NECK = 126, COLLAR = 154, BELLY = LYING.head.length * TILE, HIPS = BELLY + BELLY_COLS * TILE, ANKLE = HIPS + (LYING.legs.length - 5) * TILE - 6, MOUTH = 104;
 const CORNER = 5;
+/** px, how much of it is the seat of the couch, and where the popcorn stands. */
+const SEAT = 20, BOX = { x: HIPS + 3 * TILE, w: 4 * TILE, h: 7 * TILE };
 
 const heights: readonly number[] = [...LYING.head, ...Array<number>(BELLY_COLS).fill(4), ...LYING.legs];
 const heightAt = (x: number) => heights[Math.max(0, Math.min(heights.length - 1, Math.floor(x / TILE)))]! * TILE;
-/** px from the bottom up to his skin. Corners are rounded a little, so that he looks soft and still is where he seems to be. */
+/** px from the bottom up to where one can stand. Corners are rounded a little: that looks soft, and everything still is where it seems to be. */
 function skinAt(x: number): number {
   const h = heightAt(x), into = x - Math.floor(x / TILE) * TILE;
   const off = Math.min(x < CORNER || heightAt(x - TILE) < h ? into : 99, x >= WIDE - CORNER || heightAt(x + TILE) < h ? TILE - 1 - into : 99);
   return off >= CORNER ? h : h - Math.round(CORNER - Math.sqrt(CORNER ** 2 - (CORNER - off - 0.5) ** 2));
 }
-/** The same without steps, for the light on him. */
+/** The same without steps, for the light on it. */
 const softAt = (x: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += heightAt(x + i * 8); return sum / 7; };
 
 /** Paints pixels by how dark they are, from 0 to 3. */
@@ -124,82 +129,111 @@ const shaded = (g: G, tones: readonly string[], x: number, y: number, level: num
   px(g, tones[Math.max(0, Math.min(3, Math.floor(level + bayer(x & 7, y & 7))))]!, x, y, 1, 1);
 const oval = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.hypot((x - cx) / rx, (y - cy) / ry);
 
-/** All of him but the belly. He never moves, so he is painted once. */
+/** Everything but the belly. It never moves, so it is painted once. */
 const lying = () => picture('giant lying', WIDE, TALL, g => {
+  const inBox = (x: number) => x >= BOX.x && x < BOX.x + BOX.w;
   const inside = (x: number, y: number) => x >= 0 && x < WIDE && y < TALL && TALL - y <= skinAt(x);
+  const curl = (x: number, y: number) => 27 + Math.sin(y / 5) * 4 + noise(x >> 2, y >> 2) * 5;
   for (let x = 0; x < WIDE; x++) {
     if (x >= BELLY && x < HIPS) continue;
-    const top = TALL - skinAt(x), soft = softAt(x), slope = softAt(x - 7) - softAt(x + 7);
-    const foot = x >= ANKLE + 8, cuff = x >= ANKLE - 4 && !foot, tones = x < COLLAR || foot || cuff ? SKIN : x < BELLY ? SHIRT : CLOTH;
-    for (let y = 0; y < TALL; y++) {
+    const top = TALL - skinAt(x), soft = softAt(x), slope = softAt(x - 7) - softAt(x + 7), foot = x >= ANKLE, tones = x < COLLAR ? SKIN : x < BELLY ? SHIRT : foot ? SOCK : PYJAMAS;
+    for (let y = inBox(x) ? TALL - 3 * TILE : 0; y < TALL; y++) {
       if (y < top) { if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y + 1)) px(g, T.outline, x, y, 1, 1); continue; }
       if (y < top + 2) { px(g, T.edge, x, y, 1, 1); continue; }
-      const deep = Math.max(0, y - (TALL - soft));
-      let level = deep / 52 + slope * 0.012 - 0.1;
-      if (x > NECK - 6 && x < COLLAR) level += 0.9 - Math.abs(x - 140) * 0.03; // under the chin
-      if (foot) level = 0.35 + (y / TALL) * 1.3 + (x - WIDE + 34) * 0.008;
-      shaded(g, tones, x, y, level);
+      let level = Math.max(0, y - (TALL - soft)) / 46 + slope * 0.012 - 0.1;
+      if (x > NECK - 6 && x < COLLAR) level += 0.8 - Math.abs(x - 140) * 0.03; // under the chin
+      if (foot) { level = 0.2 + (y / TALL) * 1.2; if ((TALL - y) > 30 && (TALL - y) < 88 && (TALL - y) % 16 < 6) { shaded(g, COUCH, x, y, level); continue; } } // striped
+      if (tones === PYJAMAS) level += (x % 14 < 2 ? 0.7 : 0) + (y % 12 < 2 ? 0.7 : 0) - (x % 14 === 7 || y % 12 === 7 ? 0.5 : 0); // checked
+      const line = curl(x, y);
+      if (x < line && x < COLLAR) shaded(g, HAIR, x, y, level + 0.3 + (Math.hypot((x % 9) - 4, (y % 8) - 4) > 3.4 ? 0.9 : 0)); else shaded(g, tones, x, y, level);
     }
   }
-  const dots = (color: string, amount: number, x: number, up: number, w: number, h: number) => ditherRect(g, { x, y: TALL - up, w, h }, color, amount);
-  // hair like a tuft of grass, at the back of his head
-  for (let i = 0; i < 26; i++) {
-    const x = Math.floor(noise(i, 3) * 26), up = skinAt(x), long = 5 + Math.floor(noise(i, 4) * 16);
-    px(g, SKIN[i % 3 ? 2 : 3], x, TALL - up + 2 + (i % 4) * 9, 2, long);
-  }
-  for (const [x, long] of [[5, 6], [10, 9], [15, 7], [21, 8], [27, 5]] as const) { px(g, T.outline, x - 1, TALL - skinAt(x) - long, 4, long); px(g, SKIN[1], x, TALL - skinAt(x) - long + 1, 2, long); }
+  // curls that stand off
+  for (const [x, up, r] of [[3, 82, 5], [11, 98, 5], [21, 99, 6], [30, 98, 4]] as const) { disc(g, T.outline, x, TALL - up, r + 1); disc(g, HAIR[1], x, TALL - up, r); px(g, HAIR[0], x - 2, TALL - up - r + 1, 3, 2); px(g, HAIR[2], x, TALL - up + 1, 2, 2); }
   // an ear
-  for (let y = 0; y < TALL; y++) for (let x = 24; x < 56; x++) {
-    const d = oval(x, y, 40, TALL - 36, 11, 14), hole = oval(x, y, 42, TALL - 35, 6, 9);
-    if (d < 1.12 && d >= 1) px(g, T.outline, x, y, 1, 1);
-    else if (d < 1) shaded(g, SKIN, x, y, hole < 1 ? 2.4 : 0.6 + (y - TALL + 50) * 0.03);
+  for (let y = 0; y < TALL; y++) for (let x = 28; x < 60; x++) {
+    const d = oval(x, y, 43, TALL - 46, 10, 12), hole = oval(x, y, 45, TALL - 45, 5, 7);
+    if (d < 1.14 && d >= 1) px(g, T.outline, x, y, 1, 1);
+    else if (d < 1) shaded(g, SKIN, x, y, hole < 1 ? 2.2 : 0.4 + (y - TALL + 58) * 0.03);
   }
-  // his collar, stripes on his chest as on the belly, and a belt
-  for (let x = COLLAR - 3; x < COLLAR + 5; x++) px(g, SHIRT[0], x, TALL - skinAt(x) + 2, 1, 62), px(g, T.outline, COLLAR - 4, TALL - skinAt(COLLAR - 4) + 2, 1, 60);
-  for (let k = 1; k < 4; k++) dots(SHIRT[0], 0.5, COLLAR + 6, 4 * TILE - 6 - k * 17, BELLY - COLLAR - 6, 3);
-  for (let k = 0; k < 2; k++) px(g, k ? '#c9a24a' : '#2b2224', HIPS + (k ? 3 : 0), TALL - 4 * TILE + 2 + (k ? 20 : 0), k ? 6 : 11, k ? 12 : 62);
-  // a patch on his knee, seams, and the hem of his trousers
-  const knee = HIPS + 3 * TILE + 5, high = TALL - 6 * TILE;
-  px(g, T.outline, knee - 1, high + 13, 24, 22);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) px(g, SHIRT[(i + j) % 2 ? 1 : 0], knee + i * 6 - (i ? 1 : 0), high + 14 + j * 5, 6, 5);
-  for (let i = 0; i < 5; i++) { px(g, TEETH, knee + 1 + i * 5, high + 11, 1, 3); px(g, TEETH, knee + 1 + i * 5, high + 33, 1, 3); }
-  for (let x = HIPS + 14; x < ANKLE - 6; x += 5) px(g, CLOTH[3], x, TALL - 20 - Math.round(Math.sin((x - HIPS) / 30) * 4), 3, 1);
-  px(g, CLOTH[0], ANKLE - 10, TALL - 3 * TILE + 2, 7, 46); px(g, T.outline, ANKLE - 3, TALL - 3 * TILE + 2, 1, 46); px(g, CLOTH[2], ANKLE - 10, TALL - 3 * TILE + 2, 1, 46);
-  // the sole of his foot, with toes: the big one first
-  const from = WIDE - 3 * TILE;
-  let x = from;
-  for (const w of [15, 10, 9, 8, 6]) {
-    if (x > from) px(g, T.outline, x - 1, TALL - 7 * TILE, 1, 15);
-    px(g, SKIN[0], x + 2, TALL - 7 * TILE + 5, w - 5, 4);
-    x += w;
+  // the pillow below the head, and the seat of the couch below everybody
+  for (let x = 0; x < 132; x++) { const high = SEAT + 14 - Math.round(((x - 62) / 70) ** 4 * 8); px(g, T.outline, x, TALL - high - 1, 1, 1); for (let y = TALL - high; y < TALL - SEAT; y++) shaded(g, ['#d9b46a', '#b0854a', '#7a5838', '#4a3630'], x, y, 0.3 + (y - TALL + high) * 0.09 + (Math.sin(x / 9) > 0.8 ? 0.6 : 0)); }
+  for (let x = 0; x < WIDE; x++) {
+    px(g, T.outline, x, TALL - SEAT, 1, 1);
+    if (x % 192 === 96) { px(g, T.outline, x, TALL - SEAT, 1, SEAT); continue; }
+    for (let y = TALL - SEAT + 1; y < TALL; y++) shaded(g, COUCH, x, y, y < TALL - SEAT + 3 ? 0 : 0.7 + (y - TALL + SEAT) * 0.06 + ((x + y) % 4 === 0 ? 0.4 : 0));
   }
-  for (const [cx, up, rx, ry] of [[from + 24, 78, 18, 11], [from + 14, 24, 15, 13]] as const) for (let y = 0; y < TALL; y++) for (let a = from - 14; a < WIDE; a++) {
-    if (oval(a, y, cx, TALL - up, rx, ry) < 1 && bayer(a & 7, y & 7) < 0.45) px(g, BLUSH, a, y, 1, 1);
-  }
-  for (let i = 0; i < 16; i++) px(g, SKIN[3], from + 34 - Math.round(Math.sin(i / 5) * 5), TALL - 58 + i, 1, 1);
+  // the collar, the seam of the sleeve, and a cord to close the trousers
+  for (let x = COLLAR - 3; x < COLLAR + 4; x++) px(g, SHIRT[0], x, TALL - skinAt(x) + 2, 1, heightAt(x) - SEAT - 2);
+  px(g, T.outline, COLLAR - 4, TALL - skinAt(COLLAR - 4) + 2, 1, 3 * TILE - SEAT - 2);
+  for (let k = 0; k < 2; k++) px(g, k ? SOCK[0] : PYJAMAS[2], HIPS + (k ? 4 : 0), TALL - 4 * TILE + 2 + (k ? 10 : 0), k ? 2 : 10, k ? 15 : 4 * TILE - SEAT - 2);
+  px(g, T.outline, ANKLE - 1, TALL - 3 * TILE + 2, 1, 3 * TILE - SEAT - 2); px(g, PYJAMAS[0], ANKLE - 7, TALL - 3 * TILE + 2, 6, 3 * TILE - SEAT - 2);
+  // a hole in the sock, and the toe that made it
+  disc(g, T.outline, WIDE - 30, TALL - 97, 9); disc(g, SKIN[1], WIDE - 30, TALL - 97, 8); disc(g, SKIN[0], WIDE - 31, TALL - 99, 5); px(g, CREAM[0], WIDE - 34, TALL - 103, 6, 3);
+  popcorn(g);
 });
 
-/** px, his arm: where it starts, how high it reaches, how far down his side it goes. */
-const SHOULDER = BELLY - 26, ARM = 48, REACH = 300, WRIST = REACH - 52;
-/** It lies in front of the belly, which goes up and down behind it. */
+/** A bucket with red stripes, full to the brim. Some of it is on the trousers by now. */
+function popcorn(g: G): void {
+  const { x, w, h } = BOX, top = TALL - h, foot = TALL - SEAT + 2;
+  px(g, T.outline, x - 1, top + 12, w + 2, foot - top - 12);
+  for (let y = top + 16; y < foot - 1; y++) {
+    const cut = Math.round(((y - top) / h) * 4);
+    for (let a = cut; a < w - cut; a++) {
+      const stripe = Math.floor(((a - w / 2) / (w - 2 * cut) + 0.5) * 9) % 2, dark = bayer(a & 7, y & 7) < (a / w) * 0.75 - 0.15;
+      px(g, (stripe ? CREAM : RED)[dark ? 1 : 0], x + a, y, 1, 1);
+    }
+    px(g, T.outline, x + cut - 1, y, 1, 1); px(g, T.outline, x + w - cut, y, 1, 1);
+  }
+  // a round label with one of them on it
+  disc(g, T.outline, x + w / 2, top + 62, 17); disc(g, CREAM[0], x + w / 2, top + 62, 16); disc(g, RED[0], x + w / 2, top + 62, 13);
+  puff(g, x + w / 2, top + 62, 2); 
+  // the paper rim, in waves, and the heap above it
+  for (let a = 0; a < w; a++) { const wave = Math.round(Math.abs(Math.sin((a / w) * Math.PI * 4)) * 4); px(g, T.outline, x + a, top + 15 - wave, 1, 2); px(g, CREAM[a % 16 < 2 ? 1 : 0], x + a, top + 17 - wave, 1, 4 + wave); }
+  px(g, BUTTER[2], x, top + 1, w, 11); px(g, T.outline, x - 1, top, 1, 14); px(g, T.outline, x + w, top, 1, 14);
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 8; i++) puff(g, x + 4 + i * 8 - row * 3 + (row ? 3 : 0), top + 10 - row * 5, 1);
+  px(g, T.outline, x, top - 1, w, 1); px(g, T.edge, x, top, w, 2);
+  for (const [a, up] of [[-9, 3 * TILE], [w + 7, 3 * TILE], [w + 19, 3 * TILE], [w + 52, 3 * TILE]] as const) puff(g, x + a, TALL - up + 7, 1);
+}
+/** One piece of popcorn: three bumps and the skin of the corn. */
+function puff(g: G, x: number, y: number, scale: number): void {
+  for (const [dx, dy, r] of [[-2, 1, 3], [2, 1, 3], [0, -2, 3]] as const) { disc(g, BUTTER[1], x + dx * scale, y + dy * scale, r * scale); disc(g, BUTTER[0], x + dx * scale - scale * 0.5, y + dy * scale - scale * 0.5, (r - 1) * scale); }
+  px(g, BUTTER[2], x - scale / 2, y + scale, scale * 2, scale);
+}
+
+/** px, the arm: where it starts, and how much room the picture takes. It hangs down over the edge of the couch. */
+const SHOULDER = BELLY - 44, ARM = 66, REACH = 64;
 const arm = () => picture('giant arm', REACH, ARM, g => {
-  const middle = (x: number) => 20 + 12 * ease(Math.min(1, x / (REACH - 60))), half = (x: number) => (x < 14 ? 6 + Math.sqrt(14 ** 2 - (14 - x) ** 2) * 0.65 : x < WRIST - 12 ? 15 - x * 0.016 : x < WRIST ? 13 : x < WRIST + 8 ? 9 : 11);
-  const inside = (x: number, y: number) => x >= 0 && x < REACH - 4 && Math.abs(y - middle(x)) < (x > REACH - 14 ? 7 : half(x));
-  for (let x = 0; x < REACH; x++) for (let y = 0; y < ARM; y++) {
-    if (inside(x, y)) shaded(g, x < WRIST ? SHIRT : SKIN, x, y, x > WRIST - 8 && x < WRIST ? -0.5 : 0.5 + (y - middle(x)) * 0.075);
+  const middle = (y: number) => 20 + y * 0.16, half = (y: number) => (y < 26 ? 6 + Math.sqrt(Math.max(0, 1 - ((12 - Math.min(12, y)) / 12) ** 2)) * 8 : 7.5 - (y - 26) * 0.06);
+  const inside = (x: number, y: number) => y >= 1 && y < 50 && Math.abs(x + 0.5 - middle(y)) < half(y);
+  for (let y = 0; y < ARM; y++) for (let x = 0; x < REACH; x++) {
+    if (inside(x, y)) shaded(g, y < 26 ? SHIRT : SKIN, x, y, (y > 22 && y < 26 ? -0.4 : 0.4) + (x - middle(y)) * 0.1 + y * 0.008);
     else if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) px(g, T.outline, x, y, 1, 1);
   }
-  for (const [i, long] of [18, 20, 19].entries()) px(g, T.outline, REACH - 6 - long, 26 + i * 5, long, 1); // fingers
-  px(g, SHIRT[2], WRIST - 8, Math.round(middle(WRIST - 8)) - 12, 1, 24);
+  // a watch that counts, and a gamepad that is still in that hand
+  px(g, T.outline, 17, 35, 18, 8); px(g, '#4a4660', 18, 36, 16, 6); px(g, PRINT, 23, 37, 6, 4); px(g, T.outline, 25, 38, 1, 2);
+  for (let y = 0; y < 17; y++) {
+    const cut = Math.max(0, 3 - y), own = y > 0 && y < 16;
+    for (const [x, w] of y > 11 ? [[9, 11], [36, 11]] as const : [[9 + cut, 38 - 2 * cut]] as const) {
+      px(g, T.outline, x, 47 + y, w, 1);
+      if (own) px(g, y < 3 ? '#8287a5' : y > 11 ? '#3f4258' : '#5b5f7c', x + 1, 47 + y, w - 2, 1);
+    }
+  }
+  px(g, T.outline, 15, 51, 2, 6); px(g, T.outline, 13, 53, 6, 2); px(g, RED[0], 39, 51, 3, 3); px(g, BUTTER[1], 36, 54, 3, 3); px(g, PRINT, 41, 55, 3, 3);
+  for (let i = 0; i < 4; i++) { px(g, T.outline, 20 + i * 4, 46, 5, 10); px(g, SKIN[i % 2 ? 1 : 0], 21 + i * 4, 46, 3, 9); }
 });
 
 /** As much of the shirt as one can ever see, from the top of every strip down. Painted once: it only moves. */
 const TALLEST = Math.ceil(FLANK + FLAT + 6 * TILE * DEEP) + 1;
+/** Somebody from an old game, stretched over it. */
+const INVADER = ['..a.....a..', '...a...a...', '..aaaaaaa..', '.aa.aaa.aa.', 'aaaaaaaaaaa', 'a.aaaaaaa.a', 'a.a.....a.a', '...aa.aa...'];
 const shirt = () => picture('giant shirt', HIPS - BELLY, TALLEST, g => {
   const wide = HIPS - BELLY;
   for (let x = 0; x < wide; x++) for (let y = 0; y < TALLEST; y++) shaded(g, SHIRT, x, y, y / 52 + Math.max(0, x / wide - 0.45) * 1.1 - 0.1);
-  // stripes that go round with it
-  for (let k = 1; k < 8; k++) ditherRect(g, { x: 0, y: 6 + k * 17, w: wide, h: 3 }, SHIRT[0], 0.5);
+  stamp(g, INVADER, wide / 2 - 44, 15, { a: SHIRT[3] }, 8);
+  stamp(g, INVADER, wide / 2 - 44, 13, { a: PRINT }, 8);
+  for (let y = 13; y < 78; y++) for (let x = wide / 2; x < wide / 2 + 44; x++) if (INVADER[(y - 13) >> 3]?.[(x - wide / 2 + 44) >> 3] === 'a' && bayer(x & 7, y & 7) < (x - wide / 2) / 70) px(g, '#6fa84e', x, y, 1, 1);
+  for (let x = 0; x < wide; x += 5) px(g, SHIRT[0], x, TALLEST - 6, 3, 1);
   px(g, T.edge, 0, 0, wide, 2);
 });
 function belly(g: G, p: Piece, air: number): void {
@@ -210,40 +244,42 @@ function belly(g: G, p: Piece, air: number): void {
     for (const [x, k] of [[r.x - 1, i - 1], [r.x + r.w, i + 1]] as const) if (beside(k) > y) px(g, T.outline, x, y - 1, 1, beside(k) - y + 1);
     g.drawImage(shirt(), EDGES[i]!, 0, r.w, bottom - y, r.x, y, r.w, bottom - y);
   });
-  for (const u of [0.2, 0.4, 0.6, 0.8]) { // buttons
-    const i = EDGES.findIndex(x => x > u * (HIPS - BELLY)), x = list[i]!.x + 1, y = tops[i]! + 9;
-    px(g, T.outline, x - 1, y, 7, 5); px(g, T.outline, x, y - 1, 5, 7);
-    px(g, '#e9d8a0', x, y, 5, 5);
-    px(g, '#8a6f4a', x + 1, y + 2, 1, 1); px(g, '#8a6f4a', x + 3, y + 2, 1, 1);
-  }
+  // the couch goes on below
+  px(g, T.outline, list[0]!.x, bottom - SEAT, HIPS - BELLY, 1);
+  g.drawImage(lying(), 0, TALL - SEAT, BELLY, SEAT, list[0]!.x, bottom - SEAT, BELLY, SEAT);
+  g.drawImage(lying(), 0, TALL - SEAT, HIPS - BELLY - BELLY, SEAT, list[0]!.x + BELLY, bottom - SEAT, HIPS - BELLY - BELLY, SEAT);
 }
 
 type Mood = 'asleep' | 'in' | 'tickle' | 'sneeze' | 'peek';
-/** What moves in his face, seen from the side: an eye, his nose and the open mouth. Painted once for every mood. */
+/** What moves in the face, seen from the side: an eye behind thick glasses, the nose and the open mouth. Painted once for every mood. */
 const face = (mood: Mood) => picture(`giant ${mood}`, NECK + 10, TALL, g => {
-  const dark = T.outline, at = (up: number) => TALL - up, dots = (color: string, amount: number, x: number, up: number, w: number, h: number) => ditherRect(g, { x, y: at(up), w, h }, color, amount);
-  // brow and eye
-  const brow = mood === 'tickle' || mood === 'sneeze' ? 4 : 0;
-  px(g, SKIN[3], 36, at(82 + brow), 20, 3); px(g, SKIN[3], 34, at(80 + brow), 4, 3);
-  if (mood === 'peek') { px(g, dark, 38, at(74), 17, 13); px(g, TEETH, 39, at(73), 15, 11); px(g, dark, 46, at(70), 6, 8); px(g, TEETH, 47, at(69), 2, 2); }
-  else if (mood === 'sneeze') { px(g, dark, 38, at(73), 6, 2); px(g, dark, 43, at(71), 6, 2); px(g, dark, 48, at(69), 6, 2); px(g, dark, 43, at(67), 6, 2); px(g, dark, 38, at(65), 6, 2); }
-  else {
-    for (let i = 0; i < 16; i++) px(g, dark, 38 + i, at(70 - Math.round(Math.sin((i + 0.5) / 16 * Math.PI) * 5)), 1, 2);
-    for (const [x, up] of [[40, 64], [45, 62], [50, 63]] as const) px(g, dark, x, at(up), 1, 4);
-  }
-  // the nose, round, with a hole
-  dots(SKIN[0], 0.8, 67, 106, 22, 14); dots(SKIN[2], 0.5, 66, 88, 28, 4);
-  px(g, SKIN[3], 64, at(92), 2, 14); px(g, SKIN[3], 65, at(80), 5, 2);
+  const dark = T.outline, at = (up: number) => TALL - up, slid = mood === 'sneeze' ? 7 : mood === 'tickle' ? 2 : 0;
+  for (const [x, up] of [[72, 52], [78, 57], [83, 51], [77, 47]] as const) px(g, SKIN[2], x, at(up), 2, 2); // freckles
+  for (let y = at(66); y < at(44); y++) for (let x = 64; x < 92; x++) if (oval(x, y, 78, at(54), 12, 9) < 1 && bayer(x & 7, y & 7) < 0.3) px(g, BLUSH, x, y, 1, 1);
+  // the brow
+  px(g, HAIR[2], 38, at(91 + slid), 20, 3); px(g, HAIR[1], 40, at(92 + slid), 15, 2);
+  // glasses: a bow to the ear, and a lens that shows the film
+  const cx = 51, cy = at(72 + slid);
+  for (let i = 0; i < 16; i++) px(g, dark, 41 + Math.round(i * 0.3), at(50) - i, 3, 2);
+  disc(g, dark, cx, cy, 15); disc(g, '#6f7896', cx, cy, 14); disc(g, dark, cx, cy, 12); disc(g, SKIN[0], cx, cy, 11);
+  ditherRect(g, { x: cx - 8, y: cy - 8, w: 16, h: 16 }, '#a9ccff', 0.3);
+  if (mood === 'peek') { disc(g, TEETH, cx, cy, 7); disc(g, dark, cx + 1, cy - 1, 4); px(g, TEETH, cx, cy - 3, 2, 2); }
+  else if (mood === 'sneeze') for (const [x, y] of [[-6, -5], [-2, -3], [2, -1], [-2, 1], [-6, 3]] as const) px(g, dark, cx + x, cy + y, 6, 2);
+  else for (let i = 0; i < 14; i++) px(g, dark, cx - 7 + i, cy + Math.round(Math.sin((i + 0.5) / 14 * Math.PI) * 4) - 1, 1, 2);
+  px(g, '#f4fbff', cx - 7, cy - 8, 4, 2); px(g, '#f4fbff', cx - 9, cy - 6, 2, 4);
+  px(g, dark, cx + 11, cy - 10, 9, 3); // the bridge, up to the nose
+  // the nose, with a hole
+  ditherRect(g, { x: 67, y: at(108), w: 22, h: 12 }, SKIN[0], 0.8);
   const wide = mood === 'tickle' ? 7 : mood === 'in' ? 5 : 4;
   px(g, dark, 90 - wide, at(98), wide, wide + 1);
-  for (let y = at(72); y < at(50); y++) for (let x = 60; x < 90; x++) if (oval(x, y, 75, at(61), 12, 8) < 1 && bayer(x & 7, y & 7) < 0.45) px(g, BLUSH, x, y, 1, 1);
   // the mouth opens upwards, between lip and chin
-  const [w, h] = mood === 'sneeze' ? [18, 30] : mood === 'tickle' ? [12, 22] : mood === 'in' ? [10, 18] : [5, 11];
+  const [w, h] = mood === 'sneeze' ? [18, 30] : mood === 'tickle' ? [12, 22] : mood === 'in' ? [10, 18] : [6, 11];
   for (let i = 0; i < h; i++) {
     const half = Math.max(1, Math.round((w / 2) * Math.sqrt(1 - (i / h) ** 2))), y = at(6 * TILE) + i;
     px(g, dark, MOUTH - half, y, half * 2, 1);
-    if (h > 12 && i > h * 0.45 && half > 3) px(g, '#8a4a5a', MOUTH - half + 2, y, half * 2 - 3, 1);
+    if (h > 12 && i > h * 0.45 && half > 3) px(g, '#b04a56', MOUTH - half + 2, y, half * 2 - 3, 1);
   }
-  if (h > 12) px(g, TEETH, MOUTH - w / 2 + 1, at(6 * TILE) + 3, 2, 5);
-  for (let i = 0; i < 8; i++) px(g, SKIN[3], MOUTH + i, at(50 - Math.round(i * i * 0.12)), 1, 1);
+  if (h > 12) { px(g, TEETH, MOUTH - w / 2 + 1, at(6 * TILE) + 3, 2, 5); px(g, '#8fa2b8', MOUTH - w / 2 + 1, at(6 * TILE) + 5, 2, 1); }
+  // crumbs on the chin
+  for (const [x, up] of [[113, 74], [117, 70], [120, 66]] as const) px(g, BUTTER[1], x, at(up), 2, 2);
 });

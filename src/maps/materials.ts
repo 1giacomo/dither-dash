@@ -176,16 +176,19 @@ const paint: Record<Material, (s: Spot) => Shade> = {
     return line < 2 && side > 8 && under > 6 && word > 0.25 ? 2 : 4;
   },
 
-  /** Grass, then soil with roots and stones in it. */
-  earth({ x, y, depth }) {
-    const grass = 4 + Math.floor(noise(x >> 1, 6) * 7);
-    if (depth < grass) return depth < grass - 3 ? T.edge : pick([T.edge, T.outline], 0.4, x, y);
-    const cx = x >> 4, cy = y >> 4, ox = 4 + noise(cx, cy + 40) * 8, oy = 4 + noise(cx + 9, cy + 40) * 8, r = 2 + noise(cx + 4, cy + 44) * 3;
-    const far = Math.hypot((x & 15) - ox, ((y & 15) - oy) * 1.3);
-    const tone = 3.3 - 1.7 * ease(8, 100, depth);
-    if (depth > 14 && noise(cx + 2, cy + 50) < 0.4 && far < r) return far > r - 1 ? tone - 1.3 : tone + ((y & 15) < oy ? 0.8 : 0.2);
-    if (depth < 30 && noise(x, 12) < 0.12 && depth < grass + 4 + noise(x, 13) * 16) return tone - 1.2; // roots
-    return tone - (noise(x >> 1, y >> 1) < 0.12 ? 0.8 : 0) - (Math.sin(y / 5 + soft(x / 20, 3) * 5) > 0.8 ? 0.4 : 0);
+  /** Painted plaster. Where it fell off one can see the bricks. */
+  plaster({ x, y, depth }) {
+    const tone = 3.8 - 1.5 * ease(3, 110, depth), gone = soft(x / 11, y / 7 + 30);
+    if (depth > 4 && gone > 0.66) return gone < 0.69 ? tone - 1.5 : y % 5 === 4 || (x + ((y / 5 | 0) & 1) * 5) % 10 === 9 ? 1 : 2.2;
+    return tone - (noise(x >> 1, y >> 1) < 0.06 ? 0.5 : 0);
+  },
+
+  /** The front of a couch, in the colors of its back: woven, with a seam below the edge, folds, and every now and then a new panel. */
+  fabric({ x, y, depth }) {
+    if (depth === 9 && x % 5 < 3) return T.edge;
+    if (x % 96 === 48) return 0;
+    const fold = Math.sin(x / 23 + soft(x / 40, y / 30) * 6);
+    return pick([T.sky[0]!, T.sky[3]!, T.sky[4]!, T.sky[5]!], 2.1 - 1.3 * ease(6, 130, depth) + fold * 0.12 - ((x + y) % 4 === 0 ? 0.35 : 0), x, y);
   },
 };
 

@@ -11,7 +11,7 @@ import { pack } from './tape';
 import { faults } from './testing';
 
 /** Finished levels in which the engine finds a place for a shortcut of ice, with these dice. */
-const SEEDS: [string, number, number][] = [['low-tide', 208, 3], ['low-tide', 209, 1], ['do-not-wake', 1009, 2]];
+const SEEDS: [string, number, number][] = [['neon-roofs', 3404, 1], ['neon-roofs', 3406, 1], ['laundry-day', 3715, 1]];
 
 const build = ([map, seed, dice]: (typeof SEEDS)[number]) => {
   const level = withoutPowers(generate({ map: mapById(map), seed, difficulty: 0.5 })), found = iceShortcut(level, new Rng(dice), winningRuns(level)![0]!);
@@ -32,7 +32,7 @@ describe('shortcuts of ice', () => {
     for (const { level, run } of all) expect(run.length).toBeLessThan(winningRuns(level)![0]!.length - 20);
   });
   it('come with new levels', () => {
-    expect(generate({ map: mapById('do-not-wake'), seed: 1009, difficulty: 0.5 }).pieces.some(p => p.type === 'power.freeze')).toBe(true);
+    expect(generate({ map: mapById('neon-roofs'), seed: 3404, difficulty: 0.5 }).pieces.some(p => p.type === 'power.freeze')).toBe(true);
   });
   it('are only a bonus: the level is beaten without them, also from nothing, and past them', () => {
     for (const l of levels) {

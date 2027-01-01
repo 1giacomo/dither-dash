@@ -14,7 +14,7 @@ import { canvasOf, reachOf, type G } from './things';
 
 /** The walls are painted like the world they would feel at home in. By the id of the collection. */
 export const WALLPAPER: Readonly<Record<string, Theme>> = {
-  first: SUNSET, dogs: worlds.FOREST, cats: worlds.HOTEL, birds: worlds.SNOW, burrow: worlds.CAVE, zoo: worlds.PYRAMIDS, herd: worlds.HILLS, night: worlds.CITY, cold: worlds.CAVE,
+  first: SUNSET, dogs: worlds.FOREST, cats: worlds.HOTEL, birds: worlds.SNOW, burrow: worlds.CAVE, zoo: worlds.PYRAMIDS, herd: worlds.FOREST, night: worlds.CITY, cold: worlds.CAVE,
   fish: worlds.HARBOUR, seaside: worlds.HARBOUR, dinosaurs: worlds.SPACE, garden: worlds.FOREST, kitchen: worlds.CANDY, home: worlds.HOTEL, desktop: worlds.DESKTOP, dungeon: worlds.METRO, sky: worlds.CLOUDS,
 };
 

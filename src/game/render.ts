@@ -56,12 +56,14 @@ export function drawWorld(
   setTheme(theme ?? map.theme);
   scenery.draw(g, map, view);
   for (const draw of underlays) isolated(() => draw(g, view));
+  // frozen pieces don't move at all, not even for decoration
+  const still = isFrozen(world.player) ? { ...view, time: world.time } : view;
+  for (const rt of world.pieces) if (rt.def.drawBehind) isolated(() => rt.def.drawBehind!(g, rt, still));
   scenery.drawGround(g, map, view);
   drawStart(g, world.level.start);
   drawGoal(g, world.level.goal, view);
-  // frozen pieces don't move at all, not even for decoration
-  const still = isFrozen(world.player) ? { ...view, time: world.time } : view;
   for (const rt of world.pieces) isolated(() => rt.def.draw(g, rt, rt.def.pickUp ? view : still));
+  for (const rt of world.pieces) if (rt.def.drawFront) isolated(() => rt.def.drawFront!(g, rt, still));
   isolated(() => drawFrost(g, world, view));
   if (ended) isolated(() => {
     // whoever fell into the void is already below the picture: show it at the edge

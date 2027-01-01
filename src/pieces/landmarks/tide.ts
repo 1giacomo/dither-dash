@@ -51,8 +51,8 @@ export const tide: PieceDef<State> = {
     PHASE,
   ],
   reach: p => [sea(p, full(p)), ...boats(p).map(off => deck(p, off, full(p)))].reduce(around),
-  // nothing else belongs where the water comes
-  occupies: p => [sea(p, full(p)), ...boats(p).map(off => { const top = deck(p, off, full(p)); return { ...top, h: floor(p) - top.y }; })],
+  // other things may well stand in the water: only the boats need their way free
+  occupies: p => boats(p).map(off => { const top = deck(p, off, full(p)); return { ...top, h: floor(p) - top.y }; }),
   create: () => ({ t: 0 }),
   step: ({ state: s }, dt) => { s.t += dt; },
   colliders: ({ piece, state: s }) => {
@@ -61,27 +61,51 @@ export const tide: PieceDef<State> = {
     if (wet.h > 0) out.push(box(wet, 'hazard', { part: 2, vy: (now - was) / STEP, ice: sea(piece, now - SAFE) }));
     return out;
   },
-  draw: (g, { piece, state: s }, view) => {
-    const water = surface(piece, s.t), wet = sea(piece, water - SAFE), t = view.calm ? 0 : view.time;
+  drawBehind: (g, { piece, state: s }, view) => {
+    const wet = sea(piece, surface(piece, s.t) - SAFE), t = view.calm ? 0 : view.time;
     // how high it will come: a wet line on whatever stands in it
     const line = Math.round(full(piece));
     for (let i = 0; i < wet.w; i += 8) if ((i >> 3) % 3 === 0) px(g, T.line, wet.x + i, line, 4, 1);
-    boats(piece).forEach((off, i) => boat(g, deck(piece, off, water), i, water < floor(piece) - 2 && !view.calm ? Math.sin(t * 2 + i * 2) : 0));
     if (wet.h > 0) drawSea(g, wet, t);
-    else for (let i = 0; i < 7; i++) { // puddles, before it comes back
+  },
+  draw: (g, { piece, state: s }, view) => {
+    const water = surface(piece, s.t), wet = sea(piece, water - SAFE), t = view.calm ? 0 : view.time;
+    boats(piece).forEach((off, i) => boat(g, deck(piece, off, water), i, water < floor(piece) - 2 && !view.calm ? Math.sin(t * 2 + i * 2) : 0));
+    if (wet.h <= 0) for (let i = 0; i < 7; i++) { // puddles, before it comes back
       const x = wet.x + 8 + noise(i, 3) * (wet.w - 40), w = 8 + Math.floor(noise(i, 4) * 14);
       px(g, SEA[1], x, floor(piece) + 1, w, 1);
       px(g, SEA[0], x + 2, floor(piece), Math.floor(w / 2), 1);
     }
   },
+  // the same water once more, thin enough to see what lies in it
+  drawFront: (g, { piece, state: s }, view) => {
+    const wet = sea(piece, surface(piece, s.t) - SAFE);
+    if (wet.h > 0) drawOver(g, wet, view.calm ? 0 : view.time);
+  },
 };
 
 const SEA = ['#8fd0d8', '#2b6f8f', '#174a68', '#0d2a40'] as const;
+/** Where the water begins in one of its columns. */
+const wave = (top: number, x: number, time: number) => top + Math.round(Math.sin(x / 19 + time * 2.2) * 1.4 + Math.sin(x / 7 - time * 1.5) * 0.6);
+function drawOver(g: G, r: Rect, time: number): void {
+  const top = Math.round(r.y), bottom = Math.round(r.y + r.h);
+  for (let x = 0; x < r.w; x += 8) {
+    const y = wave(top, x, time), h = bottom - y;
+    if (h <= 0) continue;
+    ditherRect(g, { x: r.x + x, y, w: 8, h }, SEA[2], 0.4);
+    if (h > 40) ditherRect(g, { x: r.x + x, y: y + 40, w: 8, h: h - 40 }, SEA[3], 0.25);
+    edge(g, r.x + x, y, Math.min(3, h), noise(x >> 3, Math.floor(time * 5)));
+  }
+}
 /** It kills, so it carries the same torn red line as the void. */
+function edge(g: G, x: number, y: number, h: number, spark: number): void {
+  px(g, SEA[1], x, y + 1, 8, h);
+  px(g, spark < 0.55 ? COLOR.red : spark < 0.7 ? COLOR.ink : COLOR.crimson, x, y, 8, 1);
+}
 function drawSea(g: G, r: Rect, time: number): void {
   const top = Math.round(r.y), bottom = Math.round(r.y + r.h);
   for (let x = 0; x < r.w; x += 8) {
-    const y = top + Math.round(Math.sin(x / 19 + time * 2.2) * 1.4 + Math.sin(x / 7 - time * 1.5) * 0.6), h = bottom - y;
+    const y = wave(top, x, time), h = bottom - y;
     if (h <= 0) continue;
     const at = r.x + x, spark = noise(x >> 3, Math.floor(time * 5));
     px(g, SEA[2], at, y, 8, h);
@@ -89,8 +113,7 @@ function drawSea(g: G, r: Rect, time: number): void {
     for (const [from, color, amount] of [[8, SEA[3], 0.25], [22, SEA[3], 0.5], [44, SEA[3], 0.5], [70, T.void, 0.25]] as const) {
       if (h > from) ditherRect(g, { x: at, y: y + from, w: 8, h: h - from }, color, amount);
     }
-    px(g, SEA[1], at, y + 1, 8, Math.min(3, h));
-    px(g, spark < 0.55 ? COLOR.red : spark < 0.7 ? COLOR.ink : COLOR.crimson, at, y, 8, 1);
+    edge(g, at, y, Math.min(3, h), spark);
     if (spark > 0.8 && h > 8) px(g, COLOR.crimson, at + 1, y + 5, 5, 1);
     if (noise(x >> 3, 5) < 0.3 && h > 24) px(g, SEA[1], at + ((time * 6 + x) % 8), y + 16 + noise(x, 6) * (h - 20), 6, 1);
   }

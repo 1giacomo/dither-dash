@@ -5,7 +5,7 @@ import { pieceRect } from '../../core/geometry';
 import type { Level, PlayerState, View } from '../../core/types';
 import { placed } from '../../editor/edit';
 import { MAPS } from '../../maps';
-import { pieceDef } from '../../pieces';
+import { drawPiece, pieceDef } from '../../pieces';
 import { createPlayer, createWorld, stepPieces } from '../../sim/world';
 import { ABOUT } from './about';
 import type { Part } from './groups';
@@ -99,7 +99,7 @@ function pieceOf(type: string): Thing {
       to.translate(Math.round((w * small) / 2), Math.round((h * small) / 2));
       to.scale(big, big);
       to.translate(-Math.round(seen.x + seen.w / 2 + dx), -Math.round(seen.y + seen.h / 2 + dy));
-      def.draw(to, rt, how === 'still' ? STILL : view);
+      drawPiece(to, rt, how === 'still' ? STILL : view);
       to.restore();
       if (full) drawThinned(g, full.canvas, w, h, small, type.startsWith('platform.'));
     },

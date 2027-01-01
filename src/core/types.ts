@@ -202,6 +202,9 @@ export interface PieceDef<S extends PieceState = PieceState> {
   takesJump?(rt: PieceRuntime<S>, player: Readonly<PlayerState>): boolean;
   /** Draw in level pixels. The canvas state is saved and restored around it. */
   draw(g: CanvasRenderingContext2D, rt: PieceRuntime<S>, view: View): void;
+  /** Only for what the ground, the flag and other pieces can be inside of, like water: the part of it behind all of them, and the part in front. */
+  drawBehind?(g: CanvasRenderingContext2D, rt: PieceRuntime<S>, view: View): void;
+  drawFront?(g: CanvasRenderingContext2D, rt: PieceRuntime<S>, view: View): void;
 }
 
 /** Everything drawing code needs besides the thing being drawn. */

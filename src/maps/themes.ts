@@ -86,12 +86,12 @@ export const DESKTOP: Theme = {
   edge: '#ffffff', light: '#e6e6ee', mid: '#c6c6d2', dark: '#8d8d9e', deep: '#5c5c70',
   line: '#0d4446', outline: '#10102a', void: '#05050c', voidSpark: COLOR.red,
 };
-/** A mild night in the hills. */
-export const HILLS: Theme = {
-  id: 'hills', material: 'earth',
-  sky: ['#0c1230', '#1c2a54', '#3d4f7c', '#20365a', '#142440', '#f3ecc8', '#d8f07a', '#c3cbe0'],
-  edge: '#b6e07a', light: '#8a7a58', mid: '#635846', dark: '#443f3a', deep: '#2c2b30',
-  line: '#6f7d9c', outline: '#080b1a', void: '#04050c', voidSpark: COLOR.red,
+/** A living room long after midnight: one lamp, and the light of a film nobody watches. */
+export const LOUNGE: Theme = {
+  id: 'lounge', material: 'fabric',
+  sky: ['#15132a', '#2c2950', '#4c4277', '#1b3438', '#2a5351', '#3f7a70', '#ffd48a', '#86b8ff', '#d9cfb6'],
+  edge: '#ffe9b8', light: '#9a6a48', mid: '#764c38', dark: '#50332d', deep: '#332326',
+  line: '#7a76a8', outline: '#0e0c1c', void: '#06050d', voidSpark: COLOR.red,
 };
 /** A harbour in the morning sun. */
 export const HARBOUR: Theme = {
@@ -106,6 +106,13 @@ export const HOTEL: Theme = {
   sky: ['#14241f', '#24473b', '#4f7a5c', '#3a2318', '#7a4628', '#c9973a', '#ffdf92', '#5a2f4a', '#34506a'],
   edge: '#ffe7b0', light: '#c98f52', mid: '#9a6238', dark: '#68402a', deep: '#432a20',
   line: '#c9973a', outline: '#120b0a', void: '#080505', voidSpark: COLOR.red,
+};
+/** An old courtyard at noon: plaster, green shutters, and a lot of washing. */
+export const COURTYARD: Theme = {
+  id: 'courtyard', material: 'plaster',
+  sky: ['#4fa3d8', '#a8dbe8', '#f3e3bd', '#e2b071', '#c47f4b', '#2f6b58', '#1f4440', '#8a4a34', '#fbf3df'],
+  edge: '#fff4d2', light: '#d8a878', mid: '#b07a54', dark: '#7d5140', deep: '#523532',
+  line: '#4c7f86', outline: '#22191f', void: '#0e090d', voidSpark: COLOR.red,
 };
 /** A black sea, and stone that is only warm where the light falls. */
 export const NIGHT_SEA: Theme = {
@@ -124,4 +131,4 @@ export const SPACE: Theme = {
 
 /** Every look a map can have. */
 export const THEMES: readonly Theme[] =
-  [SUNSET, PYRAMIDS, METRO, FOREST, CLOUDS, CITY, FACTORY, SNOW, CANDY, CAVE, ARCADE, SPACE, DESKTOP, HILLS, HARBOUR, HOTEL, NIGHT_SEA];
+  [SUNSET, PYRAMIDS, METRO, FOREST, CLOUDS, CITY, FACTORY, SNOW, CANDY, CAVE, ARCADE, SPACE, DESKTOP, LOUNGE, HARBOUR, HOTEL, NIGHT_SEA, COURTYARD];

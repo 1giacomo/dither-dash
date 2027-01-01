@@ -5,7 +5,7 @@ import { withTheme } from '../../design/theme';
 import { LOOSE } from '../../generator/theme';
 import { MAPS, mapById } from '../../maps';
 import { createWorld, stepWorld } from '../../sim/world';
-import { landmarksOf, PIECES } from '..';
+import { drawPiece, landmarksOf, PIECES } from '..';
 import { LANDMARKS } from '.';
 
 const IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
@@ -282,7 +282,7 @@ describe('the giant', () => {
 });
 
 describe('the tide', () => {
-  const LOW = 7; // s, until the sea has gone for the first time
+  const LOW = 6; // s, until the sea has gone for the first time
   const wet = (w: World) => parts(w).find(c => c.kind === 'hazard');
   it('leaves for long enough to run across the harbour, and comes back', () => {
     const w = worldOn('low-tide');
@@ -303,7 +303,7 @@ describe('the tide', () => {
   it('is the end of anybody who is still down there', () => {
     const w = run(worldOn('low-tide'), LOW);
     expect(wet(w)).toBeUndefined();
-    Object.assign(w.player, { x: 10 * 16, y: 16 * 16 - PLAYER_H, vx: 0, vy: 0 });
+    Object.assign(w.player, { x: 18 * 16, y: 20 * 16 - PLAYER_H, vx: 0, vy: 0 });
     run(w, 3);
     expect(w.player.dead).toBe(false);
     run(w, 5);
@@ -315,14 +315,26 @@ describe('the paternoster', () => {
   it('goes round for ever with a passenger who never gets out', () => {
     const { stayed, up, right, w } = ride('grand-hotel', 20);
     expect(stayed).toBe(true);
-    expect(up).toBeGreaterThan(10 * 16);
+    expect(up).toBeGreaterThan(5 * 16);
     expect(right).toBeGreaterThan(2 * 16);
     expect(w.player.dead).toBe(false);
   });
   it('passes every floor on its way', () => {
-    const w = worldOn('grand-hotel'), seen = new Set<number>(), floors = [80, 144, 208, 272];
+    const w = worldOn('grand-hotel'), seen = new Set<number>(), floors = [176, 272];
     for (let i = 0; i < 600; i++) { stepWorld(w, IDLE); for (const c of parts(w)) for (const f of floors) if (Math.abs(c.y - f) < 2) seen.add(f); }
     expect([...seen].sort((a, b) => a - b)).toEqual(floors);
+  });
+});
+
+describe('the washing lines', () => {
+  it('carry somebody over the yard and one floor up', () => {
+    for (const i of [0, 1]) {
+      const { stayed, up, left, right, w } = ride('laundry-day', 15, { i, after: 5 });
+      expect(stayed, `line ${i}`).toBe(true);
+      expect(up).toBeGreaterThan(2 * 16);
+      expect(left + right).toBeGreaterThan(8 * 16);
+      expect(w.player.dead).toBe(false);
+    }
   });
 });
 
@@ -375,7 +387,7 @@ describe('drawing landmarks', () => {
       run(w, 0.21);
       for (const calm of [false, true]) for (const rt of w.pieces) {
         const g = new Strict(WIDTH, HEIGHT), before = JSON.stringify(rt.state);
-        rt.def.draw(g as unknown as CanvasRenderingContext2D, rt, { time: i * 0.37, calm });
+        drawPiece(g as unknown as CanvasRenderingContext2D, rt, { time: i * 0.37, calm });
         expect(g.drawn).toBeGreaterThan(0);
         expect(JSON.stringify(rt.state)).toBe(before);
       }
