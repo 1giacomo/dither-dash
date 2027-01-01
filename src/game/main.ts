@@ -1,5 +1,7 @@
 import '../design/ui.css';
 import './game.css';
+import { TILE } from '../core/constants';
+import { standIn } from '../core/geometry';
 import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
 import { Build } from '../build/build';
@@ -9,6 +11,7 @@ import { lessonOf } from '../maps/lessons';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { pieceDef } from '../pieces';
 import { meterRoom } from '../pieces/powers/aura';
 import { CloseCalls } from './close';
 import { Collection } from './collection';
@@ -93,12 +96,17 @@ const shuffle = new Hold({ short: () => flow.shuffle('pieces'), long: () => flow
 const answer = new Hold({ short: () => { flow.takeHelp(); }, long: () => { flow.refuseHelp(); } });
 const holds = [shuffle, answer], letGo = () => { for (const h of holds) h.cancel(); };
 game.on('mode', letGo);
+/** The very first piece is mentioned at the start, and not any more once they are on their way. */
+const toTry = (): string | null => {
+  const { level, world: { player } } = game, start = standIn(level.start);
+  return flow.toTry && Math.hypot(player.x - start.x, player.y - start.y) < 6 * TILE ? pieceDef(flow.toTry).name : null;
+};
 /** Over the player's head: the key that is being held, or else the one that is of use right now. */
 const hints = new Hints(text => { $('#announce').textContent = text; });
 game.overlay((g, view) => {
   const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
   // whoever picks something up should read what that is first
-  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now } : null, view.time);
+  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now, toTry: toTry() } : null, view.time);
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
@@ -196,7 +204,7 @@ addEventListener('keydown', e => {
   if (game.paused && start.pending && e.code !== 'Escape') { if (e.code === 'Tab') e.preventDefault(); return; } // still loading
   // Tab still walks through the controls of the debug panel once one of them has the focus
   const free = document.activeElement === document.body || document.activeElement === canvas || !document.activeElement;
-  if (e.code === 'Tab' && free) { e.preventDefault(); if (game.mode === 'edit') game.mode = 'play'; else build.show(); return; }
+  if (e.code === 'Tab' && free) { e.preventDefault(); if (game.mode === 'edit') game.mode = 'play'; else build.show(flow.toTry); return; }
   if (game.mode !== 'play') return;
   if (e.code === 'Escape') openMenu();
   if (e.code === 'KeyR') again();
@@ -246,7 +254,7 @@ const play = (what: 'build' | 'again' | 'yes' | 'shuffle' | 'flag') => {
   if (game.mode !== 'play' || (game.paused && start.pending)) return;
   if (what === 'again') again();
   if (what === 'shuffle' || what === 'yes') (what === 'yes' ? answer : shuffle).begin(() => gamepads.holds(what));
-  if (what === 'build') build.show();
+  if (what === 'build') build.show(flow.toTry);
   if (what === 'flag') practice.press();
 };
 

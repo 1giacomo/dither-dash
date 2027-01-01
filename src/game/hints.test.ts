@@ -47,6 +47,15 @@ describe('the hints over the player', () => {
     expect(watch(60, { offer: 1, stuck: true })).toBe('restart');
     expect(watch(1, calm)).toBeNull();
   });
+  it('mention building when the very first piece has come, after everything that is more urgent', () => {
+    const { watch, announce } = watching(), toTry = 'Platform';
+    expect(watch(60, { ...calm, toTry })).toBe('build');
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(watch(1, { ...calm, toTry, offer: 1 })).toBe('help');
+    expect(watch(1, { offer: 1, stuck: true, toTry })).toBe('restart');
+    expect(watch(SHOWN, { ...calm, toTry, offer: 1 })).toBe('build');
+    expect(watch(1, calm)).toBeNull();
+  });
   it('stand clear of the bar of a power-up, above it or below it', () => {
     const { player } = createWorld(READY.levels[0]!);
     expect(meterRoom(player)).toBe(0);

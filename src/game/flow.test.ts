@@ -160,6 +160,18 @@ describe('the next level', () => {
         expect([game.level.mapId.startsWith('lesson-'), flow.run.lessons, count('generate')]).toEqual([false, [], 0]);
       }
     });
+    it('says once that every level can be beaten, when the lessons are over', async () => {
+      const game = fakeGame(), flow = new Flow(game as unknown as Game), said = vi.spyOn(flow.effects, 'message');
+      game.level = { ...level(1), mapId: 'lesson-wall' };
+      flow.begin({ ...newRun(), round: 5, lessons: [] });
+      game.win({ path: [] });
+      await vi.advanceTimersByTimeAsync(2300);
+      expect(game.level.mapId.startsWith('lesson-')).toBe(false);
+      expect(said.mock.calls.at(-1)!.slice(0, 1)).toEqual(['Every level can be beaten']);
+      flow.shuffle('map');
+      await answer('generate', level(3));
+      expect(said.mock.calls.filter(([text]) => text === 'Every level can be beaten')).toHaveLength(1);
+    });
     it('does nothing while nobody plays', () => {
       const flow = new Flow(fakeGame() as unknown as Game);
       flow.shuffle('map');
@@ -210,6 +222,27 @@ describe('the next level', () => {
       const further = at(74, 74);
       further.game.win({ path: [] });
       expect(further.came).toEqual(['gadget.fan']);
+    });
+    it('and the very first one is to be tried on the next level, until somebody builds', async () => {
+      const { game, flow } = at(9), said = vi.spyOn(flow.effects, 'message');
+      game.win({ path: [] });
+      expect(flow.toTry).toBe('platform.plain');
+      await answer('evolve', { ...level(1), pieces: [makePiece('hazard.spikes', 9, 5, 5)] });
+      await vi.advanceTimersByTimeAsync(2300);
+      expect(said.mock.calls.at(-1)![2]).toContain('can be beaten without it');
+      expect([flow.toTry, flow.run.twist]).toEqual(['platform.plain', null]);
+      expect([flow.beginBuilding(), flow.toTry]).toEqual([true, null]);
+      const second = at(19);
+      second.game.win({ path: [] });
+      expect([second.came, second.flow.toTry]).toEqual([['block.steps'], null]);
+    });
+    it('and is not mentioned any more once the next level is won without it', async () => {
+      const { game, flow } = at(9);
+      game.win({ path: [] });
+      await answer('evolve', { ...level(1), pieces: [makePiece('hazard.spikes', 9, 5, 5)] });
+      await vi.advanceTimersByTimeAsync(2300);
+      game.win({ path: [] });
+      expect(flow.toTry).toBeNull();
     });
     it('not for a level that only was practice, or that is being tested', () => {
       const practice = at(9), test = at(9, 9, { ...level(1), pieces: [{ ...makePiece('hazard.spikes', 9, 5, 5), origin: 'edited' }] });

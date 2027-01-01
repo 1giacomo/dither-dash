@@ -126,6 +126,11 @@ export function drawHand(g: G, hand: Hand, look: Look): void {
   g.fillStyle = COLOR.ink; g.fillRect(cx - 3, cy, 7, 1); g.fillRect(cx, cy - 3, 1, 7);
 }
 
+/** For the very first time: what to do, and when that is done, how to go on. */
+export const firstWords = (placed: boolean, pad: string | null): string =>
+  `${placed ? '' : `Time stands still   ${say(pad, '{ok} place it', '[Space] place it')}   `}${say(pad, '{back} go on', '[Tab] go on')}`;
+export const drawFirst = (g: G, placed: boolean, pad: string | null): void => sign(g, firstWords(placed, pad), WIDTH / 2, 20);
+
 /** Where the row of pieces is on its way to. */
 let slide = 0, frameAt = 0;
 
