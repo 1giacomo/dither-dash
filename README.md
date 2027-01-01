@@ -27,7 +27,7 @@ back later and your character sleeps where you left it.
 | R | Start again |
 | N | Shuffle: the same map with new pieces. Hold it for another map. Neither counts as a level. On the title: a new run |
 | H | Take the help that is offered after some falls. Again: more help. Hold it for no |
-| C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away |
+| C | Practice flag: R and falling lead back to it, and nothing counts from there. C at the flag takes it away. After three falls at the same place the game puts one there |
 | F, G | Dance, and small gestures. Any movement ends them |
 | Tab | Change the level in the middle of the run: take an idea of the engine, or build it yourself |
 | Esc | Menu and pause |

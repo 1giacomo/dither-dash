@@ -36,6 +36,7 @@ function fakeGame() {
     swap(l: Level) { game.level = l; game.swaps++; },
     tick() { listeners.tick!(game.world); },
     paused: false,
+    given: false,
     way: null as Way | null,
     tape: null as number[] | null,
     win(way: Way) { game.way = way; game.status = 'won'; listeners.sim!([{ type: 'finish', x: 400, y: 50 }] satisfies SimEvent[]); },
@@ -385,6 +386,16 @@ describe('the next level', () => {
       expect([flow.offers, flow.takeHelp()]).toEqual([false, false]);
       game.practising = false;
       expect(flow.offers).toBe(true);
+    });
+    it('but not with a flag the game has put down: nobody has asked for that one, and it stays', async () => {
+      const { game, flow, ids } = await stuck();
+      Object.assign(game, { from: {}, practising: true, given: true });
+      expect(flow.offers).toBe(true);
+      game.die();
+      const { swaps } = game;
+      expect([flow.takeHelp(), ids(), game.swaps]).toEqual([true, [9, 1], swaps + 1]);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(game.status).toBe('playing');
     });
     it('can be had in a lesson, too', async () => {
       const { flow, ids } = await stuck(true, 'lesson-jump');

@@ -1,6 +1,6 @@
 import '../design/ui.css';
 import './game.css';
-import { TILE } from '../core/constants';
+import { PLAYER_H, TILE } from '../core/constants';
 import { standIn } from '../core/geometry';
 import type { CharacterDef } from '../core/types';
 import { act, attentive, notice } from '../characters/idle';
@@ -11,6 +11,7 @@ import { lessonOf } from '../maps/lessons';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { onwardAsync } from '../generator';
 import { pieceDef } from '../pieces';
 import { meterRoom } from '../pieces/powers/aura';
 import { CloseCalls } from './close';
@@ -25,14 +26,16 @@ import { Hints } from './hints';
 import { drawHold, Hold } from './hold';
 import { Menu } from './menu';
 import { drawOffscreen } from './offscreen';
-import { Practice } from './practice';
+import { POLE, Practice } from './practice';
 import { readyLevels } from './ready';
 import { roster } from './roster';
+import { isEdited } from './rounds';
 import { drawSigns } from './signs';
 import { isFirstVisit, Start } from './start';
 import { stock } from './stock';
 import { load, save } from './storage';
 import { Stuck } from './stuck';
+import { Stumbles } from './stumbles';
 import { iconPainter, Tab } from './tab';
 import { Title, type Choice } from './title';
 
@@ -78,12 +81,19 @@ mountEditor(game, $('#editor'));
 
 const tab = new Tab(document, iconPainter(document), () => game.calm);
 game.overlay(() => tab.show(game.character));
-const stuck = new Stuck(game, () => !title.on && !menu.open && game.mode === 'play' && !game.practising);
+const stuck = new Stuck(game, () => !title.on && !menu.open && game.mode === 'play' && (!game.practising || game.given));
 game.underlay((g, view) => drawSigns(g, game.level, view));
 /** Somebody wants to begin this level again. */
 const again = () => { build.stop(); start.restart(); };
 
-const practice = new Practice(game, () => start.restart(), text => { $('#announce').textContent = text; });
+const practice = new Practice(game, () => { flow.effects.hush(); start.restart(); }, text => { $('#announce').textContent = text; });
+/** Who keeps falling at the same place gets a flag there. Not in a lesson, and not on a level that somebody tries out. */
+const stumbles = new Stumbles(game, {
+  counts: () => flow.active && !flow.pending && game.mode === 'play' && !lessonOf(game.level.mapId) && !isEdited(game.level),
+  onward: onwardAsync,
+  say: (text, more) => flow.say(text, more),
+  onFlag: at => flow.effects.gain(at, game.time),
+});
 // only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
 const closeCalls = new CloseCalls();
 game.underlay(() => notice(game.mode === 'play' ? game.world : null));
@@ -106,12 +116,12 @@ const hints = new Hints(text => { $('#announce').textContent = text; });
 game.overlay((g, view) => {
   const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
   // whoever picks something up should read what that is first
-  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now, toTry: toTry() } : null, view.time);
+  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now, given: stumbles.here, toTry: toTry() } : null, view.time);
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
   else if (no !== null && flow.offers) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
-  else hints.draw(g, player, view, meterRoom(player));
+  else hints.draw(g, player, view, Math.max(meterRoom(player), stumbles.here ? POLE - PLAYER_H : 0));
 });
 
 /** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */

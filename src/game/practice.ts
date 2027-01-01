@@ -17,7 +17,7 @@ const IDLE: InputFrame = { left: false, right: false, up: false, down: false, ju
 /** Seconds one has to be able to just stand there. Rules out crumbling ground, and a laser about to fire. */
 const SAFE = 1;
 /** px around the flag in which the key takes it away instead of moving it. */
-const HERE = 12;
+export const HERE = 12;
 
 /** This moment, with the player standing still. null = nobody could stand here safely. */
 export function momentOf(world: World): World | null {
@@ -39,6 +39,8 @@ export function momentOf(world: World): World | null {
 export interface Stage extends Pick<GameApi, 'world' | 'status' | 'mode' | 'paused' | 'underlay' | 'overlay' | 'on'> {
   /** Where a restart begins. null = at the start. A new level clears it. */
   from: World | null;
+  /** The game has put that flag down, not the player: see stumbles.ts. */
+  given?: boolean;
   /** The run that is going on began there. */
   readonly practising: boolean;
 }
@@ -46,9 +48,11 @@ export interface Stage extends Pick<GameApi, 'world' | 'status' | 'mode' | 'paus
 /**
  * Whether this end of a run is only practice, so that nobody may count it: a win that
  * began at the flag, and any fall while the flag is there, because the next try begins there.
+ * Nobody has asked for a flag that the game has put down, so falls go on counting with that one:
+ * help has to come all the same.
  */
-export const isPractice = (game: Pick<Stage, 'from' | 'practising'>, e: SimEvent): boolean =>
-  e.type === 'finish' ? game.practising : e.type === 'die' && !!game.from;
+export const isPractice = (game: Pick<Stage, 'from' | 'given' | 'practising'>, e: SimEvent): boolean =>
+  e.type === 'finish' ? game.practising : e.type === 'die' && !!game.from && !game.given;
 
 /** Seconds a word stays below the flag. */
 const SHOWN = 1.6;
@@ -72,13 +76,14 @@ export class Practice {
     if (from && Math.hypot(from.player.x - p.x, from.player.y - p.y) <= HERE) {
       const again = game.practising;
       game.from = null;
+      game.given = false;
       this.say(again ? 'Now for real' : 'Flag taken away');
       // nobody gets a head start on a run that counts
       if (again) this.restart();
       return;
     }
     const moment = momentOf(game.world);
-    if (moment) game.from = moment;
+    if (moment) { game.from = moment; game.given = false; }
     this.say(!moment ? 'No safe place' : from ? 'Flag moved' : 'Practice flag');
   }
 
@@ -111,7 +116,7 @@ export class Practice {
 const SIGN = 'Practice';
 
 /** px. Taller than whoever stands in front of it. */
-const POLE = 27;
+export const POLE = 27;
 /** Without the colour of the one at the goal, and it hangs down. */
 function drawFlag(g: CanvasRenderingContext2D, p: Readonly<PlayerState>, view: View): void {
   const x = Math.round(p.x) + (PLAYER_W >> 1), y = Math.round(p.y) + PLAYER_H;
