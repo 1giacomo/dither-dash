@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Level } from '../core/types';
 import { lessonLevels } from './ready';
 import { Commands, type Situation } from './commands';
@@ -34,5 +34,16 @@ describe('what the d-pad does', () => {
     const commands = new Commands();
     commands.look(now({ level: lessonLevels()[0]! }), 1);
     expect(commands.shows(1)).toBe(false);
+  });
+  it('but says when there is help for somebody who is stuck in a lesson', () => {
+    const fill = vi.fn(), g = new Proxy({}, { get: (_, key) => (key === 'fillRect' ? fill : () => {}), set: () => true }) as CanvasRenderingContext2D;
+    const drawn = (offers: boolean) => {
+      const commands = new Commands();
+      commands.look(now({ level: lessonLevels()[0]!, offers, pad: null }), 1);
+      fill.mockClear();
+      commands.draw(g, { time: 1, calm: true });
+      return fill.mock.calls.length > 0;
+    };
+    expect([drawn(false), drawn(true)]).toEqual([false, true]);
   });
 });

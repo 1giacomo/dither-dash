@@ -40,9 +40,9 @@ export class Commands {
   /** Once per picture. null = nobody plays, or nobody needs it. */
   look(now: Situation | null, time: number): void {
     const { last } = this;
-    if (now && lessonOf(now.level.mapId)) now = null; // the lessons have their own signs
     this.last = now;
-    if (!now) { this.since = -SHOWN; return; }
+    // the lessons have their own signs. Only help has none there, so its line comes all the same
+    if (!now || lessonOf(now.level.mapId)) { this.since = -SHOWN; return; }
     const offered = now.offers && !last?.offers, flag = !!last && now.flag !== last.flag;
     if (last && now.level === last.level && now.pad === last.pad && now.offers === last.offers && !flag) return;
     // on its way already: it does not come in once more

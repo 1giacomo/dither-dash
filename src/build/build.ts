@@ -32,6 +32,8 @@ export interface BuildOptions {
   onDone(changed: boolean, idea?: Piece[]): void;
   /** For screen readers. */
   announce(text: string): void;
+  /** In seconds. */
+  now?(): number;
 }
 
 /** ideas: the engine shows what it would do. hand: the player builds. */
@@ -82,7 +84,7 @@ export class Build {
       const after = await o.idea(level, kind, falls);
       // the run goes on right here, so nothing may appear inside the player
       return after && !landsOn(game.world.player, changes(level, after).added) ? after : null;
-    });
+    }, o.now);
   }
 
   get open(): boolean { return this.stage !== null; }
@@ -145,7 +147,7 @@ export class Build {
   // ── What one can do ─────────────────────────────────────────────────────
   private take(): void {
     const { idea } = this.ideas;
-    if (!idea) { this.enter('hand'); return; }
+    if (!idea || this.ideas.slipped) { this.enter('hand'); return; }
     this.game.swap(idea.level);
     this.o.announce(words(idea).join(' '));
     this.close(true, idea.added);

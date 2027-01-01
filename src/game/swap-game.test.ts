@@ -70,4 +70,31 @@ describe('changing the level in the middle of a run', () => {
     game.swap(level());
     expect(game.from).toBeNull();
   });
+  it('the flag is back when what it stood on is, but not once the run has gone on', () => {
+    const { game, play, flag } = start(level(block));
+    Object.assign(game.world.player, { x: block.col * TILE + 3, y: block.row * TILE - PLAYER_H, vx: 0, vy: 0 });
+    play(5); flag.press();
+    const { x, y } = game.from!.player;
+    game.swap(level()); game.swap(level(far)); game.swap(level(block));
+    expect(game.from!.player).toMatchObject({ x, y });
+    game.swap(level()); play(1); game.swap(level(block));
+    expect(game.from).toBeNull();
+  });
+  it('a piece that is taken up and put back goes on from where it was, unless the run has gone on', () => {
+    const { game, play } = start(level(far));
+    play(50);
+    const { t } = game.world.pieces[0]!.state;
+    game.swap(level()); game.swap(level(far));
+    expect(game.world.pieces[0]!.state.t).toBe(t);
+    game.swap(level()); play(1); game.swap(level(far));
+    expect(game.world.pieces[0]!.state.t).toBe(0);
+  });
+  it('a jump that was held when building began leaves no tape: the second press would be missing in it', () => {
+    const { game, play } = start(level(far));
+    play(5); play(10, { jump: true });
+    game.freshKeys(); play(5, { jump: true });
+    expect([game.way, game.tape]).toEqual([null, null]);
+    game.restart(); play(5); game.freshKeys(); play(5, { jump: true });
+    expect(game.tape).not.toBeNull();
+  });
 });

@@ -116,10 +116,11 @@ const build = new Build(game, {
   shelf: () => stock.mine(),
   begin: () => { if (title.on || menu.open || !flow.beginBuilding()) return false; letGo(); title.close(true); return true; },
   idea: (level, kind, falls) => flow.idea(level, kind, falls),
-  falls: () => flow.rounds.deathSpots,
+  falls: () => flow.falls,
   onDone: (changed, idea) => { if (changed) flow.built(idea); gamepads.release(); canvas.focus(); },
   announce: text => { $('#announce').textContent = text; },
 });
+flow.building = () => build.open;
 game.overlay((g, view) => build.draw(g, view));
 game.on('level', () => build.stop());
 game.on('mode', () => build.stop());

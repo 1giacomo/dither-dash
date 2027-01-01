@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Level, SimEvent } from '../core/types';
+import type { Level, SimEvent, View } from '../core/types';
 import { makePiece } from '../pieces';
 import type { Way } from '../generator';
 import type { Game } from './game';
@@ -9,7 +9,9 @@ let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }
 let failing = false;
 const build = (what: string, args: any[]) => { asked.push({ what, args }); return new Promise<Level>((done, fail) => { ready.push(done); if (failing) fail(new Error('no')); }); };
 vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn((...a) => build('evolve', a)), generateAsync: vi.fn((...a) => build('generate', a)), generateAhead: vi.fn((...a) => build('ahead', a)), evolveAhead: vi.fn((...a) => build('more', a)), solveAhead: vi.fn((...a) => build('solve', a)) }));
+vi.mock('./dark', () => ({ drawDark: vi.fn() }));
 const { Flow } = await import('./flow');
+const { drawDark } = await import('./dark');
 const { lessonLevels } = await import('./ready');
 const { newRun } = await import('./rounds');
 const { forgetPrizes, prizeCount } = await import('./prizes');
@@ -522,6 +524,26 @@ describe('a level the player changes in the middle of the run', () => {
     expect(flow.offers).toBe(true);
     game.swap(mine()); flow.built();
     expect(flow.offers).toBe(false);
+  });
+  it('the engine knows where the player fell, also right after it has offered help for that', async () => {
+    const { game, flow } = start();
+    for (let i = 0; i < 4; i++) { game.die(); await vi.advanceTimersByTimeAsync(700); }
+    expect([flow.rounds.deathSpots.length, flow.falls.length]).toEqual([0, 4]);
+    game.die();
+    expect(flow.falls).toHaveLength(5);
+    game.swap(mine()); flow.built();
+    expect(flow.falls).toHaveLength(0);
+  });
+  it('nobody builds in the dark, and without a change it is dark again afterwards', () => {
+    const game = fakeGame(), draws: ((g: CanvasRenderingContext2D, view: View) => void)[] = [];
+    game.overlay = ((draw: (typeof draws)[number]) => { draws.push(draw); }) as typeof game.overlay;
+    const flow = new Flow(game as unknown as Game), g = new Proxy({}, { get: () => () => {}, set: () => true }) as CanvasRenderingContext2D;
+    flow.begin({ ...newRun(), lessons: [] });
+    flow.dress({ kind: 'dark' });
+    let building = false;
+    flow.building = () => building;
+    const dark = (on: boolean) => { building = on; vi.mocked(drawDark).mockClear(); for (const draw of draws) draw(g, { time: 0, calm: true }); return vi.mocked(drawDark).mock.calls.length > 0; };
+    expect([dark(false), dark(true), dark(false)]).toEqual([true, false, true]);
   });
   it('with an idea of the engine it gets a little easier, by hand it does not', () => {
     const { flow } = start(), { difficulty } = flow.rounds;

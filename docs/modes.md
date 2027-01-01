@@ -15,7 +15,7 @@ These rules still hold for everything that is played:
 
 - It works through `GameApi`: it loads levels, listens to `sim`, `status` and `level`, and draws with `overlay` and `underlay`. It never changes the simulation.
 - Practice does not count. While the flag is down, `game.restart()` leads back to it instead of the start. Ask `isPractice(game, event)` from `practice.ts` before counting a win or a fall, and then only start again. `game.practising` says whether the run that is going on began at the flag.
-- `game.swap(level)` changes the level in the middle of a run: another version of the same map. The player, the clock, and every piece that is still there go on as they were (`src/sim/swap.ts`). It sends no `level` event, because nobody has to begin anew. Until the next restart there is no `way` and no `tape`. `landsOn` says whether something new would appear on top of the player.
+- `game.swap(level)` changes the level in the middle of a run: another version of the same map. The player, the clock, and every piece that is still there go on as they were (`src/sim/swap.ts`). It sends no `level` event, because nobody has to begin anew. Until the next restart there is no `way` and no `tape`. A piece that is taken away and comes back before the world moves on is just as it was, and so is the practice flag on it. `landsOn` says whether something new would appear on top of the player.
 - What it wants to remember is one field of `Saved` in `storage.ts`.
 - Characters come from `roster.ts`: `mine()` for whoever can be picked, `unlock(id)` when somebody new joins. Pieces one may place come from `stock.ts`, which works the same way.
 
@@ -106,7 +106,7 @@ All of this is only drawn, or picks between levels the engine has proven. The si
 
 The right thumb does everything while playing: jump, rush, and from the start again. The d-pad moves nobody: up is for building, right shuffles, and left says yes to help, or no when it is held. Down is the practice flag.
 
-**What the d-pad does** (`commands.ts`) stands below the round for four seconds whenever something about it has changed: another level, help is there, the flag is down or gone, or somebody has changed from the keyboard to a gamepad. What the change was about is golden. It moves to the right when the player is right there. Not in lessons, they have signs of their own.
+**What the d-pad does** (`commands.ts`) stands below the round for four seconds whenever something about it has changed: another level, help is there, the flag is down or gone, or somebody has changed from the keyboard to a gamepad. What the change was about is golden. It moves to the right when the player is right there. Lessons have signs of their own, so only the line for help comes there.
 
 ## Collecting
 

@@ -49,6 +49,8 @@ export class Flow {
   private turn = 0;
   /** A piece was won. Its picture comes from somewhere else, see collection/moment.ts. */
   onPiece: (type: string) => void = () => {};
+  /** Is somebody building right now? Nobody can do that in the dark. */
+  building: () => boolean = () => false;
   private own = false;
   /** Resolves when the level that is being built has arrived. null = none is on its way. */
   pending: Promise<void> | null = null;
@@ -63,7 +65,7 @@ export class Flow {
       if (!this.active && !this.demo) return;
       const playing = this.active && game.mode === 'play';
       if (playing) {
-        if (this.twist?.kind === 'dark') drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
+        if (this.twist?.kind === 'dark' && !this.building()) drawDark(g, game.world, view, game.status === 'won' ? 0 : game.world.time);
         this.loot.look(game.level);
         if (!game.paused && !game.practising && this.loot.follow(game.world)) {
           this.say(`${WINS} rounds without falling`);
@@ -277,6 +279,8 @@ export class Flow {
     this.effects.settle();
     return true;
   }
+  /** Where the player fell on this level: what help was offered for, and the falls since then. */
+  get falls(): readonly Vec[] { return [...this.help.fallen, ...this.rounds.deathSpots]; }
   /** What the engine would do to help here, right now. */
   idea(level: Level, help: 'support' | 'less', deaths: readonly Vec[]): Promise<Level> {
     return evolveAsync(level, 'easier', randomSeed(), { deaths, difficulty: this.afterIdea, help });

@@ -191,17 +191,31 @@ describe('ideas', () => {
     give[1]!(plus(2)); await vi.waitFor(() => expect(ideas.list).toHaveLength(2));
     expect(ideas.building).toBe(true);
   });
+  it('a press right when the first idea arrives was meant for building', async () => {
+    let time = 10;
+    const ideas = new Ideas(async () => plus(1), () => time);
+    expect(ideas.slipped).toBe(false);
+    await ideas.ask(level(), []);
+    expect([ideas.building, ideas.slipped]).toEqual([false, true]);
+    time += 1;
+    expect(ideas.slipped).toBe(false);
+    await ideas.ask(level(), []); ideas.choose(0);
+    expect(ideas.slipped).toBe(false); // chosen on purpose
+  });
 });
 
 describe('building in the middle of a run', () => {
+  let time = 0;
   beforeEach(() => { inHand.pad = null; });
   const IDEA = level([lift, tramp]), IDLE: InputFrame = { left: false, right: false, up: false, down: false, jump: false, run: false };
   const pad = (...pressed: BuildPad['pressed'][number][]): BuildPad => ({ pressed, ways: [], cross: false, stick: { x: 0, y: 0 }, turn: 0 });
-  async function start(ready = true) {
+  /** `seen`: seconds since the idea came. */
+  async function start(ready = true, seen = 1) {
     const game = site(), done = vi.fn();
-    const build = new Build(game, { shelf: () => FIRST, idea: async (_, kind) => (kind === 'less' ? IDEA : null), falls: () => [], begin: () => ready, onDone: done, announce: () => {} });
+    const build = new Build(game, { shelf: () => FIRST, idea: async (_, kind) => (kind === 'less' ? IDEA : null), falls: () => [], begin: () => ready, onDone: done, announce: () => {}, now: () => time });
     build.toggle();
     await vi.waitFor(() => expect(build.ideas.busy).toBe(false));
+    time += seen;
     return { game, build, done };
   }
 
@@ -228,6 +242,14 @@ describe('building in the middle of a run', () => {
     expect(game.world.player).toBe(player);
     expect(build.open).toBe(false);
     expect(done).toHaveBeenCalledWith(true, []);
+  });
+  it('but not when it has only just slipped under the thumb', async () => {
+    const { game, build } = await start(true, 0), before = game.level;
+    build.pad(pad('bottom', 'ok'), 0.016);
+    expect([game.level === before, build.open]).toEqual([true, true]);
+    expect(build.ideas.busy).toBe(false);
+    build.pad(pad(), 0.016);
+    expect(build.hand.type).toBe('gadget.trampoline');
   });
   it('no idea puts something solid where the player is right now', async () => {
     const game = site(), wall = makePiece('block.wall', 9, 30, 4);

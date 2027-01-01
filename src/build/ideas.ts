@@ -7,6 +7,8 @@ export interface Idea { level: Level; added: Piece[]; removed: Piece[] }
 
 /** How many there are, and in which order it is asked for them: something to stand on, or less that hurts. */
 const MOST = 3, KINDS = ['support', 'less', 'support', 'less'] as const;
+/** Seconds somebody needs to see that another card is chosen now. */
+const SLIP = 0.35;
 export type Kind = (typeof KINDS)[number];
 
 const place = (p: Piece): unknown => [p.type, p.col, p.row, p.cols, p.rows];
@@ -25,9 +27,11 @@ export class Ideas {
   index = 0;
   private turn = 0;
   private chosen = false;
+  /** When the first one came. */
+  private came = -Infinity;
 
   /** `make` works one out. null = there is nothing to improve. */
-  constructor(private readonly make: (level: Level, kind: Kind, falls: readonly Vec[]) => Promise<Level | null>) {}
+  constructor(private readonly make: (level: Level, kind: Kind, falls: readonly Vec[]) => Promise<Level | null>, private readonly now: () => number = () => performance.now() / 1000) {}
 
   /** `falls`: where the player had trouble on this level, or where they are. */
   async ask(level: Level, falls: readonly Vec[]): Promise<void> {
@@ -42,6 +46,7 @@ export class Ideas {
       if (!idea.added.length && !idea.removed.length || this.list.some(i => same(i, idea))) continue;
       // whoever is already on their way to building stays there
       if (this.chosen && this.building) this.index++;
+      if (!this.list.length) this.came = this.now();
       this.list.push(idea);
     }
     this.busy = false;
@@ -49,6 +54,8 @@ export class Ideas {
   /** Nobody looks at them any more. */
   forget(): void { this.turn++; this.busy = false; }
 
+  /** The first idea has only just taken the place of "build it yourself": a press right now was still meant for that. */
+  get slipped(): boolean { return !this.chosen && this.now() - this.came < SLIP; }
   get building(): boolean { return this.index >= this.list.length; }
   /** null = build it yourself. */
   get idea(): Idea | null { return this.list[this.index] ?? null; }

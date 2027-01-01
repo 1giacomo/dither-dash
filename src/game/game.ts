@@ -8,7 +8,7 @@ import { generate, pack, type Way } from '../generator';
 import { asleep } from '../characters';
 import { MAPS, mapById, worldOf } from '../maps';
 import { timeScale } from '../pieces/powers/act';
-import { swapLevel } from '../sim/swap';
+import { Gone, swapLevel } from '../sim/swap';
 import { cloneWorld, createWorld, stepPieces, stepWorld } from '../sim/world';
 import type { GameApi, GameEvents, Status } from './api';
 import { momentOf } from './practice';
@@ -67,6 +67,13 @@ export class Game implements GameApi {
   private saved = false;
   /** The level changed on the way, so nobody can go that way from the start. */
   private swapped = false;
+  /** While the world stands still, what was taken away can come back just as it was: in the level, and where the flag stands. */
+  private gone = new Gone();
+  private goneThere = new Gone();
+  /** Something was changed since the world last moved. */
+  private changed = false;
+  /** The flag, when what it stood on is gone. */
+  private fallen: World | null = null;
   /** How torn the picture is. Jumps up on death, then settles. */
   tear = 0;
   private quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -105,9 +112,15 @@ export class Game implements GameApi {
    */
   swap(level: Level): void {
     this.level = level;
-    swapLevel(this.world, level);
-    // the practice flag stays, unless nobody could stand there any more
-    if (this.from) { swapLevel(this.from, level); this.from = momentOf(this.from); }
+    this.changed = true;
+    swapLevel(this.world, level, this.gone);
+    // the practice flag stays, unless nobody could stand there any more. It is back when that is
+    const flag = this.from ?? this.fallen;
+    if (flag) {
+      swapLevel(flag, level, this.goneThere);
+      this.from = momentOf(flag);
+      this.fallen = this.from ? null : flag;
+    }
     this.swapped = true;
   }
   newLevel(o: { mapId?: string; seed?: number; difficulty?: number } = {}): Level {
@@ -119,7 +132,15 @@ export class Game implements GameApi {
     this.setLevel(level);
     return level;
   }
+  /** The world moves on: what is gone now stays gone. */
+  private settle(): void {
+    if (!this.changed) return;
+    this.changed = false;
+    this.gone = new Gone(); this.goneThere = new Gone();
+    this.fallen = null;
+  }
   restart(): void {
+    this.settle();
     this.world = this.from ? cloneWorld(this.from) : createWorld(this.level);
     this.practising = !!this.from;
     this.world.god = this._god;
@@ -132,7 +153,12 @@ export class Game implements GameApi {
     this.setStatus('playing');
   }
   /** Nobody held anything before this moment: the very next press counts, also a jump. */
-  freshKeys(): void { this.world.player.jumpHeld = this.stale = false; }
+  freshKeys(): void {
+    const { player } = this.world;
+    // the keys would only show one long jump, and that is not how it went
+    if (player.jumpHeld && !this.stale) this.swapped = true;
+    player.jumpHeld = this.stale = false;
+  }
   stepOnce(): void { this.tick(); }
   /** How the player got to where they are. null = they took too long to call it a way, a power-up had to save them, the level changed on the way, or they only practiced. */
   get way(): Way | null {
@@ -170,6 +196,7 @@ export class Game implements GameApi {
   }
 
   private tick(): void {
+    this.settle();
     if (this._mode === 'edit') { stepPieces(this.world, this.shown?.(this.world.tick)); return; }
     const playing = this.status === 'playing', input = !playing ? IDLE : this.pilot ? this.pilot(this.readInput) : this.readInput();
     const events = stepWorld(this.world, input);

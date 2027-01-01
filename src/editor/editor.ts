@@ -68,7 +68,10 @@ export class Editor {
       this.settle();
       this.adding = this.mouse = this.hover = null;
       if (mode === 'play') this.held = game.paused = false;
-      this.changed();
+      // help or building may have changed the level in the middle of the run, which sends no `level`
+      const other = game.level !== this.history.now;
+      if (other) { this.history.push(game.level); this.picked = null; }
+      this.changed(other);
     });
   }
 
