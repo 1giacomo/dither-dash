@@ -9,6 +9,7 @@ import { lessonOf } from '../maps/lessons';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { meterRoom } from '../pieces/powers/aura';
 import { CloseCalls } from './close';
 import { Collection } from './collection';
 import { knownOf, type Part } from './collection/groups';
@@ -96,12 +97,13 @@ game.on('mode', letGo);
 const hints = new Hints(text => { $('#announce').textContent = text; });
 game.overlay((g, view) => {
   const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
-  hints.look(playing && game.status === 'playing' ? { offer: flow.offer, stuck: stuck.now } : null, view.time);
+  // whoever picks something up should read what that is first
+  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now } : null, view.time);
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
   else if (no !== null && flow.offers) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
-  else hints.draw(g, player, view);
+  else hints.draw(g, player, view, meterRoom(player));
 });
 
 /** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */

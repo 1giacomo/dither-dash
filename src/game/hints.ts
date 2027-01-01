@@ -54,11 +54,12 @@ export class Hints {
   /** What is pointed out right now. */
   get shows(): ControlName | null { return this.hint?.control ?? null; }
 
-  draw(g: CanvasRenderingContext2D, at: Vec, { time, calm }: View): void {
+  /** `taken`: px over the head where a power-up shows how much of it is left. */
+  draw(g: CanvasRenderingContext2D, at: Vec, { time, calm }: View, taken = 0): void {
     const { hint } = this;
     if (!hint) return;
     const cap = capsFor(hint.control)[0]!, { w: capW, h: capH } = capArt(cap), w = capW + Math.max(textWidth(hint.does), textWidth(hint.more)) + 12, h = Math.max(capH, 13) + 6;
-    const { x, y: top } = overHead(at, w, h), y = top + (calm ? 0 : Math.round(UP * Math.max(0, 1 - (time - this.since) / RISE))), text = y + ((h - 13) >> 1);
+    const { x, y: top } = overHead(at, w, h, taken), y = top + (calm ? 0 : Math.round(UP * Math.max(0, 1 - (time - this.since) / RISE))), text = y + ((h - 13) >> 1);
     g.fillStyle = COLOR.night;
     g.fillRect(x, y, w, h);
     drawCap(g, cap, x + 4, y + ((h - capH) >> 1));

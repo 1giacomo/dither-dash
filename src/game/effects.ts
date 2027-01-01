@@ -97,6 +97,9 @@ export class Effects {
     if (e.what === 'end') this.burst(6, x, y, now, { speed: 40, up: 10, colors: [COLOR.powerShade, COLOR.dim], life: 0.35, weight: 90 });
   }
 
+  /** A power-up is saying what it is, right over the player's head. */
+  explains(now: number): boolean { return now - this.hint.at < HINT; }
+
   draw(g: CanvasRenderingContext2D, { time: now, calm, bottom = HEIGHT }: View): void {
     this.sparks = this.sparks.filter(s => now < s.born + s.life);
     if (!calm) for (const s of this.sparks) {

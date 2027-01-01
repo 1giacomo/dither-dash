@@ -47,10 +47,10 @@ export class Hold {
 /** The bar: this many blocks, and their size with the gap to the next. */
 const BLOCKS = 10, BLOCK = 4;
 
-/** Where a small sign of this size goes: over the player's head, or below the feet when there is no room. */
-export function overHead(at: Vec, w: number, h: number): Vec {
-  const x = Math.round(Math.max(3, Math.min(WIDTH - w - 3, at.x + PLAYER_W / 2 - w / 2))), over = Math.round(at.y) - h - 8;
-  return { x, y: over < 3 ? Math.max(3, Math.round(at.y) + PLAYER_H + 8) : over };
+/** Where a small sign of this size goes: over the player's head, or below the feet when there is no room. `taken`: px over the head where something else is. */
+export function overHead(at: Vec, w: number, h: number, taken = 0): Vec {
+  const x = Math.round(Math.max(3, Math.min(WIDTH - w - 3, at.x + PLAYER_W / 2 - w / 2))), gap = Math.max(8, taken + 2), over = Math.round(at.y) - h - gap;
+  return { x, y: over < 3 ? Math.max(3, Math.round(at.y) + PLAYER_H + gap) : over };
 }
 
 /**

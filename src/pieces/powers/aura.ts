@@ -81,11 +81,16 @@ export function isEnding(p: Readonly<PlayerState>): boolean {
 const isGliding = (p: Readonly<PlayerState>): boolean => p.power === GLIDER && p.powerOn && p.vy > 0;
 const blinkOn = (view: View): boolean => view.calm || Math.floor(view.time * 10) % 2 === 0;
 
+const hasMeter = (p: Readonly<PlayerState>): boolean => { const kind = powerKind(p.power); return !!kind && !(kind.lasts === 'once' && p.powerFull <= 1); };
+const meterUp = (p: Readonly<PlayerState>): number => (isGliding(p) ? 28 : 14);
+/** How far above the head the bar of a power-up reaches, in px, for whatever else wants to be there. 0 = there is none. */
+export const meterRoom = (p: Readonly<PlayerState>): number => (hasMeter(p) ? meterUp(p) + 2 : 0);
+
 /** A small bar, or a dot for each use, right above the head. */
 function drawMeter(g: CanvasRenderingContext2D, p: Readonly<PlayerState>, view: View): void {
   const kind = powerKind(p.power);
-  if (!kind || (kind.lasts === 'once' && p.powerFull <= 1)) return;
-  const top = Math.round(p.y) - (isGliding(p) ? 28 : 14), cx = Math.round(p.x) + W / 2, y = top < 6 ? Math.round(p.y) + H + 4 : top;
+  if (!kind || !hasMeter(p)) return;
+  const top = Math.round(p.y) - meterUp(p), cx = Math.round(p.x) + W / 2, y = top < 6 ? Math.round(p.y) + H + 4 : top;
   const ending = isEnding(p), color = !ending ? COLOR.power : blinkOn(view) ? COLOR.orange : COLOR.ink;
   const dots = kind.lasts === 'uses' || kind.lasts === 'once';
   const wide = dots ? p.powerFull * 4 - 1 : 14, x = Math.round(cx - wide / 2);
