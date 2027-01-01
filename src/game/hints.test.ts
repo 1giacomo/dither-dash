@@ -62,6 +62,12 @@ describe('the hints over the player', () => {
     expect(watch(1, { ...calm, given: true, offer: 1 })).toBe('help');
     expect(watch(1, calm)).toBeNull();
   });
+  it('say once which key the practice flag has, and help waits for that long', () => {
+    const { watch } = watching();
+    expect(watch(SHOWN, { ...calm, flag: true, offer: 1 })).toBe('practice');
+    expect(watch(SHOWN / 2, { ...calm, offer: 1 })).toBe('help');
+    expect(watch(SHOWN, { ...calm, offer: 1 })).toBeNull();
+  });
   it('stand clear of the bar of a power-up, above it or below it', () => {
     const { player } = createWorld(READY.levels[0]!);
     expect(meterRoom(player)).toBe(0);
