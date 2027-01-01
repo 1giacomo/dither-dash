@@ -9,10 +9,10 @@ describe('prizes', () => {
     const store = new Map<string, string>([['dither-dash', '{"character":"moss"}']]);
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
     const heard: string[] = [], stop = onPrize(p => heard.push(p));
-    winPrize('golden'); winPrize('golden'); stop(); winPrize('stubborn');
-    expect(heard).toEqual(['golden', 'golden']);
+    winPrize('broken'); winPrize('broken'); stop(); winPrize('stubborn');
+    expect(heard).toEqual(['broken', 'broken']);
     forgetPrizes();
-    expect([prizeCount('golden'), prizeCount('stubborn'), prizeCount('broken')]).toEqual([2, 1, 0]);
+    expect([prizeCount('broken'), prizeCount('stubborn')]).toEqual([2, 1]);
     expect(JSON.parse(store.get('dither-dash')!).character).toBe('moss');
   });
   it('count without storage too, for as long as the page is open', () => {
@@ -21,7 +21,7 @@ describe('prizes', () => {
     expect(prizeCount('stubborn')).toBe(1);
   });
   it('ignore nonsense in the storage', () => {
-    vi.stubGlobal('localStorage', { getItem: () => '{"prizes":{"golden":"many","stubborn":-4}}', setItem: () => {} });
-    expect([prizeCount('golden'), prizeCount('stubborn')]).toEqual([0, 0]);
+    vi.stubGlobal('localStorage', { getItem: () => '{"prizes":{"broken":"many","stubborn":-4}}', setItem: () => {} });
+    expect([prizeCount('broken'), prizeCount('stubborn')]).toEqual([0, 0]);
   });
 });

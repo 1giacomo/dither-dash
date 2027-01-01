@@ -61,10 +61,32 @@ Pixel text (`drawText`) in the level. HTML panels use `src/design/ui.css`: monos
 
 A pause menu: the game stands still behind it, in the same pixels, under a veil of night that is dithered and never see-through. Esc or Start goes on at the very same spot. One thing is huge, and everything else is small at the top.
 
-- **Characters** are a ring. The chosen one is by far the biggest and stands in the middle, as big as the window allows. The others are smaller to both sides. Whoever has not been met yet is a dark shape. They grow in whole pixels.
-- **"Keep playing"** is the one golden button and has the focus. Left and right changes the character from there, up leads to "Controls" and "Debug mode".
+- **Characters** are a ring. The chosen one is by far the biggest and stands in the middle, as big as the window allows. The others are smaller to both sides. Whoever is missing in a collection one knows about is a dark shape, and counts in "8/14" below. Nobody else is there: whoever has met nobody yet sees the first six, and no number. They grow in whole pixels.
+- **"Keep playing"** is the one golden button and has the focus. Left and right changes the character from there, up leads to "Collection", "Controls" and "Debug mode".
 - Names stand on a small plate of night, so they can be read in front of anything.
 - `src/game/menu-fit.ts` says how big everything gets.
+
+## The collection (`src/game/collection/`)
+
+Everything one has collected, in place of the menu and over the same veil. Characters live in a house, pieces are a building site. Both are one picture (`Look`): the building, and the name and one sentence about the chosen one below it.
+
+- **Only what one knows about.** A collection turns up with the first one of it, as a whole, with those who are missing. Until then nothing hints at it. The first ones live together in a room without a name, and each moves into its collection when that turns up (`groups.ts`).
+- **It grows upwards.** The first collection is on the ground floor, and a new one goes on top. The picture is as big as fits, in whole pixels, and a high building scrolls to the chosen one (`plan.ts`).
+- **The house** (`house.ts`): every room has the sky of one theme as its wallpaper (`WALLPAPER`: a new collection needs one). Whoever is missing is a dark shape.
+- **The building site** (`site.ts`, `works.ts`): the scaffold has a bay for every set, in the colors of the factory. What one has stands in front of a finished wall of bricks. What is missing is a plan on blue paper, over the slanted stripes that mean "still to come". A crane holds the chosen piece.
+- **Light:** only the room of the chosen one is lit, the others are dimmed with dithered night. A full collection has its name in gold, and a full bay has lamps.
+- **Everything is the real thing:** characters dance their own dance, pieces run in a small world of their own (`things.ts`). What is too big is drawn with every second or third pixel, never blended.
+- **Nothing reads pixels back**, and nothing is drawn with an empty dither pattern (`ditherPattern` with an amount of 0; `ditherRect` takes care of that). After either of them the browser draws that canvas without the graphics card, and dithered rows take a hundred times longer.
+- Real buttons lie over the picture for the mouse and for screen readers (`sheet.ts`). A new character or piece needs its sentence in `about.ts`. The tests say so when one is missing.
+
+### When something is won (`moment.ts`)
+
+The biggest moment of the game, so it gets the whole window: a darker veil than the menu (0.94 instead of 0.78, small words lie right on it), and one character or piece on a strip of golden ground. It fills its dark shape pixel by pixel, sparks fly in its own color, and then it dances.
+
+- Below it, one after the other: its name in gold, its collection with everybody who is still missing as dark shapes, and the buttons. The new one blinks into its place, between four golden corners.
+- "New collection" and "Collection complete" are in `ink`, any other name of a collection in `dim`. A complete one gets golden sparks as well.
+- `placesOf` finds the sizes. Everything stays in whole pixels, from a phone to the widest screen.
+- With reduced motion it is there at once: nothing fills up, flies or blinks.
 
 ## Keys and buttons (`src/design/caps.ts`)
 

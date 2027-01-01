@@ -3,6 +3,7 @@ import type { Level, SimEvent } from '../core/types';
 import { makePiece } from '../pieces';
 import type { Way } from '../generator';
 import type { Game } from './game';
+import type { Run } from './run';
 
 let ready: ((level: Level) => void)[] = [], asked: { what: string; args: any[] }[] = [];
 let failing = false;
@@ -11,6 +12,7 @@ vi.mock('../generator', async original => ({ ...await original<object>(), evolve
 const { Flow } = await import('./flow');
 const { newRun } = await import('./rounds');
 const { forgetPrizes, prizeCount } = await import('./prizes');
+const { stock } = await import('./stock');
 
 const level = (seed: number): Level =>
   ({ mapId: 'first-light', seed, difficulty: 0.2, start: { col: 1, row: 1 }, goal: { col: 9, row: 1 }, pieces: [] });
@@ -170,36 +172,114 @@ describe('the next level', () => {
     expect(asked.filter(a => a.what === 'evolve')[1]!.args[3].close).toBe(way);
   });
 
-  describe('the golden pixel', () => {
-    beforeEach(() => forgetPrizes());
-    const withIt = (golden: number) => {
-      const game = fakeGame(), kept: (number | null | undefined)[] = [];
-      const flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.golden));
-      flow.begin({ ...newRun(), round: 9, best: 20, lessons: [], golden });
+  describe('a piece to win', () => {
+    beforeEach(() => stock.nothing());
+    const FAN = 'gadget.fan', spikes = (id: number): Level => ({ ...level(1), pieces: [makePiece('hazard.spikes', 1, id, 5)] });
+    /** The level that was asked for last arrives, not the one that is only being prepared. */
+    const built = (l: Level) => ready[asked.map(a => a.what === 'evolve' || a.what === 'generate').lastIndexOf(true)]!(l);
+    const withIt = (won: number) => {
+      const game = fakeGame(), kept: Run['piece'][] = [];
+      const flow = new Flow(game as unknown as Game, () => {}, run => kept.push(run.piece));
+      flow.begin({ ...newRun(), round: 9, best: 20, lessons: [], piece: { type: FAN, won } });
       return { game, flow, kept };
     };
-    it('is yours after the fifth level, and counted', () => {
-      const { game, flow, kept } = withIt(4);
+    it('is yours after the fourth round, and then another map comes', async () => {
+      const { game, flow, kept } = withIt(3);
       game.win({ path: [] });
-      expect([prizeCount('golden'), flow.golden.kept, kept.at(-1)]).toEqual([1, null, null]);
+      expect([stock.has(FAN), flow.loot.kept, kept.at(-1)]).toEqual([true, null, null]);
+      expect([count('evolve'), count('generate')]).toEqual([0, 1]);
     });
-    it('comes along until then', () => {
-      const { game, flow, kept } = withIt(2);
+    it('says so once, for the big picture, and bursts where it was', () => {
+      const { game, flow } = withIt(3), won: string[] = [], bursts: unknown[] = [];
+      flow.onPiece = type => won.push(type);
+      vi.spyOn(flow.effects, 'gain').mockImplementation(at => { bursts.push(at); });
+      Object.assign(flow.loot, { at: { x: 77, y: 42 } });
       game.win({ path: [] });
-      expect([prizeCount('golden'), flow.golden.kept, kept.at(-1)]).toEqual([0, 3, 3]);
+      expect([won, bursts]).toEqual([[FAN], [{ x: 77, y: 42 }]]);
+      const again = withIt(2); // it is theirs already, so there is nothing with them
+      again.flow.onPiece = type => won.push(type);
+      again.game.win({ path: [] });
+      expect(won).toEqual([FAN]);
+    });
+    it('comes along until then, on the same map, however long that takes', async () => {
+      const { game, flow, kept } = withIt(1);
+      for (const won of [2, 3]) {
+        game.time += 200; // enough for the director to want another one
+        game.win({ path: [] });
+        expect([stock.has(FAN), flow.loot.kept, kept.at(-1)]).toEqual([false, { type: FAN, won }, { type: FAN, won }]);
+        expect(asked.at(-1)!.what).toBe('evolve');
+        built(spikes(won));
+        await vi.advanceTimersByTimeAsync(1200);
+      }
+      game.win({ path: [] });
+      expect([stock.has(FAN), asked.at(-1)!.what]).toEqual([true, 'generate']);
+    });
+    it('is won on a level that somebody has built in meanwhile, like on any other', () => {
+      const { game, flow } = withIt(3);
+      game.swap(spikes(20));
+      game.win(null as unknown as Way); // nobody can go that way from the start
+      expect([stock.has(FAN), flow.rounds.round, asked.at(-1)!.what]).toEqual([true, 10, 'generate']);
+    });
+    it('keeps the level although nothing in it can be changed any more', async () => {
+      const { game, flow } = withIt(1), now = game.level;
+      game.win({ path: [] });
+      for (let i = 0; i < 2; i++) { built(level(1)); await vi.advanceTimersByTimeAsync(1200); }
+      expect(asked.map(a => a.what).filter(w => w === 'generate')).toEqual([]);
+      expect([game.level.seed, game.level === now, flow.loot.kept?.won, flow.pending]).toEqual([1, true, 2, null]);
     });
     it('is lost by falling, starting again and leaving, and that is remembered', () => {
       for (const lose of ['die', 'restart', 'shuffle'] as const) {
         const { game, flow, kept } = withIt(3);
         if (lose === 'die') game.die(); else if (lose === 'restart') flow.restart(); else flow.shuffle('pieces');
-        expect([lose, flow.golden.kept, kept.at(-1)]).toEqual([lose, null, null]);
+        expect([lose, flow.loot.kept, kept.at(-1), stock.has(FAN)]).toEqual([lose, null, null, false]);
       }
     });
+    it('and then nothing holds the map any more', () => {
+      const { game, flow } = withIt(3);
+      game.die();
+      flow.restart();
+      game.win({ path: [] });
+      expect(asked.at(-1)!.what).toBe('evolve');
+    });
     it('is lost by a fall that only leads back to the practice flag, too', () => {
-      const { game, flow, kept } = withIt(4);
+      const { game, flow, kept } = withIt(3);
       Object.assign(game, { from: {}, practising: false });
       game.die();
-      expect([flow.golden.kept, kept.at(-1), flow.rounds.round]).toEqual([null, null, 9]);
+      expect([flow.loot.kept, kept.at(-1), flow.rounds.round]).toEqual([null, null, 9]);
+    });
+    it('waits above the start when four rounds are left, and the map stays for those four', async () => {
+      const game = fakeGame(), flow = new Flow(game as unknown as Game), seen: string[] = [];
+      game.level = { ...level(1), start: { col: 4, row: 12 }, proof: [2, 60 * 8] }; // 8 seconds, so 20 for the player: 8 rounds
+      flow.begin({ ...newRun(), lessons: [] });
+      for (let round = 1; round <= 8; round++) {
+        seen.push(`${flow.loot.state} ${flow.rounds.left}`);
+        // jumped into it
+        if (flow.loot.state === 'offered') Object.assign(flow.loot, { state: 'with' });
+        game.time += round < 5 ? 20 : 70;
+        game.win({ path: [] });
+        if (round === 8) break;
+        built({ ...game.level, pieces: [makePiece('hazard.spikes', 1, 20 + round, 5)] });
+        await vi.advanceTimersByTimeAsync(2300);
+      }
+      expect(seen).toEqual(['none 8', 'none 7', 'none 6', 'none 5', 'offered 4', 'with 3', 'with 2', 'with 1']);
+      // and now another map, which has been prepared meanwhile
+      expect([stock.mine().length, flow.loot.here]).toEqual([3, false]);
+      expect(asked.filter(a => a.what === 'evolve')).toHaveLength(7);
+    });
+    it('lets the map go when it is left behind', () => {
+      const game = fakeGame(), flow = new Flow(game as unknown as Game);
+      game.level = { ...level(1), start: { col: 4, row: 12 }, proof: [2, 60 * 16] }; // 40 seconds each: 4 rounds
+      flow.begin({ ...newRun(), lessons: [] });
+      expect([flow.loot.state, flow.rounds.left]).toEqual(['offered', 4]);
+      game.time += 90; // that was a fight
+      game.win({ path: [] });
+      expect([flow.loot.state, asked.at(-1)!.what]).toEqual(['none', 'generate']);
+    });
+    it('is never there in a lesson', () => {
+      const game = fakeGame(), flow = new Flow(game as unknown as Game);
+      game.level = { ...level(1), mapId: 'lesson-jump', start: { col: 4, row: 12 }, proof: [2, 60 * 16] };
+      flow.begin({ ...newRun(), lessons: [] });
+      expect(flow.loot.here).toBe(false);
     });
   });
 
