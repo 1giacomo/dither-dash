@@ -1,14 +1,12 @@
 import { load, save } from './storage';
 
 /**
- * Everything that can be won in Infinite, counted in one place. Whoever wants to
- * hand something out for it (a new character, say) listens here:
+ * Marks that can be won in Infinite, counted in one place. Pieces are in stock.ts,
+ * characters in roster.ts. Whoever wants to hand something out for a mark listens here:
  *
  *   onPrize(prize => { if (prizeCount(prize) === 1) … })
  */
 export const PRIZES = {
-  /** A golden pixel, brought through five levels without falling. */
-  golden: 'Golden pixels',
   /** No help, thanks, and then won anyway. */
   stubborn: 'Marks for stubbornness',
   /** Beaten in the colours of another world. */

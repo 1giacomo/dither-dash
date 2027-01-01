@@ -78,6 +78,10 @@ export const evolveAhead = (level: Level, direction: 'harder' | 'easier', seed: 
 export const solveAsync = (level: Level, options?: SolveOptions): Promise<Solution> =>
   ask({ do: 'solve', level, options }, () => solve(level, options));
 
+/** The same for a proof that may never be needed, like `generateAhead`. */
+export const solveAhead = (level: Level, options?: SolveOptions): Promise<Solution> =>
+  ask({ do: 'solve', level, options }, () => { throw new Error('No worker to solve a level meanwhile'); }, ahead);
+
 /** Like `findPlace`, without freezing the picture. It waits behind a level that is being prepared, never in front of one that is needed now. */
 export const placeAsync = (level: Level, options: PlaceOptions): Promise<Vec | null> =>
   ask({ do: 'place', level, options }, () => findPlace(level, options), ahead);

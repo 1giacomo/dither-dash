@@ -45,9 +45,9 @@ export class Start implements Mode {
     if (run) {
       title.open({ kind: 'back', round: run.round, level: run.level ?? this.level() });
       flow.dress(run.twist);
-    } else title.open({ kind: 'demo', levels: this.first ? shownLessons() : readyLevels(flow.mapId), cast: chosen ? [chosen] : cast() });
+    } else title.open({ kind: 'demo', levels: this.first ? shownLessons() : readyLevels(), cast: chosen ? [chosen] : cast() });
   }
-  private level(): Level { return readyLevels(this.o.flow.mapId)[0]!; }
+  private level(): Level { return readyLevels()[0]!; }
 
   /** The first key. The title is gone, and it is your turn right there. Only lessons begin with the first one, whichever is on. */
   play(): void {
@@ -90,7 +90,6 @@ export class Start implements Mode {
     flow.stop();
   }
   restart(): void { this.o.flow.restart(); }
-  skip(): Promise<void> { return this.o.flow.skip(); }
   get pending(): Promise<void> | null { return this.o.flow.pending; }
 
   /** Round 1. The best round stays. */

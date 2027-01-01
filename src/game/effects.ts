@@ -39,6 +39,9 @@ export class Effects {
   message(text: string, now: number): void { this.text = text; this.textAt = now; }
   /** Nothing more to say. */
   hush(): void { this.textAt = -9; }
+  /** The whole picture, right now: the clock is about to stand still, and half a wipe would stay. */
+  settle(): void { this.textAt = this.wipedAt = -9; }
+  get wiping(): boolean { return this.wipedAt > -9; }
 
   /** A new record: gold pixels rain down behind the banner. */
   celebrate(now: number): void {
@@ -52,9 +55,14 @@ export class Effects {
     }
   }
 
-  /** Something golden breaks. */
+  /** What followed the player breaks. */
   shatter(at: Vec, now: number): void {
     this.burst(24, at.x, at.y, now, { speed: 90, up: 40, colors: [COLOR.gold, COLOR.gold, COLOR.orange, COLOR.ink], life: 0.9, weight: 200 });
+  }
+
+  /** What followed the player is theirs now. */
+  gain(at: Vec, now: number): void {
+    this.burst(40, at.x, at.y, now, { speed: 110, up: 20, colors: [COLOR.gold, COLOR.gold, COLOR.ink, COLOR.orange], life: 0.9, weight: 60 });
   }
 
   private burst(n: number, x: number, y: number, now: number, o: { speed: number; up: number; colors: readonly string[]; life: number; weight: number }): void {
@@ -170,12 +178,4 @@ export function drawStatus(g: CanvasRenderingContext2D, s: { round: number; best
     g.fillRect(words + 7 + i * 5, y + 4 - i, 3, 1 + i);
   }
   return end;
-}
-
-/** Below the status: which key brings other help, or none. */
-export function drawChoice(g: CanvasRenderingContext2D, line: string): void {
-  const { w, h } = capTextSize(line);
-  g.fillStyle = COLOR.night;
-  g.fillRect(3, 16, w + 6, h + 4);
-  drawCapText(g, line, 6, 18, (text, x, y) => drawText(g, text, x, y, COLOR.dim));
 }

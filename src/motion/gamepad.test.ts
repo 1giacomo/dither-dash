@@ -112,12 +112,22 @@ describe('the right stick', () => {
 });
 
 describe('the buttons that answer', () => {
-  it('start again on top, and say yes, no, something else or practice on the d-pad, once per press', () => {
-    for (const [button, what] of [[Y, 'again'], [12, 'flag'], [LEFT, 'yes'], [15, 'no'], [13, 'other']] as const) {
+  it('start again on top, and build, say yes or shuffle on the d-pad, once per press', () => {
+    for (const [button, what] of [[Y, 'again'], [12, 'build'], [LEFT, 'yes'], [RIGHT, 'shuffle']] as const) {
       hold(button); expect(pads.pressed()[0]).toBe(what);
       now += 1000; expect(pads.pressed()).not.toContain(what);
       hold(); pads.pressed();
     }
+  });
+  it('put the practice flag down on the d-pad', () => { hold(DOWN); expect(pads.pressed()).toContain('flag'); expect(pads.pressed()).not.toContain('flag'); });
+  it('can be asked whether they are still held', () => {
+    expect(pads.holds('shuffle')).toBe(false);
+    hold(RIGHT); pads.pressed();
+    expect([pads.holds('shuffle'), pads.holds('yes')]).toEqual([true, false]);
+    hold(RIGHT, A); on();
+    expect(pads.holds('shuffle')).toBe(true);
+    hold(); pads.pressed();
+    expect(pads.holds('shuffle')).toBe(false);
   });
   it('are never the stick', () => {
     for (const [x, y] of [[0, -1], [0, 1], [1, 0], [-1, 0]] as const) { pad.stick(x, y); expect(pads.pressed()).toHaveLength(1); pad.stick(0, 0); pads.pressed(); }
@@ -225,5 +235,46 @@ describe('keyboard and gamepad together', () => {
     b = frame('left'); expect(seen()).toBe('left run');
     b = frame(); expect(seen()).toBe('right run');
     b = frame('left'); seen(); a = frame(); seen(); a = frame('right'); expect(seen()).toBe('right');
+  });
+});
+
+describe('building with a gamepad', () => {
+  const next = () => { now += 1000 / 60; return pads.building(); };
+  it('says where each button is, and what it means on this gamepad', () => {
+    hold(A); expect(next().pressed).toEqual(['bottom', 'ok']);
+    hold(A); expect(next().pressed).toEqual([]);
+    hold(B); expect(next().pressed).toEqual(['right', 'back']);
+    hold(X, 5); expect([...next().pressed].sort()).toEqual(['left', 'r1']);
+    there = [pad = new Fake(1, 'Nintendo Switch Pro Controller (Vendor: 057e)')];
+    hold(A); expect(next().pressed).toEqual(['bottom', 'back']);
+  });
+  it('the left stick and the cross choose, again and again while they are held', () => {
+    const times = (n: number) => Array.from({ length: n }, () => next().ways).flat();
+    pad.stick(1); expect(times(10)).toEqual(['right']);
+    expect(times(40).length).toBeGreaterThan(1);
+    pad.stick(0); next();
+    hold(LEFT); expect(times(10)).toEqual(['left']);
+  });
+  it('tells the cross, which goes step by step, from the stick, which goes anywhere', () => {
+    pad.stick(0.1, -0.1); expect(next()).toMatchObject({ stick: { x: 0, y: 0 }, cross: false });
+    pad.stick(0, -1); expect(next().stick.y).toBeCloseTo(-1);
+    pad.stick(0.5, 0);
+    const { stick: { x }, cross } = next();
+    expect([x > 0.05, x < 0.3, cross]).toEqual([true, true, false]);
+    pad.stick(0); next();
+    hold(LEFT); expect(next()).toMatchObject({ ways: ['left'], cross: true, stick: { x: 0, y: 0 } });
+  });
+  it('the right stick turns once for every push to the side', () => {
+    const turns = () => Array.from({ length: 12 }, () => next().turn).filter(Boolean);
+    next();
+    pad.right(1, 0); expect(turns()).toEqual([1]);
+    pad.right(0, 0); expect(turns()).toEqual([]);
+    pad.right(-1, 0.2); expect(turns()).toEqual([-1]);
+    pad.right(0, 0); next();
+    pad.right(0, 1); expect(turns()).toEqual([]);
+  });
+  it('what was pressed before building does not count', () => {
+    hold(A); now += 16; pads.read(); pads.release();
+    expect(next().pressed).toEqual([]);
   });
 });

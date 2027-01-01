@@ -2,7 +2,7 @@
 
 Fixed levels in a fixed order, on a board that connects the worlds. Everything is in `src/game/story/`; `index.ts` connects it to the page.
 
-Until the menu offers it, `playMode('story')` in the browser console starts it.
+It is away for the moment: nothing in the game leads here, and it is not in what the browser loads. `modes.md` says what it takes to bring it back. Its tests and tools still run.
 
 ## On the board
 
@@ -26,7 +26,7 @@ Until the menu offers it, `playMode('story')` in the browser console starts it.
 - **WR:** the best time there is, with the name of whoever it belongs to. For now that is Dither, the engine, or you. For records from the internet, write another `Records` (`records.ts`).
 - **R**, or Y, starts again at once, also at the flag.
 - At the flag, Space, Jump or a click lands you straight in the next level. After the last one it is one that is still to be beaten, or the first.
-- **N**, or down on the d-pad, goes to the board, also from the flag. Esc and Start open the menu.
+- **N**, or right on the d-pad, goes to the board, also from the flag. Esc and Start open the menu.
 - A run with practice help, in debug mode, in slow motion or on a changed level never counts.
 
 Best runs are kept by the id of the level, with a checksum of it. Change a level, and its old times are gone.
