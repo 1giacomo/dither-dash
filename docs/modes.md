@@ -45,7 +45,15 @@ These rules still hold for everything that is played:
 - Held for half a second, the same key is a no: nobody mentions it until help is due again. The same small sign fills as for shuffling.
 - Doing nothing is a no as well. The key works as long as the level stays. When help is offered again, it fits the newest falls.
 - Whoever has taken some can press again for more, also before it is offered again.
-- Not while practicing. In lessons it is the same.
+- Not while practicing from a flag of one's own. In lessons it is the same.
+
+**A flag from the game** (`stumbles.ts`): whoever falls three times behind the same place, four tiles around where they stood last, finds the practice flag there.
+
+- It stands at the last safe place they stood on, six tiles or more from the start, and only if there is a way on to the goal from that very moment. The solver looks for one in the worker, along the keys of that run (`src/generator/onward.ts`). No way, no flag.
+- They begin there until they have made it once. That does not count. Then the flag is gone, and the next try begins at the start and counts.
+- C at the flag is a no: back to the start, and no other one on this level. As long as they stand there, the key is shown over them.
+- It is not their flag (`game.given`), so their falls still count, and help is offered as ever. Taking help does not take the flag away.
+- Not in lessons, nor on a level from debug mode.
 
 **Changing the level** (`src/build`) goes on in the middle of a run. Everything stands still, and a panel comes up from the bottom. B, Tab or Esc closes it, and the run goes on from there with the first movement (`game.swap`).
 
@@ -111,6 +119,7 @@ The right thumb does everything while playing: jump, rush, and from the start ag
 | Hint | When | How long |
 |---|---|---|
 | Help | it has just been offered | five seconds |
+| For real, from the start | they are at a flag the game has put down | as long as they stand there |
 | Build, with your Platform | the very first piece has come, and nobody has built with it | near the start of that one level |
 | Restart, stuck? | somebody is stuck (`stuck.ts`): alive, but for eight seconds of trying they got nowhere new, and not right next to the start | until they get somewhere, or start again. Never in a lesson |
 

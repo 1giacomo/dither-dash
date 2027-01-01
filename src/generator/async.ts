@@ -1,6 +1,7 @@
 import type { GenerateOptions, Level, Vec } from '../core/types';
 import { evolve, type EvolveOptions } from './evolve';
 import { generate } from './generate';
+import type { onward } from './onward';
 import { findPlace, type PlaceOptions } from './places';
 import { solve, type Solution, type SolveOptions } from './solve';
 
@@ -9,7 +10,8 @@ export type Job =
   | { do: 'generate'; options: { mapId: string; seed: number; difficulty: number } }
   | { do: 'evolve'; level: Level; direction: 'harder' | 'easier'; seed: number; options?: EvolveOptions }
   | { do: 'solve'; level: Level; options?: SolveOptions }
-  | { do: 'place'; level: Level; options: PlaceOptions };
+  | { do: 'place'; level: Level; options: PlaceOptions }
+  | { do: 'onward'; level: Level; tape: number[]; ticks: number[] };
 export interface Question { id: number; job: Job }
 export type Answer = { id: number; result: unknown; error?: undefined } | { id: number; error: string };
 
@@ -85,3 +87,7 @@ export const solveAhead = (level: Level, options?: SolveOptions): Promise<Soluti
 /** Like `findPlace`, without freezing the picture. It waits behind a level that is being prepared, never in front of one that is needed now. */
 export const placeAsync = (level: Level, options: PlaceOptions): Promise<Vec | null> =>
   ask({ do: 'place', level, options }, () => findPlace(level, options), ahead);
+
+/** Like `onward`, while the game runs, so it fails without a worker. Not behind what is prepared for later: the player has just fallen. */
+export const onwardAsync = (level: Level, tape: number[], ticks: number[]): Promise<ReturnType<typeof onward>> =>
+  ask({ do: 'onward', level, tape, ticks }, () => { throw new Error('No worker to look for a way on'); });

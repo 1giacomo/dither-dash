@@ -42,6 +42,8 @@ export class Game implements GameApi {
   look: string | null = null;
   /** Where a restart begins: a moment to practice from, see practice.ts. null = at the start. */
   from: World | null = null;
+  /** The flag there was put down by the game and not by the player, see stumbles.ts. */
+  given = false;
   /** This run began there, so it is not a whole one. */
   practising = false;
   private _mode: 'play' | 'edit' = 'play';
@@ -90,6 +92,7 @@ export class Game implements GameApi {
     if (mode === this._mode) return;
     this._mode = mode;
     this.from = null;
+    this.given = false;
     this.restart();
     this.emit('mode', mode);
   }
@@ -101,6 +104,7 @@ export class Game implements GameApi {
   setLevel(level: Level): void {
     this.level = level;
     this.from = null;
+    this.given = false;
     this.restart();
     this.emit('level', level);
   }

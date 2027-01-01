@@ -193,7 +193,7 @@ export class Flow {
   /** The player is on this level, and no other one is on its way. */
   private get free(): boolean {
     const { game } = this;
-    return !this.pending && !game.practising && game.mode === 'play' && game.status !== 'won';
+    return !this.pending && (!game.practising || game.given) && game.mode === 'play' && game.status !== 'won';
   }
   /** No to help: nobody mentions it until help is due again. False when nobody has asked. */
   refuseHelp(): boolean {
@@ -221,7 +221,8 @@ export class Flow {
   private placeHelp(before: Level, helped: Helped): void {
     const { game } = this;
     this.coming = null;
-    if (game.status === 'playing') game.swap(helped.level);
+    // with a flag the game has put down, the next try begins there as it would have
+    if (game.status === 'playing' || game.given) game.swap(helped.level);
     else {
       this.turn++; // a restart may be due already
       this.put(helped.level);
@@ -335,7 +336,7 @@ export class Flow {
     this.remember();
   }
 
-  private say(text: string, more = ''): void {
+  say(text: string, more = ''): void {
     this.effects.message(text, this.game.time, more);
     this.announce(more ? `${text}. ${more}` : text);
   }

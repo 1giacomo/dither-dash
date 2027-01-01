@@ -6,7 +6,7 @@ import type { Game } from './game';
 
 /** Seconds of trying without getting anywhere new. Standing around counts half. */
 export const LOST = 8;
-/** How far from the start that has to be. Closer to it, starting again changes nothing. */
+/** How far from the start, or the flag, that has to be. Closer to it, starting again changes nothing. */
 export const AWAY = 6 * TILE;
 /** Two places closer together than this are the same one. */
 const PLACE = 2 * TILE;
@@ -24,7 +24,7 @@ export class Stuck {
   private clock = 0;
 
   /** `counts`: is somebody playing right now? */
-  constructor(private game: Pick<Game, 'on' | 'level' | 'world' | 'status'>, private counts: () => boolean) {
+  constructor(private game: Pick<Game, 'on' | 'level' | 'world' | 'status' | 'from' | 'practising'>, private counts: () => boolean) {
     game.on('tick', () => this.look());
   }
 
@@ -40,7 +40,7 @@ export class Stuck {
 
   /** In a lesson the signs say what to do, and that is never to start again. */
   get now(): boolean {
-    const { level, status, world: { player } } = this.game, start = standIn(level.start);
+    const { level, status, from, practising, world: { player } } = this.game, start = practising && from ? from.player : standIn(level.start);
     return this.since >= LOST && status === 'playing' && Math.hypot(player.x - start.x, player.y - start.y) >= AWAY && this.counts() && !lessonOf(level.mapId);
   }
 }
