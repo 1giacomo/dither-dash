@@ -87,8 +87,9 @@ game.underlay((g, view) => drawSigns(g, game.level, view));
 const again = () => { build.stop(); start.restart(); };
 
 const practice = new Practice(game, () => { flow.effects.hush(); start.restart(); }, text => { $('#announce').textContent = text; });
-/** Who keeps falling at the same place gets a flag there. Not in a lesson, and not on a level that somebody tries out. */
+/** The first time somebody keeps falling at the same place, they get a flag there. Not in a lesson, and not on a level that somebody tries out. */
 const stumbles = new Stumbles(game, {
+  known: saved.flag ?? false, onKnown: () => save({ flag: true }),
   counts: () => flow.active && !flow.pending && game.mode === 'play' && !lessonOf(game.level.mapId) && !isEdited(game.level),
   onward: onwardAsync,
   say: (text, more) => flow.say(text, more),
@@ -116,7 +117,7 @@ const hints = new Hints(text => { $('#announce').textContent = text; });
 game.overlay((g, view) => {
   const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
   // whoever picks something up should read what that is first
-  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now, given: stumbles.here, toTry: toTry() } : null, view.time);
+  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now, given: stumbles.here, flag: stumbles.tells, toTry: toTry() } : null, view.time);
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);

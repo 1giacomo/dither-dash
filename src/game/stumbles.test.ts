@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_H, TILE } from '../core/constants';
+import { PLAYER_H, STEP, TILE } from '../core/constants';
 import type { CharacterDef, InputFrame, Level, Piece } from '../core/types';
 import { onward } from '../generator';
 import { makePiece } from '../pieces';
@@ -8,7 +8,7 @@ import { Flow } from './flow';
 import { Game } from './game';
 import { Practice } from './practice';
 import { nextRun } from './run';
-import { FALLS, Stumbles } from './stumbles';
+import { FALLS, READ, Stumbles } from './stumbles';
 
 vi.mock('./screen', () => ({ Screen: class {} }));
 
@@ -22,12 +22,12 @@ const level = (): Level => ({
 const none = (): InputFrame => ({ left: false, right: false, up: false, down: false, jump: false, run: false });
 let input: InputFrame;
 
-function start(o: { counts?: boolean; onward?: (...a: Parameters<typeof onward>) => Promise<number | null> } = {}) {
+function start(o: { counts?: boolean; known?: boolean; onward?: (...a: Parameters<typeof onward>) => Promise<number | null> } = {}) {
   const canvas = { getContext: () => ({}), parentElement: { clientWidth: 1280, clientHeight: 720 }, style: {} } as unknown as HTMLCanvasElement;
   const game = new Game(canvas, {} as CharacterDef, () => input, level()), flow = new Flow(game), state = { counts: true, ...o }, said: string[] = [];
   flow.begin(nextRun(1));
   const flag = new Practice(game, () => flow.restart()), ask = vi.fn(o.onward ?? (async (...a: Parameters<typeof onward>) => onward(...a)));
-  const stumbles = new Stumbles(game, { counts: () => state.counts, onward: ask, say: text => said.push(text), onFlag: () => {} });
+  const onKnown = vi.fn(), stumbles = new Stumbles(game, { known: !!o.known, onKnown, counts: () => state.counts, onward: ask, say: text => said.push(text), onFlag: () => {} });
   const play = (ticks: number, over: Partial<InputFrame> = {}) => { input = { ...none(), ...over }; for (let t = 0; t < ticks; t++) game.stepOnce(); };
   /** From the start, or the flag, to the spikes, with a break on the way, and begin anew. */
   const fall = async () => {
@@ -40,7 +40,7 @@ function start(o: { counts?: boolean; onward?: (...a: Parameters<typeof onward>)
   };
   const falls = async (n: number) => { for (let i = 0; i < n; i++) await fall(); };
   const win = async () => { Object.assign(game.world.player, { x: 26 * TILE + 3, y: FLOOR - PLAYER_H, vx: 0, vy: 0 }); play(2); expect(game.status).toBe('won'); };
-  return { game, flow, flag, ask, said, stumbles, state, play, fall, falls, win };
+  return { game, flow, flag, ask, said, stumbles, onKnown, state, play, fall, falls, win };
 }
 const begins = createWorld(level()).player.x;
 
@@ -78,17 +78,67 @@ describe('somebody who keeps falling at the same place', () => {
     await win();
     expect(flow.rounds.round).toBe(round + 1);
   });
-  it('can say no to it, and is not given another one on this level', async () => {
+  it('can say no to it', async () => {
     const { game, flag, stumbles, falls } = start();
     await falls(FALLS);
     flag.press();
     expect(game).toMatchObject({ from: null, given: false, practising: false });
     expect([game.world.player.x, stumbles.here]).toEqual([begins, false]);
-    await falls(FALLS + 1);
-    expect(game.from).toBeNull();
-    game.setLevel({ ...level(), seed: 2 });
+  });
+  it('gets it once, and never again: not on this level, not on another one, not on another visit', async () => {
+    const { game, flag, ask, onKnown, falls } = start();
+    expect(onKnown).not.toHaveBeenCalled();
     await falls(FALLS);
-    expect(game.given).toBe(true);
+    flag.press();
+    await falls(FALLS + 1);
+    game.setLevel({ ...level(), seed: 2 });
+    await falls(FALLS + 1);
+    expect([game.from, ask.mock.calls.length, onKnown.mock.calls.length]).toEqual([null, 1, 1]);
+    const later = start({ known: true });
+    await later.falls(FALLS + 1);
+    expect([later.game.from, later.ask.mock.calls.length, later.onKnown.mock.calls.length]).toEqual([null, 0, 0]);
+  });
+  it('is told the key at the next start, whether they have made it or said no, until they had time to read it', async () => {
+    for (const end of ['won', 'no', 'another level']) {
+      const { game, flag, stumbles, play, falls, win } = start();
+      await falls(FALLS);
+      play(5);
+      expect(stumbles.tells, end).toBe(false);
+      if (end === 'won') { await win(); expect(stumbles.tells).toBe(false); await vi.advanceTimersByTimeAsync(1200); }
+      else if (end === 'no') flag.press();
+      else game.setLevel({ ...level(), seed: 2 });
+      play(60);
+      expect(stumbles.tells, end).toBe(true);
+      play(100, { right: true });
+      expect(stumbles.tells, end).toBe(false);
+      await falls(1);
+      play(5);
+      expect(stumbles.tells, `${end}: they were gone too soon`).toBe(true);
+      play(READ / STEP);
+      expect(stumbles.tells, end).toBe(false);
+      await falls(1);
+      play(5);
+      expect(stumbles.tells, end).toBe(false);
+    }
+  });
+  it('needs neither the flag nor the words when they have put one down themself', async () => {
+    const { game, flag, ask, onKnown, stumbles, play, falls } = start();
+    play(5);
+    flag.press();
+    play(1);
+    flag.press();
+    await falls(FALLS + 1);
+    expect([game.from, ask.mock.calls.length, onKnown.mock.calls.length, stumbles.tells]).toEqual([null, 0, 1, false]);
+    const moved = start();
+    await moved.falls(FALLS);
+    moved.play(20, { left: true });
+    moved.play(20);
+    moved.flag.press();
+    expect(moved.game.given).toBe(false);
+    moved.play(1);
+    moved.flag.press();
+    moved.play(5);
+    expect([moved.game.from, moved.stumbles.tells]).toEqual([null, false]);
   });
   it('still gets help: these falls count, and help does not take the flag away', async () => {
     const { game, flow, falls } = start(), died = vi.spyOn(flow.rounds, 'died');

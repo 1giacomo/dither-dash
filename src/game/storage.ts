@@ -15,6 +15,8 @@ export interface Saved {
   // every way to play keeps what it needs in one field of its own
   /** The run of Infinite, to go on with. See run.ts. */
   infinite?: unknown;
+  /** They know the practice flag: the game has put one down for them, or they did. See stumbles.ts. */
+  flag?: boolean;
   /** What has been won, and how often. See prizes.ts. */
   prizes?: Partial<Record<string, number>>;
   /** Stays as it is until the story comes back. */
