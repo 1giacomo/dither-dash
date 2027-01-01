@@ -85,7 +85,7 @@ describe('the picture of somebody or something new', () => {
     win('people', 'bug');
     moment.look(false, 0);
     run(2);
-    expect(box.ariaLabel).toBe('Fan is yours. New collection: In the air');
+    expect(box.ariaLabel).toBe('Fan is yours. Next one at level 10');
     moment.press('ok');
     expect([moment.open, box.ariaLabel]).toEqual([true, 'Bug joins you. New collection: Cold blood']);
     run(0.1);
@@ -126,6 +126,10 @@ describe('what it says', () => {
     expect(say('people', 'bug', 'Bug')).toEqual(['Bug joins you', 'New collection: Cold blood', true, false]);
     expect(say('people', 'bug', 'Bug', others.slice(0, 1))).toEqual(['Bug joins you', 'Cold blood', false, false]);
     expect(say('people', 'bug', 'Bug', others)).toEqual(['Bug joins you', 'Collection complete: Cold blood', true, true]);
+  });
+  it('says for a piece when the next one comes, or that all of its kind are there', () => {
+    expect(say('pieces', 'platform.plain', 'Platform')).toEqual(['Platform is yours', 'Next one at level 20', false, false]);
+    expect(say('pieces', 'block.crate', 'Crate', ['platform.plain', 'block.steps', 'block.wall'])).toEqual(['Crate is yours', 'Collection complete: Blocks', true, true]);
   });
   it('speaks of several pieces like that', () => {
     const title = (id: string) => say('pieces', id, pieceDef(id).name)[0];

@@ -1,3 +1,4 @@
+import { PIECE_LEVELS } from '../stock';
 import type { Part } from './groups';
 
 /** One or two sentences about everybody and everything in the collection, by id. */
@@ -85,8 +86,6 @@ const PIECES: Record<string, string> = {
 
 /** What is there. */
 export const ABOUT: Record<Part, Readonly<Record<string, string>>> = { people: PEOPLE, pieces: PIECES };
-/** What is missing: how to get it. */
-export const MISSING: Record<Part, string> = {
-  people: 'Asleep in some level. Carry them to the flag.',
-  pieces: 'Waits at the start of a level. Win the last four rounds there without falling.',
-};
+/** What is missing: how to get it. `reached`: the best level so far. */
+export const missing = (part: Part, id: string, reached: number): string =>
+  part === 'people' ? 'Asleep in some level. Carry them to the flag.' : `Comes at level ${PIECE_LEVELS[id]}. You have reached ${reached}.`;

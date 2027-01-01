@@ -75,6 +75,6 @@ export function drawGamepad(g: G, kind: PadKind, lit: readonly PadPart[], x: num
     g.fillRect(x + px, y + py, 1, 1);
   }
   const at = padSpot(kind, 'dpad'), arms = lit.filter(p => p === 'up' || p === 'down' || p === 'west' || p === 'east');
-  drawCross(g, x + Math.round(at.x - CROSS_SIZE.w / 2), y + Math.round(at.y - CROSS_SIZE.h / 2), [], !lit.includes('dpad') && !arms.length);
+  drawCross(g, x + Math.round(at.x - CROSS_SIZE.w / 2), y + Math.round(at.y - CROSS_SIZE.h / 2), !lit.includes('dpad') && !arms.length);
   for (const part of ['stick', 'right stick', 'select', 'start', 'left', 'top', 'right', 'bottom'] as const) cap(part);
 }

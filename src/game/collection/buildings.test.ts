@@ -38,7 +38,7 @@ describe.each(['people', 'pieces'] as const)('the building for %s', part => {
       const mine = some(part, more), groups = groupsOf(part, mine), all = groups.flatMap(g => g.who);
       for (const id of [all[0]!, all.at(-1)!]) {
         const spots = LOOKS[part](pen({ width: w, height }), {
-          part, groups, chosen: thingOf(part, id), marked: true, thing: one => thingOf(part, one), has: one => mine.includes(one), how: () => 'idle',
+          part, groups, chosen: thingOf(part, id), marked: true, thing: one => thingOf(part, one), has: one => mine.includes(one), how: () => 'idle', reached: 999,
           w, top: 24, bottom, view: { time: 0, calm: true }, passed: 0, camera: new Camera(),
         });
         expect(spots.map(s => s.id).sort()).toEqual([...all].sort());

@@ -122,7 +122,7 @@ describe('the title', () => {
     expect(game.world.player.vx).toBeGreaterThan(0);
   });
 
-  it('asks once before a run is left, but not in round 1', () => {
+  it('asks once before a run is left, but not in level 1', () => {
     const title = new Title(fakeGame() as unknown as Game), level = lessonLevels()[1]!;
     title.open({ kind: 'back', level, round: 7 });
     expect([title.leave(), title.leave()]).toEqual([false, true]);

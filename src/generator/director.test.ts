@@ -66,49 +66,6 @@ describe('director', () => {
     expect(d.won(90).fresh).toBe(true);
     expect(stays(d, 8), 'and the next one starts from nothing').toBe(10);
   });
-  describe('knowing how many rounds are left', () => {
-    /** What it expected before each round, until another scenario came. */
-    const expected = (d: Director, seconds: (round: number) => number, par: number): number[] => {
-      const left: number[] = [];
-      for (let round = 1; ; round++) { d.expects(par); left.push(d.left); if (d.won(seconds(round)).fresh) return left; }
-    };
-    it('it is right all the way when the player is as quick as usual', () => {
-      const d = new Director();
-      for (let i = 0; i < 4; i++) expected(d, () => 20, 8); // it gets to know them
-      expect(expected(d, () => 20, 8)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
-      expect(expected(d, () => 10, 4)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
-    });
-    it('a long level is known to leave soon, already when it comes', () => {
-      const d = new Director();
-      d.expects(30);
-      expect(d.left).toBe(1);
-      d.expects(20);
-      expect(d.left).toBe(3);
-    });
-    it('it is corrected while the player is slower or quicker than that', () => {
-      const slow = expected(new Director(), () => 32, 6), quick = expected(new Director(), () => 9, 8);
-      expect([slow.length, slow.at(-1)]).toEqual([5, 1]);
-      expect([quick.length, quick.at(-1)]).toEqual([10, 1]);
-      slow.concat(quick).forEach(n => expect(n).toBeGreaterThan(0));
-    });
-    it('a promise is kept, however long it takes, and whatever happens', () => {
-      const d = new Director();
-      for (let i = 0; i < 8; i++) d.won(17); // one more like that, and it would be time
-      d.hold(4);
-      const seen = Array.from({ length: 4 }, () => { const { left } = d; for (let i = 0; i < 12; i++) d.died(); return [left, d.won(90).fresh]; });
-      expect(seen).toEqual([[4, false], [3, false], [2, false], [1, true]]);
-      expect(stays(d, 20), 'and the next one is like any other').toBe(8);
-    });
-    it('a promise makes nothing longer either, and can be taken back', () => {
-      const d = new Director();
-      d.hold(4);
-      expect(stays(d, 5)).toBe(4);
-      d.hold(4); d.won(60); d.won(60); d.release();
-      expect(d.won(60).fresh).toBe(true);
-      d.hold(4); d.restart();
-      expect(stays(d, 20)).toBe(8);
-    });
-  });
   it('counts from zero when the player asked for another one', () => {
     const d = new Director();
     for (let i = 0; i < 5; i++) d.won(20);

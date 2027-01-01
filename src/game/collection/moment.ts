@@ -6,6 +6,7 @@ import { COLOR } from '../../design/palette';
 import { drawText, textWidth } from '../../design/text';
 import { SUNSET, withTheme } from '../../design/theme';
 import type { PadPlay, PadPress } from '../../motion/gamepad';
+import { nextPieceAt } from '../stock';
 import { groupsOf, type Group, type Part } from './groups';
 import { cap, corners, drawHints, drawThing, HINTS, px } from './look';
 import type { Spot } from './plan';
@@ -45,11 +46,11 @@ export interface News {
 }
 export function newsOf(part: Part, { id, name }: Pick<Thing, 'id' | 'name'>, mine: readonly string[]): News {
   const find = (ids: readonly string[]) => groupsOf(part, ids).find(({ who }) => who.includes(id)), group = find(mine)!;
-  const fresh = !find(mine.filter(one => one !== id)), full = group.who.every(one => mine.includes(one)), many = /[^s]s$/.test(name);
+  const fresh = !find(mine.filter(one => one !== id)), full = group.who.every(one => mine.includes(one)), many = /[^s]s$/.test(name), next = part === 'pieces' ? nextPieceAt(mine) : null;
   return {
     title: part === 'people' ? `${name} joins you` : `${name} ${many ? 'are' : 'is'} yours`,
     group, special: fresh || full, full,
-    line: full ? `Collection complete: ${group.name}` : fresh ? `New collection: ${group.name}` : group.name ?? '',
+    line: full ? `Collection complete: ${group.name}` : fresh ? `New collection: ${group.name}` : next !== null ? `Next one at level ${next}` : group.name ?? '',
   };
 }
 

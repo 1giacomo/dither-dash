@@ -16,12 +16,14 @@ const SETS: Record<Part, readonly (Group & { name: string })[]> = {
 };
 
 /**
- * What there is to see for somebody who has these. A collection turns up with
- * the first one that was won for it, and then shows who is still missing.
- * Before that nothing hints at it: whoever begins sees only the first ones.
- * In the order in which they turned up.
+ * What there is to see for somebody who has these. Of the pieces, all of them:
+ * it is no secret when they come. A collection of characters turns up with the
+ * first one who has joined from it, and then shows who is still missing. Before
+ * that nothing hints at it: whoever begins sees only the first ones. In the
+ * order in which they turned up.
  */
 export function groupsOf(part: Part, mine: readonly string[]): Group[] {
+  if (part === 'pieces') return [...SETS.pieces];
   const first = FIRST[part], won = mine.filter(id => !first.includes(id));
   const since = ({ who }: Group): number => Math.min(...who.map(id => won.indexOf(id)).filter(i => i >= 0));
   const known = SETS[part].filter(set => since(set) < Infinity).sort((a, b) => since(a) - since(b));

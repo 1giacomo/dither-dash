@@ -3,6 +3,8 @@ import { ditherRect } from '../../design/dither';
 import { noise } from '../../design/glitch';
 import { COLOR } from '../../design/palette';
 import { T } from '../../design/theme';
+import { ICONS } from '../../pieces/powers/icons';
+import { POWERS } from '../../pieces/powers/kinds';
 import { px } from './look';
 import { canvasOf, reachOf, shapeOf, type G, type Thing } from './things';
 
@@ -72,8 +74,11 @@ export function brickWall(w: number, h: number, openLeft: boolean, openRight: bo
   return done;
 }
 
+/** Power-ups all come in the same box. On paper, what is in it tells them apart. */
+const iconOf = (type: string): readonly string[] | undefined => ICONS[POWERS.find(kind => `power.${kind.key}` === type)?.id ?? 0];
+
 const plans = new Map<string, HTMLCanvasElement>();
-/** A missing piece on blue paper: only its outline, drawn in white. Painted once. */
+/** A missing piece on blue paper: only its outline, drawn in white, a little above the middle because its level is written below. Painted once. */
 export function blueprint(t: Thing, w: number, h: number, light: keyof typeof PAPER): HTMLCanvasElement {
   const key = `${t.id} ${w} ${h} ${light}`;
   let done = plans.get(key);
@@ -83,10 +88,13 @@ export function blueprint(t: Thing, w: number, h: number, light: keyof typeof PA
     px(g, sheet, 1, 1, w - 2, h - 2);
     for (let x = 4; x < w - 1; x += 5) px(g, grid, x, 1, 1, h - 2);
     for (let y = 4; y < h - 1; y += 5) px(g, grid, 1, y, w - 2, 1);
-    const r = reachOf(t), x = Math.round((w - t.w + r.left - r.right) / 2), y = Math.round((h + r.up + r.gap) / 2) - t.feet;
-    const line = shapeOf(t, pencil);
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) g.drawImage(line, x + dx, y + dy);
-    g.drawImage(shapeOf(t, sheet), x, y);
+    const icon = iconOf(t.id);
+    if (icon) icon.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') px(g, c === 'w' ? pencil : rim, (w >> 1) - row.length + i * 2, (h >> 1) - icon.length - 3 + j * 2, 2, 2); }));
+    else {
+      const r = reachOf(t), x = Math.round((w - t.w + r.left - r.right) / 2), y = Math.max(r.up + 3, Math.round((h + r.up + r.gap) / 2) - 3) - t.feet, line = shapeOf(t, pencil);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) g.drawImage(line, x + dx, y + dy);
+      g.drawImage(shapeOf(t, sheet), x, y);
+    }
     // a corner that comes loose, and what holds the sheet
     for (let i = 0; i < 5; i++) { g.clearRect(w - 5 + i, h - 1 - i, 5 - i, 1); px(g, pencil, w - 5 + i, h - 6 + i, 1, 1); }
     for (const at of [2, w - 4]) px(g, pin, at, 1, 2, 2);

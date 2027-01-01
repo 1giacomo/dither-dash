@@ -70,10 +70,11 @@ A pause menu: the game stands still behind it, in the same pixels, under a veil 
 
 Everything one has collected, in place of the menu and over the same veil. Characters live in a house, pieces are a building site. Both are one picture (`Look`): the building, and the name and one sentence about the chosen one below it.
 
-- **Only what one knows about.** A collection turns up with the first one of it, as a whole, with those who are missing. Until then nothing hints at it. The first ones live together in a room without a name, and each moves into its collection when that turns up (`groups.ts`).
+- **Only the characters one knows about.** Their collections turn up with the first one of each, as a whole, with those who are missing. Until then nothing hints at it. The first ones live together in a room without a name, and each moves into its collection when that turns up (`groups.ts`).
+- **All of the pieces**, from the beginning and always in the same place. Each plan has the level on it at which that piece comes, and the next one of all is golden.
 - **It grows upwards.** The first collection is on the ground floor, and a new one goes on top. The picture is as big as fits, in whole pixels, and a high building scrolls to the chosen one (`plan.ts`).
 - **The house** (`house.ts`): every room has the sky of one theme as its wallpaper (`WALLPAPER`: a new collection needs one). Whoever is missing is a dark shape.
-- **The building site** (`site.ts`, `works.ts`): the scaffold has a bay for every set, in the colors of the factory. What one has stands in front of a finished wall of bricks. What is missing is a plan on blue paper, over the slanted stripes that mean "still to come". A crane holds the chosen piece.
+- **The building site** (`site.ts`, `works.ts`): the scaffold has a bay for every set, in the colors of the factory. What one has stands in front of a finished wall of bricks. What is missing is a plan on blue paper with its level, over the slanted stripes that mean "still to come". A crane holds the chosen piece.
 - **Light:** only the room of the chosen one is lit, the others are dimmed with dithered night. A full collection has its name in gold, and a full bay has lamps.
 - **Everything is the real thing:** characters dance their own dance, pieces run in a small world of their own (`things.ts`). What is too big is drawn with every second or third pixel, never blended.
 - **Nothing reads pixels back**, and nothing is drawn with an empty dither pattern (`ditherPattern` with an amount of 0; `ditherRect` takes care of that). After either of them the browser draws that canvas without the graphics card, and dithered rows take a hundred times longer.

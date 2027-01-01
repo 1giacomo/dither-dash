@@ -3,6 +3,7 @@ import { COLOR } from '../../design/palette';
 import { drawText, textWidth } from '../../design/text';
 import { SUNSET, withTheme } from '../../design/theme';
 import type { PadPress } from '../../motion/gamepad';
+import { PIECE_LEVELS } from '../stock';
 import { Choice } from './choice';
 import type { Part } from './groups';
 import { house } from './house';
@@ -15,6 +16,8 @@ import { newFrame, thingOf, type G, type How } from './things';
 export interface CollectionOptions {
   /** Ids of whoever and whatever is there: the first ones, then the others in the order in which they came. */
   mine(part: Part): readonly string[];
+  /** The best level so far. */
+  reached(): number;
   /** Whom one plays as. */
   playing(): string;
   onPlay(id: string): void;
@@ -35,8 +38,9 @@ const WAYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'righ
 
 /**
  * Everybody and everything one has collected, over the paused game. The
- * characters live in a house, the pieces are a building site. Only collections
- * one has somebody of are there, with dark shapes for whoever is missing.
+ * characters live in a house: only collections one has somebody of are there, with
+ * dark shapes for whoever is missing. The pieces are a building site with all of
+ * them, and the plans of those that are still to come say at which level.
  * Arrows or the stick choose, Enter or A plays as the chosen character.
  */
 export class Collection {
@@ -126,7 +130,8 @@ export class Collection {
     if (id === '@ok') return 'Play as this one';
     if (id === '@people' || id === '@pieces') return NAMES[id === '@people' ? 'people' : 'pieces'];
     const group = choice.groups.find(({ who }) => who.includes(id))!, where = group.name ? `, ${group.name}, ${group.who.filter(one => choice.has(one)).length} of ${group.who.length}` : '';
-    return `${choice.has(id) ? thingOf(choice.part, id).name : 'Missing'}${where}${choice.part === 'people' && id === this.options.playing() ? ', you play as them' : ''}`;
+    const name = choice.part === 'people' && !choice.has(id) ? 'Missing' : thingOf(choice.part, id).name, when = choice.part === 'pieces' && !choice.has(id) ? `, comes at level ${PIECE_LEVELS[id]}` : '';
+    return `${name}${when}${where}${choice.part === 'people' && id === this.options.playing() ? ', you play as them' : ''}`;
   }
 
   // ── The picture ─────────────────────────────────────────────────────────
@@ -135,7 +140,7 @@ export class Collection {
     const { choice, options, camera, sheet: { time } } = this, { width: w, height } = g.canvas, { part, groups, id } = choice, view: View = { time, calm: options.calm() };
     const cheering = time - this.picked, me = options.playing(), how = (one: string): How => (part === 'people' && one === me && cheering < CHEER ? cheering : 'idle');
     const scene: Scene = {
-      part, groups, chosen: thingOf(part, id), marked: !choice.onTabs, thing: one => thingOf(part, one), has: one => choice.has(one), how,
+      part, groups, chosen: thingOf(part, id), marked: !choice.onTabs, thing: one => thingOf(part, one), has: one => choice.has(one), how, reached: options.reached(),
       w, top: TOP, bottom: height - HINTS, view, passed, camera,
     };
     newFrame();

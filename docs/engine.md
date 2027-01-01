@@ -42,7 +42,7 @@ A function per map puts its parts together from a number. Not every number makes
 
 ## How long a level stays
 
-`director.ts` counts the seconds of all rounds on one level, falls included. Another level comes after 150 seconds, after a single round of 75 or with more than ten falls, and after ten rounds at the latest. So quick levels stay for 6 to 10 rounds and long ones for a few. It also knows ahead how many rounds are left, from the length of the proof and the pace of the player (`left`), and can promise to stay for exactly so many (`hold`): the pieces to win need that, see `modes.md`. When a win changes nothing any more, not even at a second try, the level is used up and another one comes at once (`harder` in `src/game/flow.ts`).
+`director.ts` counts the seconds of all rounds on one level, falls included. Another level comes after 150 seconds, after a single round of 75 or with more than ten falls, and after ten rounds at the latest. So quick levels stay for 6 to 10 rounds and long ones for a few. When a win changes nothing any more, not even at a second try, the level is used up and another one comes at once (`harder` in `src/game/flow.ts`).
 
 ## Over the top
 

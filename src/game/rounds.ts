@@ -1,9 +1,7 @@
-import { STEP } from '../core/constants';
 import type { Level, Piece, Vec } from '../core/types';
 import type { Way } from '../generator/block';
 import { Director } from '../generator/director';
 import { Habits } from '../generator/habits';
-import { unpack } from '../generator/tape';
 import { pieceDef } from '../pieces';
 
 export interface Next {
@@ -21,7 +19,7 @@ export interface Next {
   record?: boolean;
 }
 
-/** Where a run stands. */
+/** Where a run stands. What the player reads as "Level 7" is a round in here: a `Level` is something else. */
 export interface Standing {
   round: number;
   /** The furthest round of all runs. */
@@ -33,9 +31,6 @@ export interface Standing {
 /** Where a new run begins, for somebody whose best is this. */
 export const START = 0.2;
 export const newRun = (best = 1): Standing => ({ round: 1, best, record: false, difficulty: START });
-
-/** Seconds a run is thought to take when the level doesn't say. */
-const USUAL = 8;
 
 /** How far this run has come, and what should come next. Knows nothing about the screen. */
 export class Rounds {
@@ -106,13 +101,6 @@ export class Rounds {
     this.habits.forget();
     this.director.restart();
   }
-  /** Rounds this scenario will probably stay, this one included. See director.ts. */
-  get left(): number { return this.director.left; }
-  /** This level comes now. How long it stays depends on how long the engine's own run through it is. */
-  expects(level: Level): void { this.director.expects(level.proof ? unpack(level.proof).length * STEP : USUAL); }
-  /** It stays for exactly this many more rounds, because there is something to win. Until then, or until `release`. */
-  hold(rounds: number): void { this.director.hold(rounds); }
-  release(): void { this.director.release(); }
   /** Another kind of help, or none: the difficulty is the one that belongs to it. */
   chose(difficulty: number): void { this.director.difficulty = difficulty; this.director.changed(); }
   /** The level looks different now. */

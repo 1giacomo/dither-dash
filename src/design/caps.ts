@@ -260,15 +260,14 @@ export function drawCap(g: CanvasRenderingContext2D, name: string, x: number, y:
 
 // ── A big cross ───────────────────────────────────────────────────────────
 
-export type Arm = 'up' | 'down' | 'west' | 'east';
 /** Face of the big cross, and how wide an arm is. */
 const BIG = 21, ARM = 7;
 /** How much room `drawCross` needs. */
 export const CROSS_SIZE = { w: BIG + 2, h: BIG + 2 + DEEP } as const;
-const ARROWS: readonly (readonly [Arm, string, number, number])[] = [['up', '↑', 8, 2], ['down', '↓', 8, 16], ['west', '←', 2, 8], ['east', '→', 16, 8]];
+const ARROWS = [['↑', 8, 2], ['↓', 8, 16], ['←', 2, 8], ['→', 16, 8]] as const;
 
-/** The d-pad on its own, big enough for four words around it. `gold`: the arms that matter right now. `quiet`: nobody needs it. */
-export function drawCross(g: CanvasRenderingContext2D, x: number, y: number, gold: readonly Arm[] = [], quiet = false): void {
+/** The d-pad on its own, big enough for four words around it. `quiet`: nobody needs it. */
+export function drawCross(g: CanvasRenderingContext2D, x: number, y: number, quiet = false): void {
   const at = (BIG - ARM) / 2, plus = (dx: number, dy: number, more: number, color: string) => {
     g.fillStyle = color;
     g.fillRect(x + 1 + at + dx - more, y + 1 + dy - more, ARM + more * 2, BIG + more * 2);
@@ -278,12 +277,8 @@ export function drawCross(g: CanvasRenderingContext2D, x: number, y: number, gol
   plus(0, 0, 1, rim); plus(0, DEEP, 1, rim);
   plus(0, DEEP, 0, quiet ? COLOR.night : COLOR.dim);
   plus(0, 0, 0, quiet ? COLOR.panel : COLOR.ink);
-  for (const [arm, sign, sx, sy] of ARROWS) {
-    if (gold.includes(arm)) {
-      g.fillStyle = COLOR.gold;
-      g.fillRect(x + 1 + (arm === 'east' ? at + ARM : arm === 'west' ? 0 : at), y + 1 + (arm === 'down' ? at + ARM : arm === 'up' ? 0 : at), ...((arm === 'up' || arm === 'down' ? [ARM, at] : [at, ARM]) as [number, number]));
-    }
-    g.fillStyle = quiet ? COLOR.line : COLOR.night;
+  g.fillStyle = quiet ? COLOR.line : COLOR.night;
+  for (const [sign, sx, sy] of ARROWS) {
     SYMBOLS[sign]!.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') g.fillRect(x + 1 + sx + i, y + 1 + sy + j, 1, 1); });
   }
 }

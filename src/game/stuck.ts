@@ -1,61 +1,46 @@
-import { PLAYER_H, PLAYER_W, STEP, WIDTH } from '../core/constants';
-import { overlaps } from '../core/geometry';
-import { capTextSize, drawCapText } from '../design/caps';
-import { COLOR } from '../design/palette';
-import { drawText } from '../design/text';
+import { PLAYER_H, PLAYER_W, STEP, TILE } from '../core/constants';
+import { standIn } from '../core/geometry';
+import type { Level } from '../core/types';
 import { lessonOf } from '../maps/lessons';
-import { capsFor } from './controls';
 import type { Game } from './game';
 
-/** Seconds in the trap until its sign comes: long enough to look for a way out first. */
-export const IN_TRAP = 1.5;
-/** Seconds one try may take. Good runs take 3 to 10, so by now somebody is lost. */
-export const LOST = 25;
+/** Seconds of trying without getting anywhere new. Standing around counts half. */
+export const LOST = 8;
+/** How far from the start that has to be. Closer to it, starting again changes nothing. */
+export const AWAY = 6 * TILE;
+/** Two places closer together than this are the same one. */
+const PLACE = 2 * TILE;
 
 /**
- * Starting again is the one key nobody is told about before they need it. The
- * last lesson puts them where nothing else helps. Whoever didn't fall for that,
- * or never saw it, is told the first time a try goes on for too long. It is
- * said until the key has been used once, on any day.
+ * Notices when somebody is alive but gets nowhere: in a pit without a way out, or
+ * below a platform that is gone. Then it is time to mention the key for starting
+ * again (see hints.ts), and as soon as they get somewhere new, it isn't any more.
  */
 export class Stuck {
+  /** Where they have been in this try. */
+  private readonly seen = new Set<string>();
   private since = 0;
-  private told = false;
+  private level: Level | null = null;
+  private clock = 0;
 
-  /** `known`: they have used the key before. `learned` is called when they do. `counts`: is somebody playing right now? */
-  constructor(private game: Pick<Game, 'on' | 'level' | 'world' | 'status'>, private known: boolean, private o: { learned(): void; counts(): boolean; announce?(text: string): void }) {
-    game.on('level', () => { this.since = 0; });
+  /** `counts`: is somebody playing right now? */
+  constructor(private game: Pick<Game, 'on' | 'level' | 'world' | 'status'>, private counts: () => boolean) {
     game.on('tick', () => this.look());
   }
 
   private look(): void {
-    const { player } = this.game.world, trap = lessonOf(this.game.level.mapId)?.trap;
-    if (!trap || !this.o.counts() || !overlaps(trap, { x: player.x, y: player.y, w: PLAYER_W, h: PLAYER_H })) this.since = 0;
-    else this.since += STEP;
-    const tells = this.trapped || this.lost;
-    if (tells && !this.told) this.o.announce?.(`Stuck? Start again with ${capsFor('restart')[0]}`);
-    this.told = tells;
+    const { level, world: { player: p, time } } = this.game;
+    // another try, or a level that looks different now
+    if (level !== this.level || time < this.clock) { this.seen.clear(); this.since = 0; this.level = level; }
+    this.clock = time;
+    if (!this.counts()) return;
+    const place = `${Math.floor((p.x + PLAYER_W / 2) / PLACE)},${Math.floor((p.y + PLAYER_H / 2) / PLACE)}`;
+    if (!this.seen.has(place)) { this.seen.add(place); this.since = 0; } else this.since += p.grounded && !p.vx ? STEP / 2 : STEP;
   }
 
-  /** In the trap for a while. */
-  get trapped(): boolean { return this.since >= IN_TRAP; }
-  /** Still alive, still not there, and never told how to start again. */
-  get lost(): boolean { return !this.known && !this.trapped && this.game.status === 'playing' && this.game.world.time >= LOST && this.o.counts(); }
-
-  /** They have started again by themselves. */
-  used(): void {
-    this.since = 0;
-    if (this.known || !this.o.counts()) return;
-    this.known = true;
-    this.o.learned();
-  }
-
-  /** One line at the top, in the middle, where nothing else is. */
-  draw(g: CanvasRenderingContext2D): void {
-    if (!this.lost) return;
-    const line = `Stuck?  [${capsFor('restart')[0]}] start again`, { w, h } = capTextSize(line), x = Math.round((WIDTH - w) / 2), y = 20;
-    g.fillStyle = COLOR.night;
-    g.fillRect(x - 5, y - 4, w + 10, h + 8);
-    drawCapText(g, line, x, y, (text, tx, ty) => drawText(g, text, tx, ty, COLOR.ink));
+  /** In a lesson the signs say what to do, and that is never to start again. */
+  get now(): boolean {
+    const { level, status, world: { player } } = this.game, start = standIn(level.start);
+    return this.since >= LOST && status === 'playing' && Math.hypot(player.x - start.x, player.y - start.y) >= AWAY && this.counts() && !lessonOf(level.mapId);
   }
 }

@@ -56,8 +56,8 @@ describe('what is chosen in the collection', () => {
     expect([choice.part, choice.id]).toEqual(['pieces', 'gadget.trampoline']);
     choice.go('down', row());
     expect(choice.onTabs).toBe(false);
-    choice.go('right', row());
-    expect(choice.id).toBe('block.single');
+    choice.go('right', row()); // also to one that is still to come
+    expect([choice.id, choice.has(choice.id)]).toEqual(['gadget.ice', false]);
     // each part remembers its own
     choice.show('people');
     expect(choice.id).toBe('moss');

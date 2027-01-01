@@ -11,12 +11,12 @@ import { signsOf } from './signs';
 describe('the signs in the lessons', () => {
   afterEach(() => { inHand.pad = null; });
 
-  const all = () => LESSONS.map(l => signsOf(lessonLevel(l), true));
+  const all = () => LESSONS.map(l => signsOf(lessonLevel(l)));
   it('show the keys, or the buttons that are in hand', () => {
     const caps = () => all().map(signs => signs.flatMap(s => s.caps));
-    expect(caps()).toEqual([['WASD', 'Shift'], ['Space'], ['Space'], ['S'], ['Space'], ['R']]);
+    expect(caps()).toEqual([['WASD', 'Shift'], ['Space'], ['Space'], ['S'], ['Space']]);
     inHand.pad = 'Xbox Wireless Controller';
-    expect(caps()).toEqual([['xbox stick', 'xbox r2'], ['xbox bottom'], ['xbox bottom'], ['xbox stick down'], ['xbox bottom'], ['xbox top']]);
+    expect(caps()).toEqual([['xbox stick', 'xbox r2'], ['xbox bottom'], ['xbox bottom'], ['xbox stick down'], ['xbox bottom']]);
   });
   it('are on the screen, and not in a wall', () => {
     for (const pad of [null, 'Xbox Wireless Controller']) {
@@ -29,8 +29,5 @@ describe('the signs in the lessons', () => {
       }));
     }
   });
-  it('give nothing away about the trap before somebody is in it', () => {
-    expect(LESSONS.map(l => signsOf(lessonLevel(l)).length > 0)).toEqual(LESSONS.map(l => !l.trap));
-  });
-  it('are nowhere else', () => { for (const level of READY.levels) expect(signsOf(level, true)).toEqual([]); });
+  it('are nowhere else', () => { for (const level of READY.levels) expect(signsOf(level)).toEqual([]); });
 });

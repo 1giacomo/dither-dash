@@ -4,6 +4,7 @@ import { COLOR } from '../../design/palette';
 import { drawText, textWidth } from '../../design/text';
 import { T, withTheme } from '../../design/theme';
 import { FACTORY } from '../../maps/themes';
+import { PIECE_LEVELS } from '../stock';
 import { corners, dimmed, drawThing, drawWords, footOf, NARROW, px, type Look } from './look';
 import { edgeOf, middleOf, plan, type Cell, type Spot } from './plan';
 import { reachOf, type G } from './things';
@@ -11,7 +12,7 @@ import { barrier, blueprint, brace, brickWall, cone, Crane, EARTH, heap, HOOK, j
 
 // The pieces are a building site: every set is a bay of the scaffold. What one
 // has stands in front of a finished wall, what is missing is still a plan on
-// blue paper. A crane holds the chosen one.
+// blue paper, with the level at which it comes. A crane holds the chosen one.
 
 /** From the ledger of a bay down to its planks. */
 const TALL = 45;
@@ -44,6 +45,7 @@ export const site: Look = (g, scene) => withTheme(FACTORY, () => {
   const at = cells.find(c => c.group.who.includes(chosen.id))!, here = at.group.who.indexOf(chosen.id), there = has(chosen.id), full = (high + ABOVE) * k;
   const down = top + ABOVE * k + (full <= h ? Math.round(h - full) : -camera.look((at.y + ABOVE + TALL / 2) * k, h, full, passed, view.calm));
   const left = Math.round((w - (wide + (narrow ? 0 : MAST - LADDER)) * k) / 2), lacks = (id: string): boolean => !has(id), spots: Spot[] = [];
+  const next = Math.min(...groups.flatMap(group => group.who).filter(lacks).map(id => PIECE_LEVELS[id]!));
   // over the piece, or over its plan
   const { up, gap } = reachOf(chosen);
   crane.follow(chosen.id, middleOf(at, here), there ? at.y + TALL - up + gap - HOOK : at.y + PINNED - 1, k, passed, view.calm);
@@ -74,6 +76,7 @@ export const site: Look = (g, scene) => withTheme(FACTORY, () => {
     });
   }
   crane.drawCable(g);
+  for (const c of cells) c.group.who.forEach((id, i) => { if (!has(id)) due(g, PIECE_LEVELS[id]!, middleOf(c, i), c.y + PINNED + SHEET.h - 11, sheet, PIECE_LEVELS[id] === next ? 'next' : c === at ? 'lit' : 'dim'); });
   for (const c of cells) c.group.who.forEach((id, i) => { if (has(id)) drawThing(g, scene.thing(id), middleOf(c, i), c.y + TALL - crane.lifted(id), scene, T.outline); });
 
   scaffold(g, cells, wide, high, lacks, !narrow);
@@ -91,6 +94,14 @@ export const site: Look = (g, scene) => withTheme(FACTORY, () => {
   drawWords(g, scene, y + 12);
   return spots;
 });
+
+/** On the lower edge of a plan: the level at which that piece comes. The next one of all is golden. */
+function due(g: G, level: number, x: number, y: number, room: number, light: 'next' | 'lit' | 'dim'): void {
+  const words = `Level ${level}`, text = textWidth(words) + 4 <= room ? words : `${level}`, w = textWidth(text) + 6, left = Math.round(x - w / 2);
+  px(g, T.outline, left - 1, y - 1, w + 2, 11);
+  px(g, light === 'next' ? COLOR.gold : COLOR.panel, left, y, w, 9);
+  drawText(g, text, left + 3, y + 2, light === 'next' ? COLOR.night : light === 'lit' ? COLOR.ink : COLOR.dim);
+}
 
 /** In front of everything that stands on it. */
 function scaffold(g: G, cells: readonly Cell[], wide: number, high: number, lacks: (id: string) => boolean, withLadder: boolean): void {

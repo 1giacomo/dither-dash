@@ -6,6 +6,7 @@ import type { Game } from './game';
 import { lessonLevels, READY } from './ready';
 import { readRun, type Run } from './run';
 import { isFirstVisit, Start } from './start';
+import { stock } from './stock';
 import type { Title } from './title';
 
 vi.mock('../generator', async original => ({ ...await original<object>(), evolveAsync: vi.fn(), generateAhead: vi.fn(() => new Promise(() => {})), generateAsync: vi.fn(() => new Promise(() => {})) }));
@@ -34,14 +35,14 @@ function page(saved: unknown, o: { first?: boolean; chosen?: CharacterDef } = {}
   start.open();
   return { game, flow, title, start, kept, picked };
 }
-const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [], piece: { type: 'gadget.fan', won: 2 }, twist: null };
+const run: Run = { round: 12, best: 23, record: false, difficulty: 0.4, level: READY.levels[2]!, lessons: [], twist: null };
 
 describe('opening the page', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); stock.nothing(); });
 
-  it('for the first time: lessons, always from the first one on, and the title gives nothing away about the trap', async () => {
+  it('for the first time: lessons, always from the first one on', async () => {
     const { flow, title, start, game, kept, picked } = page(undefined, { first: true });
-    expect(title.opened.levels.map((l: Level) => l.mapId)).toEqual(LESSONS.filter(l => !l.trap).map(l => l.map.id));
+    expect(title.opened.levels.map((l: Level) => l.mapId)).toEqual(LESSONS.map(l => l.map.id));
     title.index = 1;
     game.setLevel(lessonLevels()[1]!);
     expect(kept).toEqual([]); // only watching
@@ -69,7 +70,7 @@ describe('opening the page', () => {
     expect([flow.rounds.round, flow.run.lessons, picked]).toEqual([1, [], ['mine']]);
   });
 
-  it('again: the level, the round and the difficulty from last time', () => {
+  it('again: the level, its number and the difficulty from last time', () => {
     const { flow, title, start, game } = page(JSON.parse(JSON.stringify(run)));
     expect([title.kind, title.opened.round, game.level]).toEqual(['back', 12, run.level]);
     start.play();
@@ -90,6 +91,12 @@ describe('opening the page', () => {
     expect([title.on, flow.active]).toEqual([false, true]);
     expect(flow.rounds.standing).toEqual({ round: 1, best: 23, record: false, difficulty: 0.2 });
     expect(kept.at(-1)).toMatchObject({ round: 1, best: 23 });
+  });
+
+  it('with everything that belongs to the best level so far, without a word', () => {
+    const { start } = page(undefined);
+    expect([start.best, stock.mine().length]).toEqual([1, 2]);
+    expect([page({ ...run, best: 101 }).start.best, stock.mine().at(-1)]).toEqual([101, 'platform.lift']);
   });
 
   it('through the menu: from the start of the level, as whoever was chosen there', () => {
@@ -138,8 +145,8 @@ describe('what was remembered', () => {
     for (const bad of [undefined, null, 'x', 7, {}, [], { round: 'x', difficulty: 0.2 }, { round: 3 }, { round: 0, difficulty: 0.2 }, { round: 3, difficulty: 7 }, { round: NaN, difficulty: 0.1 }]) expect(readRun(bad)).toBeNull();
   });
   it('is mended where it can be', () => {
-    expect(readRun({ round: 9.7, best: 3, difficulty: 0.5, record: 'yes', level: 'x', lessons: ['wall', 'fly', 'run'], piece: { type: 'gadget.fan', won: 99 } }))
-      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'], piece: null, twist: null });
+    expect(readRun({ round: 9.7, best: 3, difficulty: 0.5, record: 'yes', level: 'x', lessons: ['wall', 'restart', 'run'], piece: { type: 'gadget.fan', won: 2 } }))
+      .toEqual({ round: 9, best: 9, difficulty: 0.5, record: false, level: null, lessons: ['run', 'wall'], twist: null });
     expect(readRun({ ...run, level: { mapId: 'pyramids', pieces: 'none', proof: [1, 2] } })!.level).toBeNull();
   });
 });

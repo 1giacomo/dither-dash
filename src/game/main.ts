@@ -9,15 +9,16 @@ import { lessonOf } from '../maps/lessons';
 import { together } from '../motion/controls';
 import { Gamepads } from '../motion/gamepad';
 import { Keyboard } from '../motion/keyboard';
+import { meterRoom } from '../pieces/powers/aura';
 import { CloseCalls } from './close';
 import { Collection } from './collection';
 import { knownOf, type Part } from './collection/groups';
 import { Moment } from './collection/moment';
-import { Commands } from './commands';
 import { capsFor, inHand } from './controls';
 import { mountCompany } from './encounters/company';
 import { Flow } from './flow';
 import { Game } from './game';
+import { Hints } from './hints';
 import { drawHold, Hold } from './hold';
 import { Menu } from './menu';
 import { drawOffscreen } from './offscreen';
@@ -74,15 +75,10 @@ mountEditor(game, $('#editor'));
 
 const tab = new Tab(document, iconPainter(document), () => game.calm);
 game.overlay(() => tab.show(game.character));
-const stuck = new Stuck(game, saved.restarted === true, {
-  learned: () => save({ restarted: true }),
-  counts: () => !title.on && !menu.open && game.mode === 'play' && !game.practising,
-  announce: text => { $('#announce').textContent = text; },
-});
-game.underlay((g, view) => drawSigns(g, game.level, view, stuck.trapped));
-game.overlay(g => stuck.draw(g));
+const stuck = new Stuck(game, () => !title.on && !menu.open && game.mode === 'play' && !game.practising);
+game.underlay((g, view) => drawSigns(g, game.level, view));
 /** Somebody wants to begin this level again. */
-const again = () => { build.stop(); stuck.used(); start.restart(); };
+const again = () => { build.stop(); start.restart(); };
 
 const practice = new Practice(game, () => start.restart(), text => { $('#announce').textContent = text; });
 // only drawn: whoever waits looks around by themselves, and sparks fly when something deadly just misses
@@ -96,19 +92,18 @@ const shuffle = new Hold({ short: () => flow.shuffle('pieces'), long: () => flow
 /** Let go at once: yes to help. Held: no. */
 const answer = new Hold({ short: () => { flow.takeHelp(); }, long: () => { flow.refuseHelp(); } });
 const holds = [shuffle, answer], letGo = () => { for (const h of holds) h.cancel(); };
+game.on('mode', letGo);
+/** Over the player's head: the key that is being held, or else the one that is of use right now. */
+const hints = new Hints(text => { $('#announce').textContent = text; });
 game.overlay((g, view) => {
+  const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
+  // whoever picks something up should read what that is first
+  hints.look(playing && game.status === 'playing' && !flow.effects.explains(view.time) ? { offer: flow.offer, stuck: stuck.now } : null, view.time);
   if (game.mode !== 'play') return;
   const { waits } = flow, { player } = game.world, no = answer.far;
   if (shuffle.far !== null || waits) drawHold(g, capsFor('shuffle')[0]!, shuffle.far === null && waits === 'pieces' ? 'shuffling' : 'skip map', shuffle.far, player, view);
   else if (no !== null && flow.offers) drawHold(g, capsFor('help')[0]!, 'no thanks', no, player, view);
-});
-game.on('mode', letGo);
-/** What the d-pad does, whenever that changes. */
-const commands = new Commands();
-game.overlay((g, view) => {
-  const playing = game.mode === 'play' && !title.on && !menu.open && !moment.open && !build.open;
-  if (!build.open) commands.look(playing ? { level: game.level, offers: flow.offers, flag: !!game.from, pad: inHand.pad, player: game.world.player } : null, view.time);
-  if (playing) commands.draw(g, view);
+  else hints.draw(g, player, view, meterRoom(player));
 });
 
 /** Changing the level in the middle of a run: the ideas of the engine, or the pieces one has. */
@@ -159,6 +154,7 @@ const collected = {
 };
 const collection = new Collection($('#collection'), {
   ...collected,
+  reached: () => start.best,
   playing: () => game.character.id,
   onBack: () => menu.covered(false),
   onClose: () => closeMenu(),
